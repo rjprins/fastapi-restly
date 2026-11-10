@@ -403,12 +403,17 @@ def test_depends_binds_per_request_and_respects_overrides(client):
     create_tables()
 
     client.post("/ns-notes/", json={"tenant_id": 1, "name": "mine"})
-    client.post("/ns-notes/", json={"tenant_id": 2, "name": "theirs"})
+
+    # the sources are the caller's own dependencies, so overrides work
+    client.app.dependency_overrides[get_tenant_id] = lambda: 2
+    try:
+        client.post("/ns-notes/", json={"tenant_id": 2, "name": "theirs"})
+    finally:
+        client.app.dependency_overrides.pop(get_tenant_id)
 
     listed = client.get("/ns-notes/").json()
     assert [row["name"] for row in listed["data"]] == ["mine"]
 
-    # the sources are the caller's own dependencies, so overrides work
     client.app.dependency_overrides[get_tenant_id] = lambda: 2
     try:
         listed = client.get("/ns-notes/").json()

@@ -177,9 +177,17 @@ def test_the_count_stays_inside_the_scope(lists):
             },
         ),
     )
+    fr.include_view(
+        lists.client.app,
+        type(
+            "AllThingsView",
+            (lists.view_base,),
+            {"prefix": "/all-things", "model": Thing, "schema": ThingSchema},
+        ),
+    )
     lists.create()
     for name in ("a", "hidden", "b"):
-        lists.client.post("/things", json={"name": name})
+        lists.client.post("/all-things", json={"name": name})
 
     body = lists.client.get("/things", params={"limit": 1}).json()
     assert (len(body["data"]), body["total_count"]) == (1, 2)

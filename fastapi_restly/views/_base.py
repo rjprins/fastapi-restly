@@ -68,7 +68,12 @@ from .._pagination import (
     _query_settings,
     _settings_of,
 )
-from ..exc import NotFound, RestlyConfigurationError, RestlySkippedFilterMethodsWarning
+from ..exc import (
+    Forbidden,
+    NotFound,
+    RestlyConfigurationError,
+    RestlySkippedFilterMethodsWarning,
+)
 from ..objects import snapshot as _object_snapshot
 from ..query._impl import _list_params_values, _OwnFilter, _record_of
 from ..query._paged import (
@@ -1052,9 +1057,10 @@ class BaseRestView(
         a relationship that ``to_single_response`` reads or a
         ``with_expression``, is there after every write, and a route that
         changes several rows returns each of them as the database has it.
-        The view's scope does not apply: a row that the write moved out of
-        it, such as a soft-deleted row, is still the row that the action
-        returns.
+        The view's scope does not apply here: a row that a ``write_action``
+        moved out of it, such as an archived row, is still the row that the
+        action returns. The create and update handlers check the scope with
+        a statement of their own; see :meth:`_get_read_back_statement`.
         """
         rows = list(others)
         options = self.get_loader_options()
@@ -1064,6 +1070,37 @@ class BaseRestView(
         if not rows:
             return []
         return _rows_reload_statements(self.model, rows, options)
+
+    def _get_read_back_statement(self, subject: Any, scope: ReadScope) -> Any:
+        """The SELECT that finds the saved ``subject`` among the rows of
+        ``scope``, or ``None`` when the subject is not a row of the view's
+        model.
+
+        The create and update handlers run it after the save. It selects only
+        the key, as an ORM statement, so the scope and the rules of the
+        session apply to it as they do to a read. ``scope`` is as in
+        :meth:`select`: ``None`` is the scope of the view.
+        """
+        if not isinstance(subject, self.model):
+            return None
+        state = sa_inspect(subject)
+        mapper = sa_inspect(self.model)
+        keys = [
+            getattr(self.model, mapper.get_property_by_column(column).key)
+            for column in mapper.primary_key
+        ]
+        stmt = sa_select(*keys).where(
+            *(key == value for key, value in zip(keys, state.identity))
+        )
+        return self._apply_scope(stmt, scope)
+
+    def _outside_scope_error(self, action: str) -> Exception:
+        """The 403 for a create or an update that saved a row that its own
+        scope hides."""
+        resource = _schema_resource_name(self.schema)
+        return Forbidden(
+            f"This {action} would save a {resource} that this request cannot read."
+        )
 
     def _reject_unknown_query_params(self) -> None:
         """Reject any query-string key that neither the list params nor the

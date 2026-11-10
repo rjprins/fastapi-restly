@@ -1100,9 +1100,15 @@ def test_react_admin_list_respects_the_view_scope(client):
         schema = ScopedItemSchema
         scope = fr.where_clause(ScopedItem.hidden.is_(False))
 
+    @fr.include_view(client.app)
+    class AllItemsView(fr.AsyncReactAdminView):
+        prefix = "/all-items"
+        model = ScopedItem
+        schema = ScopedItemSchema
+
     create_tables()
     client.post("/scoped-items/", json={"name": "visible", "hidden": False})
-    client.post("/scoped-items/", json={"name": "hidden", "hidden": True})
+    client.post("/all-items/", json={"name": "hidden", "hidden": True})
 
     resp = client.get("/scoped-items/")
     names = sorted(item["name"] for item in resp.json())

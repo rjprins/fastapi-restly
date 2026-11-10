@@ -25,7 +25,9 @@ Restly provides:
 - **Writes.** The listener only filters reads. A tenant column with
   `Current.org_id` as its insert default stamps every new row, and
   {data}`fr.ReadOnly <fastapi_restly.schemas.ReadOnly>` on the schema stops a
-  client from setting it.
+  client from setting it. After a create or an update, Restly reads the row
+  again under the rule, and refuses a write that puts the row in another
+  tenant; see [Keep a write inside the scope](#write-scope-check).
 - **Scopes.** A [scope](#default-scope) holds a rule that a view or a route can
   replace, such as soft delete. The tenant rule stays on the session, because
   it must hold under every scope, also under `fr.clauses.UNSCOPED`.
@@ -157,8 +159,13 @@ also for statements that never read the model.
 ## What the listener does not cover
 
 The listener filters ORM reads. It is not access control in the database.
-Raw SQL, Core table queries and writes need their own checks. The criteria
-reach a statement only through an entity that the statement selects or joins:
+Raw SQL, Core table queries and the writes of your own code need their own
+checks. The create and update routes of a view are checked: the handler reads
+the saved row again, and the listener filters that read too. So a row that
+reaches its tenant through a parent, such as a task in a project, cannot move
+to a project of another tenant. A `write_action` block and a delete have no
+such read. The criteria reach a statement only through an entity that the
+statement selects or joins:
 
 - `select(func.count()).where(Task.project_id == id)` names `Task` only in
   its `WHERE` clause, so it counts the tasks of every tenant. Add

@@ -318,8 +318,8 @@ def _count_statements(engine) -> list[str]:
 
 
 def test_relationship_free_schema_issues_no_reload(sync_client):
-    """No relationship in the response schema -> no loader options -> no extra
-    statement. The reload must not become a tax on plain writes."""
+    """No relationship in the response schema -> no loader options -> no
+    reload statement. The reload must not become a tax on plain writes."""
 
     class Plain(fr.IDMixin, SharedBase):
         title: Mapped[str]
@@ -345,8 +345,9 @@ def test_relationship_free_schema_issues_no_reload(sync_client):
 
     assert response.status_code == 201, response.text
     selects = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
-    # exactly one: the post-flush refresh
-    assert len(selects) == 1, selects
+    # the post-flush refresh, and the read of the key through the scope
+    assert len(selects) == 2, selects
+    assert selects[1].split() == "SELECT plain.id FROM plain WHERE plain.id = ?".split()
 
 
 def _seed_doc_with_two_tags(sync_db):

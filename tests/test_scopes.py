@@ -83,11 +83,12 @@ def test_default_scope_and_view_scope_over_http(client):
     t1 = {"x-tenant-id": "1"}
     t2 = {"x-tenant-id": "2"}
 
-    def post(payload, headers):
-        return client.post("/scope-items/", json=payload, headers=headers).json()
+    def post(payload, headers, path="/scope-items/"):
+        return client.post(path, json=payload, headers=headers).json()
 
     live = post({"tenant_id": 1, "name": "live"}, t1)
-    gone = post({"tenant_id": 1, "name": "gone", "deleted": True}, t1)
+    # a create answers 403 for a row that the scope of its view hides
+    gone = post({"tenant_id": 1, "name": "gone", "deleted": True}, t1, "/scope-trash/")
     other = post({"tenant_id": 2, "name": "other"}, t2)
 
     # list + count see only the caller's live rows
@@ -110,11 +111,23 @@ def test_default_scope_and_view_scope_over_http(client):
     )
 
     # the trash view's scope REPLACES the default: it sees exactly the
-    # complement, and restoring through it works
+    # complement
     trash = client.get("/scope-trash/", headers=t1).json()
     assert [row["name"] for row in trash["data"]] == ["gone"]
-    client.patch(f"/scope-trash/{gone['id']}", json={"deleted": False}, headers=t1)
-    assert client.get(f"/scope-items/{gone['id']}", headers=t1).json()["name"] == "gone"
+    # a PATCH cannot move a row out of the scope of its view, so the row
+    # stays in the trash
+    refused = client.patch(
+        f"/scope-trash/{gone['id']}",
+        json={"deleted": False},
+        headers=t1,
+        assert_status_code=403,
+    )
+    assert refused.json() == {
+        "detail": "This update would save a ScopeItem that this request cannot read."
+    }
+    trash = client.get("/scope-trash/", headers=t1).json()
+    assert [row["name"] for row in trash["data"]] == ["gone"]
+    client.get(f"/scope-items/{gone['id']}", headers=t1, assert_status_code=404)
 
 
 def test_unscoped_view_reads_past_the_default_scope(client):
@@ -157,7 +170,7 @@ def test_unscoped_view_reads_past_the_default_scope(client):
 
     t1 = {"x-tenant-id": "1"}
     client.post("/scope-docs/", json={"tenant_id": 1, "name": "mine"}, headers=t1)
-    client.post("/scope-docs/", json={"tenant_id": 2, "name": "theirs"}, headers=t1)
+    client.post("/all-docs/", json={"tenant_id": 2, "name": "theirs"})
 
     scoped = client.get("/scope-docs/", headers=t1).json()
     assert [row["name"] for row in scoped["data"]] == ["mine"]
@@ -281,6 +294,13 @@ def test_a_route_reads_through_its_own_scope(client):
             yield
 
     @fr.include_view(client.app)
+    class SeedNoteView(fr.AsyncRestView):
+        prefix = "/seed-notes"
+        model = ScopeNote
+        schema = ScopeNoteSchema
+        scope = fr.clauses.UNSCOPED
+
+    @fr.include_view(client.app)
     class ScopeNoteView(fr.AsyncRestView):
         prefix = "/scope-notes"
         model = ScopeNote
@@ -317,12 +337,12 @@ def test_a_route_reads_through_its_own_scope(client):
     t1 = {"x-tenant-id": "1"}
     t2 = {"x-tenant-id": "2"}
 
-    def post(payload, headers):
-        return client.post("/scope-notes/", json=payload, headers=headers).json()
+    def post(payload, headers, path="/scope-notes/"):
+        return client.post(path, json=payload, headers=headers).json()
 
     live = post({"tenant_id": 1, "name": "live"}, t1)
-    gone = post({"tenant_id": 1, "name": "gone", "deleted": True}, t1)
-    post({"tenant_id": 2, "name": "other", "deleted": True}, t2)
+    gone = post({"tenant_id": 1, "name": "gone", "deleted": True}, t1, "/seed-notes/")
+    post({"tenant_id": 2, "name": "other", "deleted": True}, t2, "/seed-notes/")
 
     # the view's own reads still apply the default scope
     assert [
@@ -336,7 +356,7 @@ def test_a_route_reads_through_its_own_scope(client):
     assert trash["total_count"] == 1
 
     # the same filter, sort and page grammar as GET /, guarded the same way
-    post({"tenant_id": 1, "name": "also gone", "deleted": True}, t1)
+    post({"tenant_id": 1, "name": "also gone", "deleted": True}, t1, "/seed-notes/")
     filtered = client.get("/scope-notes/trash?name=gone", headers=t1).json()
     assert [r["name"] for r in filtered["data"]] == ["gone"]
     ordered = client.get("/scope-notes/trash?sort=-name", headers=t1).json()
@@ -410,6 +430,13 @@ def test_a_route_narrows_inside_the_scope_with_where(client):
             yield
 
     @fr.include_view(client.app)
+    class SeedTaskView(fr.AsyncRestView):
+        prefix = "/seed-tasks"
+        model = WhereTask
+        schema = WhereTaskSchema
+        scope = fr.clauses.UNSCOPED
+
+    @fr.include_view(client.app)
     class WhereTaskView(fr.AsyncRestView):
         prefix = "/where-tasks"
         model = WhereTask
@@ -462,7 +489,7 @@ def test_a_route_narrows_inside_the_scope_with_where(client):
         (t2, {"tenant_id": 2, "project_id": 7, "name": "theirs", "urgent": True}),
     ]
     for headers, payload in rows:
-        client.post("/where-tasks/", json=payload, headers=headers)
+        client.post("/seed-tasks/", json=payload, headers=headers)
 
     def names(path, headers=t1):
         body = client.get(path, headers=headers).json()
@@ -582,11 +609,11 @@ def test_the_resolved_scope_and_the_reads_agree_on_the_rows_async(client):
 
     t1 = {"x-tenant-id": "1"}
 
-    def post(payload, headers=t1):
-        return client.post("/agree-rows/", json=payload, headers=headers).json()["id"]
+    def post(payload, headers=t1, path="/agree-rows/"):
+        return client.post(path, json=payload, headers=headers).json()["id"]
 
     live = post({"tenant_id": 1, "name": "live"})
-    gone = post({"tenant_id": 1, "name": "gone", "deleted": True})
+    gone = post({"tenant_id": 1, "name": "gone", "deleted": True}, path="/agree-trash/")
     other = post({"tenant_id": 2, "name": "other"}, {"x-tenant-id": "2"})
 
     for path, surface, expected in (
@@ -744,16 +771,19 @@ def test_a_session_rule_holds_under_every_scope_and_reference_check(client):
     t1 = {"x-tenant-id": "1"}
     t2 = {"x-tenant-id": "2"}
 
-    def post(payload, headers):
-        return client.post("/floor-notes/", json=payload, headers=headers).json()
+    def post(payload, headers, path="/floor-notes/"):
+        return client.post(path, json=payload, headers=headers).json()
 
     names = lambda response: [r["name"] for r in response.json()["data"]]  # noqa: E731
 
     event.listen(Session, "do_orm_execute", restrict)
     try:
         live = post({"tenant_id": 1, "name": "live"}, t1)
-        gone = post({"tenant_id": 1, "name": "gone", "deleted": True}, t1)
-        theirs = post({"tenant_id": 2, "name": "theirs", "deleted": True}, t2)
+        # a view that reads past the scope can create a deleted row
+        deleted = {"name": "gone", "deleted": True}
+        gone = post({"tenant_id": 1, **deleted}, t1, "/all-floor-notes/")
+        deleted["name"] = "theirs"
+        theirs = post({"tenant_id": 2, **deleted}, t2, "/all-floor-notes/")
 
         # the default read: the model default under the rule
         assert names(client.get("/floor-notes/", headers=t1)) == ["live"]
@@ -836,11 +866,18 @@ def test_a_sync_route_takes_the_list_params(sync_db):
     class SyncListedNoteSubView(SyncListedNoteView):
         pass
 
+    @fr.include_view(client.app)
+    class SyncSeedView(fr.RestView):
+        prefix = "/sync-seed"
+        model = SyncListedNote
+        schema = SyncListedNoteSchema
+        scope = fr.clauses.UNSCOPED
+
     SharedBase.metadata.create_all(engine)
 
     client.post("/sync-listed/", json={"name": "live"})
-    client.post("/sync-listed/", json={"name": "gone", "deleted": True})
-    client.post("/sync-listed/", json={"name": "also gone", "deleted": True})
+    client.post("/sync-seed/", json={"name": "gone", "deleted": True})
+    client.post("/sync-seed/", json={"name": "also gone", "deleted": True})
 
     assert [r["name"] for r in client.get("/sync-listed/").json()["data"]] == ["live"]
     trash = client.get("/sync-listed/trash?sort=name").json()
@@ -1307,8 +1344,17 @@ def test_negated_unscoped_default_hides_async_reads_and_references(client):
         model = RefRow
         schema = RefRowSchema
 
+    @fr.include_view(client.app)
+    class SeedRowView(fr.AsyncRestView):
+        prefix = "/seed-rows"
+        model = HiddenRow
+        schema = HiddenRowSchema
+        scope = fr.clauses.UNSCOPED
+
     create_tables()
-    row = client.post("/hidden-rows/", json={"name": "hidden"}).json()
+    # a create cannot make a row that the scope of its view hides
+    client.post("/hidden-rows/", json={"name": "hidden"}, assert_status_code=403)
+    row = client.post("/seed-rows/", json={"name": "hidden"}).json()
     listed = client.get("/hidden-rows/").json()
     assert listed["data"] == []
     assert listed["total_count"] == 0

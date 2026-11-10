@@ -3,7 +3,8 @@
 A scope decides which rows of a model exist for a request. Restly applies it
 to every read of the model and to every reference to the model. A row outside
 the scope is not found: the list does not show it, the total does not count
-it, and `GET /{id}` returns 404.
+it, and `GET /{id}` returns 404. A create or an update cannot put a row
+outside the scope either.
 
 A scope is a [query clause](clauses.md) in a special role. Three words say
 who decides which rows a request sees:
@@ -23,7 +24,7 @@ You declare a scope in one of three places. The most specific one wins:
   [Hide rows from every read of a model](#default-scope).
 - A view's `scope`, for the reads of that view:
   [Give one view other rows](#view-scope).
-- The `scope=` argument of a read, for that one read:
+- The `scope=` argument of a handler, for that one call:
   [Read other rows on one route](#per-read-scope).
 
 A scope lower in this list replaces the one above it. It does not add to it.
@@ -34,7 +35,9 @@ the three places.
 
 A scope decides which rows exist, so a hidden row is a 404. Whether the caller
 may do an action on a row is a question for
-[`authorize`](#authorize-gate), and a refusal there is a 403.
+[`authorize`](#authorize-gate), and a refusal there is a 403. A write that
+would put a row outside the scope is also refused with a 403; see
+[Keep a write inside the scope](#write-scope-check).
 
 The examples on this page use an `Item` model and an `ItemClauses` namespace
 for soft deletion:
@@ -61,7 +64,10 @@ clause with that name is the scope of the model. The one line
 - **Every view read of the model.** The list, the count and `GET /{id}` apply
   the scope. So a row outside it is missing from pages and totals, and
   `GET /{id}` returns 404. Update and delete load the row through the same
-  read, so a deleted row cannot be changed either.
+  read, so a deleted row cannot be changed either. After a create or an
+  update, Restly reads the row again through the scope, so a client cannot
+  write a row to a place outside it; see
+  [Keep a write inside the scope](#write-scope-check).
 - **Every reference to the model.** A
   {class}`fr.MustExist <fastapi_restly.schemas.MustExist>`,
   {class}`fr.IDRef <fastapi_restly.schemas.IDRef>` or
@@ -351,6 +357,124 @@ sort and page apply on top.
 as a comparison on a loaded object, raises `TypeError`.
 :::
 
+(write-scope-check)=
+## Keep a write inside the scope
+
+A create or an update cannot save a row that its caller cannot read. After
+the save, {meth}`handle_create <fastapi_restly.views.RestView.handle_create>`
+and {meth}`handle_update <fastapi_restly.views.RestView.handle_update>` read
+the row again through the scope. When the scope hides the row, Restly answers
+403 and undoes the write. So the scope states the rule once, for the reads and
+for the writes.
+
+With the `DocumentView` of
+[Show each caller only their own rows](#read-scope), user 1 cannot create a
+document for user 2, and cannot give a document away:
+
+```text
+POST  /documents    {"title": "Plan", "owner_id": 2}   # 403
+PATCH /documents/1  {"owner_id": 2}                    # 403
+```
+
+```json
+{"detail": "This update would save a Document that this request cannot read."}
+```
+
+Some routes move a row out of the scope on purpose. Such a route passes its
+own scope to the handler. `scope=` on `handle_create`, `handle_update` and
+{meth}`handle_delete <fastapi_restly.views.RestView.handle_delete>` replaces
+the scope of the view for that call, as it does for a read. This view hides
+archived items, and its `PATCH` may archive an item:
+
+```python
+from fastapi_restly.views import IDType, ViewResponse, ViewUpdate
+
+
+class ItemClauses(fr.ClauseNamespace):
+    model = Item
+
+    mine = fr.where_clause(Item.owner_id == Current.user_id)
+    is_archived = fr.where_clause(Item.archived.is_(True))
+    default_scope = fr.all_of(mine, fr.none_of(is_archived))
+
+
+@fr.include_view(app)
+class ItemView(fr.AsyncRestView):
+    prefix = "/items"
+    model = Item
+    schema = ItemSchema
+
+    @fr.patch("/{id}")
+    async def update_endpoint(self, id: IDType, data: ViewUpdate) -> ViewResponse:
+        return await self.handle_update(id, data, scope=ItemClauses.mine)
+```
+
+The scope of the call is `mine`, for the load before the change and for the
+read after it. So the owner rule still holds on this route: a `PATCH` of
+another user's item returns 404, and a `PATCH` that sets another `owner_id`
+returns 403.
+
+:::{admonition} Details
+:class: details
+
+- The check is one `SELECT` of the primary key through the scope. It runs
+  after the save and before
+  {meth}`before_action_commit <fastapi_restly.views.RestView.before_action_commit>`,
+  so a refused write calls no hook. The savepoint of the write undoes the
+  row. A view with
+  [`atomic_write_actions = False`](#atomic-write-actions) has no savepoint,
+  so there the refusal rolls back all that is not committed.
+- The scope is the one that the reads of the view use: the `scope` of the
+  view, else the `default_scope` of the model. A
+  [session rule](#tenant-row-scoping) applies to the check too, also on a
+  view without a scope. With `fr.clauses.UNSCOPED`, the check uses no scope,
+  and the session rule still applies.
+- `handle_delete` has no check. After a delete, the row is gone for the
+  caller, also after a [soft delete](#soft-delete-mixin).
+- A {meth}`write_action <fastapi_restly.views.RestView.write_action>` block
+  has no check, because the code of the block chooses the values. So a
+  restore route or an archive route with `write_action` moves a row out of
+  the scope, as in [Read other rows on one route](#per-read-scope).
+- Restly checks only the row of the handler. Other rows that a `create` or an
+  `update` writes are not checked.
+- `scope=fr.clauses.UNSCOPED` on `handle_create` lets a view create a row
+  that its own scope hides, such as a comment that waits for approval:
+  `await self.handle_create(data, scope=fr.clauses.UNSCOPED)`.
+- `scope=` on `handle_delete` only changes the load. A route that removes a
+  row from the trash passes the trash:
+  `await self.handle_delete(id, scope=ItemClauses.trashed)`.
+- A condition that a route passes in place of the id, such as
+  `handle_update(sa.and_(self.where_id(id), clause()), data)`, narrows only
+  the load. `scope=` covers the load and the read after the change.
+- A check in `authorize` runs before the change. A rule that must also hold
+  for the row after the change belongs in a scope.
+- When the scope reads a parent row, as in `Task.project.has(...)`, a write
+  with the id of a hidden parent returns 403. A missing parent returns 409
+  from the database. Type the field `fr.MustExist`, and both return 404,
+  because the reference check runs first. A schema from
+  `fr.schemas.ALL_COLUMNS` has that type.
+:::
+
+### Let fewer callers write than read
+
+When a caller can read a row and may not change it, refuse the write in
+[`authorize`](#authorize-gate). The answer is 403, because the row exists for
+that caller.
+
+A view has one scope, and no second scope for writes. When the writes of a
+view must load other rows than its reads, pass `scope=` to the write
+handlers. Here a whole group reads a cookbook, and only the household that
+owns it finds it for a change:
+
+```python
+@fr.patch("/{id}")
+async def update_endpoint(self, id: IDType, data: ViewUpdate) -> ViewResponse:
+    return await self.handle_update(id, data, scope=CookbookClauses.own_household)
+```
+
+A `PATCH` from another household returns 404 here, as for a row that does
+not exist. A `PATCH` that sets another `household_id` returns 403.
+
 (reading-the-scope)=
 ## Use the scope in your own query
 
@@ -471,9 +595,9 @@ The names map like this:
 | A Phoenix `Scope`, which holds the caller | [`Current`](context.md) |
 
 Restly's `default_scope` leaves out the parts of Rails' `default_scope` that
-cause problems. It decides only which rows reads and reference checks see. It
-does not set column values when you create a row. And nothing reads past it
-without saying so. A view declares a replacement scope or
+cause problems. It decides which rows reads and reference checks see, and a
+create or an update cannot put a row outside it. It does not set column
+values when you create a row. And nothing reads past it without saying so. A view declares a replacement scope or
 `fr.clauses.UNSCOPED` in its class body, so a search finds every place.
 
 Phoenix passes its `Scope` as an argument to each context function. Restly

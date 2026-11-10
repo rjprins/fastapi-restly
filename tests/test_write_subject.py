@@ -408,14 +408,16 @@ async def test_rows_of_another_model_are_flushed_but_not_refreshed(subject):
 
 
 async def test_one_row_costs_the_same_as_before(subject):
-    """A handler writes one row of its model: one refresh and one reload of
-    the response relationships, and nothing for the other rows."""
+    """A handler writes one row of its model: one refresh, one reload of the
+    response relationships and one read through the scope, and nothing for
+    the other rows."""
     view = subject.view
     await _call(view.handle_update(1, Move(team_id=2)))
     selects = [s for s in subject.statements if s.startswith("SELECT")]
     # get_one and its selectin of team (2), the refresh (1), the reload of
-    # the response relationship (2)
-    assert len(selects) == 5, selects
+    # the response relationship (2), the read of the key through the scope (1)
+    assert len(selects) == 6, selects
+    assert selects[-1] == "SELECT member.id FROM member WHERE member.id = ?"
 
 
 async def test_the_other_rows_are_reloaded_in_one_select(subject):

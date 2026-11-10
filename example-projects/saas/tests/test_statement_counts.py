@@ -76,7 +76,9 @@ def test_the_item_routes_count_their_statements(client):
     assert changed["task_count"] == 2 and changed["can_edit"] is True
     assert new["task_count"] == 0 and new["can_edit"] is True
     assert len(got) == 1, got
-    # the load, the UPDATE and the refresh after it
-    assert len(patched) == 3, patched
-    # the slug lookup, the INSERT, the refresh and the outbox row
-    assert len(posted) == 4, posted
+    # the load, the UPDATE, the refresh after it, and the read of the key
+    # through the scope
+    assert len(patched) == 4, patched
+    # the slug lookup, the INSERT, the refresh, the read of the key through
+    # the scope, and the outbox row
+    assert len(posted) == 5, posted

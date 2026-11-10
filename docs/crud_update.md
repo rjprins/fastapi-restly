@@ -24,6 +24,8 @@ each route: the endpoint method, the handler and the business method. For
       - {override}`update(obj, data) <fastapi_restly.views.RestView.update>`
         The business method: it changes the row.
       - Save: flush, and refresh the row.
+      - Read the row again through the [scope](#write-scope-check). A row
+        that the scope hides is a 403, and the write is undone.
       - {override}`before_action_commit("update", new=obj, old=old) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("update", new=obj, old=old) <fastapi_restly.views.RestView.after_action_commit>`
@@ -47,6 +49,7 @@ code than an override, and they also hold for the other routes.
 | The fields a client can send | [`fr.ReadOnly`](#readonly-and-writeonly) or [an update schema](#explicit-write-schemas) |
 | Check one value | [A validator](#validation) |
 | The rows a client can update | [`scope`](#view-scope) |
+| Where an update can move a row | [`scope`](#write-scope-check) |
 | Who may update | [`authorize`](#authorize-gate) |
 | How the route finds the row | [`where_id`](#natural-key-route) |
 | A value that every write sets | [`onupdate` on the column](#write-path-values) |

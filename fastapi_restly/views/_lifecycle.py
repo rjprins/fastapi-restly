@@ -22,6 +22,10 @@ row of the view's model that the action wrote, and loads the relationships
 of the response on them. ``new`` is the subject after the save, or ``None``
 when its row is gone (a hard delete) or when there is no subject.
 
+The create and update handlers then read ``new`` back through their scope,
+before ``before_action_commit``. A row that the scope hides ends the action
+with 403; see :class:`_ReadBack`.
+
 The outermost bracket on a session owns the commit and the after-hooks: a
 bracket inside it joins it, as inside ``shared_write_action_commit``.
 
@@ -83,6 +87,8 @@ class AsyncWriteHost(Protocol):
     atomic_write_actions: bool
 
     def _get_reload_statements(self, subject: Any, others: list[Any]) -> list[Any]: ...
+    def _get_read_back_statement(self, subject: Any, scope: Any) -> Any: ...
+    def _outside_scope_error(self, action: str) -> Exception: ...
     async def authorize(
         self, action: str, obj: Any = None, data: Any = None
     ) -> None: ...
@@ -103,6 +109,8 @@ class WriteHost(Protocol):
     atomic_write_actions: bool
 
     def _get_reload_statements(self, subject: Any, others: list[Any]) -> list[Any]: ...
+    def _get_read_back_statement(self, subject: Any, scope: Any) -> Any: ...
+    def _outside_scope_error(self, action: str) -> Exception: ...
     def authorize(self, action: str, obj: Any = None, data: Any = None) -> None: ...
     def snapshot(self, obj: Any) -> dict[str, Any]: ...
     def before_action_commit(self, action: str, new: Any, old: Any = None) -> None: ...
@@ -416,6 +424,43 @@ def _save(host: WriteHost, subject: Any, written: _WrittenRows) -> Any:
     return _new(subject)
 
 
+@dataclass(frozen=True)
+class _ReadBack:
+    """A handler that reads the saved row back through ``scope``.
+
+    The create and update handlers load a row through the scope before the
+    change. After the save they read the row again through the same scope:
+    ``None`` is the scope of the view, as in ``select``. A row that the write
+    put outside the scope is a row that the caller cannot read, so the write
+    is refused with 403, and the savepoint undoes it. A delete and a
+    ``write_action`` have no such check.
+    """
+
+    scope: Any
+
+
+async def _async_require_in_scope(
+    host: AsyncWriteHost, action: str, new: Any, read_back: _ReadBack | None
+) -> None:
+    """Refuse the write when the scope of the handler hides the saved row."""
+    if read_back is None or new is None:
+        return
+    stmt = host._get_read_back_statement(new, read_back.scope)
+    if stmt is not None and (await host.session.execute(stmt)).first() is None:
+        raise host._outside_scope_error(action)
+
+
+def _require_in_scope(
+    host: WriteHost, action: str, new: Any, read_back: _ReadBack | None
+) -> None:
+    """Sync variant of :func:`_async_require_in_scope`."""
+    if read_back is None or new is None:
+        return
+    stmt = host._get_read_back_statement(new, read_back.scope)
+    if stmt is not None and host.session.execute(stmt).first() is None:
+        raise host._outside_scope_error(action)
+
+
 def _expire_relationships(row: Any) -> None:
     """Expire the relationships of a saved row, so the reload reads them
     again: a changed foreign key then never shows the old related row."""
@@ -473,12 +518,17 @@ def _warn_if_session_expires(host: Any) -> None:
 
 @contextlib.asynccontextmanager
 async def _async_bracket(
-    host: AsyncWriteHost, action: str, obj: Any, data: Any
+    host: AsyncWriteHost,
+    action: str,
+    obj: Any,
+    data: Any,
+    read_back: _ReadBack | None = None,
 ) -> AsyncIterator[_Bracket]:
     """The async commit bracket around one write action.
 
     The outermost bracket on a session opens the shared commit, so it owns
-    the commit and the after-hooks. A bracket inside it joins it.
+    the commit and the after-hooks. A bracket inside it joins it. With
+    ``read_back``, the save also checks the scope; see :class:`_ReadBack`.
     """
     _warn_if_session_expires(host)
     outermost = _shared_write_action_commit_owner(host.session) is None
@@ -489,13 +539,20 @@ async def _async_bracket(
         if outermost
         else contextlib.nullcontext()
     )
-    async with commit, _async_joined_bracket(host, action, obj, data) as bracket:
+    async with (
+        commit,
+        _async_joined_bracket(host, action, obj, data, read_back) as bracket,
+    ):
         yield bracket
 
 
 @contextlib.asynccontextmanager
 async def _async_joined_bracket(
-    host: AsyncWriteHost, action: str, obj: Any, data: Any
+    host: AsyncWriteHost,
+    action: str,
+    obj: Any,
+    data: Any,
+    read_back: _ReadBack | None = None,
 ) -> AsyncIterator[_Bracket]:
     """One action inside a shared commit: everything up to the flush."""
     session = host.session
@@ -521,6 +578,7 @@ async def _async_joined_bracket(
                 new = _new_of_left_out(bracket.subject)
             else:
                 new = await _async_save(host, bracket.subject, written)
+                await _async_require_in_scope(host, action, new, read_back)
             await host.before_action_commit(action, new=new, old=old)
             await session.flush()
         except BaseException:
@@ -530,7 +588,13 @@ async def _async_joined_bracket(
 
 
 @contextlib.contextmanager
-def _bracket(host: WriteHost, action: str, obj: Any, data: Any) -> Iterator[_Bracket]:
+def _bracket(
+    host: WriteHost,
+    action: str,
+    obj: Any,
+    data: Any,
+    read_back: _ReadBack | None = None,
+) -> Iterator[_Bracket]:
     """Sync variant of :func:`_async_bracket`."""
     _warn_if_session_expires(host)
     outermost = _shared_write_action_commit_owner(host.session) is None
@@ -541,13 +605,17 @@ def _bracket(host: WriteHost, action: str, obj: Any, data: Any) -> Iterator[_Bra
         if outermost
         else contextlib.nullcontext()
     )
-    with commit, _joined_bracket(host, action, obj, data) as bracket:
+    with commit, _joined_bracket(host, action, obj, data, read_back) as bracket:
         yield bracket
 
 
 @contextlib.contextmanager
 def _joined_bracket(
-    host: WriteHost, action: str, obj: Any, data: Any
+    host: WriteHost,
+    action: str,
+    obj: Any,
+    data: Any,
+    read_back: _ReadBack | None = None,
 ) -> Iterator[_Bracket]:
     """Sync variant of :func:`_async_joined_bracket`."""
     session = host.session
@@ -570,6 +638,7 @@ def _joined_bracket(
                 new = _new_of_left_out(bracket.subject)
             else:
                 new = _save(host, bracket.subject, written)
+                _require_in_scope(host, action, new, read_back)
             host.before_action_commit(action, new=new, old=old)
             session.flush()
         except BaseException:

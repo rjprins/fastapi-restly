@@ -47,6 +47,17 @@ _KNOWN = (
         [],
     ),
     (
+        "the async signature of handle_create does not fit on one line",
+        [
+            "async def handle_create(",
+            "self, data: CreateSchemaT, *, scope: ReadScope = None",
+            ") -> ModelT:",
+        ],
+        [
+            "def handle_create(self, data: CreateSchemaT, *, scope: ReadScope = None) -> ModelT:"
+        ],
+    ),
+    (
         "not_found may be async on an async view",
         ["if inspect.isawaitable(error):", "error = await error"],
         [],

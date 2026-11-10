@@ -30,6 +30,7 @@ from ._base import (
 from ._lifecycle import (
     _async_bracket,
     _async_shared_write_action_commit,
+    _ReadBack,
     _require_result,
     async_write_action,
 )
@@ -301,7 +302,9 @@ class AsyncRestView(
         return _async_shared_write_action_commit(self.session)
 
     @final
-    async def handle_create(self, data: CreateSchemaT) -> ModelT:
+    async def handle_create(
+        self, data: CreateSchemaT, *, scope: ReadScope = None
+    ) -> ModelT:
         """Create handler: ``authorize``, the reference check, ``create``, commit bracket.
 
         You cannot override it. Override ``create`` for the domain change,
@@ -314,16 +317,30 @@ class AsyncRestView(
         ``shared_write_action_commit()`` to share one commit with other
         writes; it then returns after the save, before the commit.
 
+        After the save, the handler reads the new row back through the scope
+        of the view. When the scope hides the row, the handler raises
+        ``Forbidden`` (403) and the write is undone: a create cannot make a
+        row that its caller cannot read. The hooks do not run then.
+
+        :param scope: a clause that replaces the view scope for this check,
+            for a view that creates rows that its own scope hides, such as a
+            comment that waits for approval. ``fr.clauses.UNSCOPED`` checks
+            no scope.
         :raises TypeError: ``create`` returned ``None``.
         """
-        async with _async_bracket(self, Action.CREATE, None, data) as bracket:
+        check = _ReadBack(scope)
+        async with _async_bracket(self, Action.CREATE, None, data, check) as bracket:
             result = await self.create(data)
             bracket.subject = _require_result(self, "create", result)
         return cast(ModelT, bracket.subject)
 
     @final
     async def handle_update(
-        self, id: IdT | ColumnElement[bool], data: UpdateSchemaT
+        self,
+        id: IdT | ColumnElement[bool],
+        data: UpdateSchemaT,
+        *,
+        scope: ReadScope = None,
     ) -> ModelT:
         """Update handler: scoped load, then ``update`` in the commit bracket.
 
@@ -334,16 +351,27 @@ class AsyncRestView(
         the object that ``update`` returns, after the save. Inside
         ``shared_write_action_commit()`` it returns before the commit.
 
+        After the save, the handler reads the row back through the scope of
+        the load. When the scope now hides the row, the handler raises
+        ``Forbidden`` (403) and the write is undone: an update cannot move a
+        row to where its caller cannot read it. The hooks do not run then.
+
+        :param scope: a clause that replaces the view scope for this call:
+            for the load before the change, and for the read after it.
+            ``fr.clauses.UNSCOPED`` reads past the scope.
         :raises TypeError: ``update`` returned ``None``.
         """
-        obj = await self.get_one(id)
-        async with _async_bracket(self, Action.UPDATE, obj, data) as bracket:
+        obj = await self.get_one(id, scope=scope)
+        check = _ReadBack(scope)
+        async with _async_bracket(self, Action.UPDATE, obj, data, check) as bracket:
             result = await self.update(obj, data)
             bracket.subject = _require_result(self, "update", result)
         return cast(ModelT, bracket.subject)
 
     @final
-    async def handle_delete(self, id: IdT | ColumnElement[bool]) -> None:
+    async def handle_delete(
+        self, id: IdT | ColumnElement[bool], *, scope: ReadScope = None
+    ) -> None:
         """Delete handler: scoped load, then ``delete`` in the commit bracket.
 
         You cannot override it, as with :meth:`handle_create`. The loaded row
@@ -353,8 +381,12 @@ class AsyncRestView(
         ``new``. An off-request follow-up runs in ``after_action_commit``.
         Inside ``shared_write_action_commit()``, the change runs at once, and
         the after-hook waits for the outermost block to commit.
+
+        :param scope: a clause that replaces the view scope for the load, such
+            as the rows in the trash. ``fr.clauses.UNSCOPED`` reads past the
+            scope. A delete has no read after the change.
         """
-        obj = await self.get_one(id)
+        obj = await self.get_one(id, scope=scope)
         async with _async_bracket(self, Action.DELETE, obj, None):
             await self.delete(obj)
 

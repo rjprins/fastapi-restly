@@ -20,6 +20,8 @@ each route: the endpoint method, the handler and the business method. For
       - {override}`create(data) <fastapi_restly.views.RestView.create>`
         The business method: it builds the object.
       - Save: add the object to the session, flush, and refresh it.
+      - Read the row again through the [scope](#write-scope-check). A row
+        that the scope hides is a 403, and the write is undone.
       - {override}`before_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.after_action_commit>`
@@ -42,6 +44,7 @@ code than an override, and they also hold for the other routes.
 |---|---|
 | The fields a client can send | [`fr.ReadOnly`](#readonly-and-writeonly) or [a create schema](#explicit-write-schemas) |
 | Check one value | [A validator](#validation) |
+| The rows a client can create | [`scope`](#write-scope-check) |
 | Who may create | [`authorize`](#authorize-gate) |
 | A value that every write sets | [A column default](#write-path-values) |
 | What the create does | [`create`](#create-method) |
