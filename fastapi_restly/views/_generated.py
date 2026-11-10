@@ -24,7 +24,7 @@ from ..schemas import (
     derive_schema,
     derive_update_schema,
 )
-from ..schemas._generator import _READ_ONLY_NAMES, get_model_fields
+from ..schemas._base import is_readonly_field
 from ._guards import _owner
 from ._list_params import _LIST_SETTING_DEFAULTS, _list_setting, _own_filters
 from ._schema_types import SchemaType
@@ -227,38 +227,43 @@ ALL_COLUMNS: Any = SchemaType(_all_columns)
 
 
 def _missing_schema_message(view: Any) -> str:
-    """The error for a view that names no main schema. It lists the columns
-    that :data:`ALL_COLUMNS` would give to a client."""
+    """The error for a view with a model and no main schema. It lists the
+    columns that :data:`ALL_COLUMNS` would give to a client."""
     model = view.model
+    roles = ("response_schema", "create_schema", "update_schema")
+    if not any(_uses_default(view, role) for role in roles):
+        # the view sets the schema of each role, so `schema` only names the
+        # resource
+        return (
+            f"{view.__name__} has no schema. Set `schema` to the Pydantic class "
+            "that names the resource, such as the response schema of the view."
+        )
     message = (
         f"{view.__name__} has no schema. Set `schema` to a Pydantic class with "
-        "the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`: "
-        f"Restly then generates the class from {model.__name__}, with every "
-        "column."
+        "the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`, "
+        f"and Restly generates the class from {model.__name__}."
     )
     try:
-        fields = {
-            field: info
-            for field, info in get_model_fields(model).items()
-            if not info["is_relationship"]
-        }
+        generated = derive_schema(model)
     except Exception:
         # the model has an error of its own, which the generator reports
         return message
-    writable = [
-        field
-        for field, info in fields.items()
-        if not info["is_read_only"] and field not in _READ_ONLY_NAMES
-    ]
-    message += f" A client can then read, filter and sort on: {', '.join(fields)}."
+    fields = list(generated.model_fields)
+    writable = [name for name in fields if not is_readonly_field(generated, name)]
+    message += (
+        " With ALL_COLUMNS, a client can read these columns, and filter and "
+        f"sort on them: {', '.join(fields)}."
+    )
     if writable:
-        message += f" It can write: {', '.join(writable)}."
+        message += f" A client can write: {', '.join(writable)}."
     return message
 
 
 def _missing_schema(view: Any) -> Any:
-    # a base view without a model gets AttributeError here: it has no schema yet
-    raise RestlyConfigurationError(_missing_schema_message(view))
+    # AttributeError, as a base view without a model gives: hasattr() and
+    # inspect.getmembers() then pass over the setting. Registration raises
+    # RestlyConfigurationError with the same text.
+    raise AttributeError(_missing_schema_message(view))
 
 
 #: What a view uses when it sets nothing. A function reads what it needs: a base

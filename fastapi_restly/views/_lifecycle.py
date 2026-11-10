@@ -88,7 +88,7 @@ class AsyncWriteHost(Protocol):
 
     def _get_reload_statements(self, subject: Any, others: list[Any]) -> list[Any]: ...
     def _get_read_back_statement(self, subject: Any, scope: Any) -> Any: ...
-    def _outside_scope_error(self, action: str) -> Exception: ...
+    def _outside_scope_error(self) -> Exception: ...
     async def authorize(
         self, action: str, obj: Any = None, data: Any = None
     ) -> None: ...
@@ -110,7 +110,7 @@ class WriteHost(Protocol):
 
     def _get_reload_statements(self, subject: Any, others: list[Any]) -> list[Any]: ...
     def _get_read_back_statement(self, subject: Any, scope: Any) -> Any: ...
-    def _outside_scope_error(self, action: str) -> Exception: ...
+    def _outside_scope_error(self) -> Exception: ...
     def authorize(self, action: str, obj: Any = None, data: Any = None) -> None: ...
     def snapshot(self, obj: Any) -> dict[str, Any]: ...
     def before_action_commit(self, action: str, new: Any, old: Any = None) -> None: ...
@@ -440,25 +440,23 @@ class _ReadBack:
 
 
 async def _async_require_in_scope(
-    host: AsyncWriteHost, action: str, new: Any, read_back: _ReadBack | None
+    host: AsyncWriteHost, new: Any, read_back: _ReadBack | None
 ) -> None:
     """Refuse the write when the scope of the handler hides the saved row."""
     if read_back is None or new is None:
         return
     stmt = host._get_read_back_statement(new, read_back.scope)
     if stmt is not None and (await host.session.execute(stmt)).first() is None:
-        raise host._outside_scope_error(action)
+        raise host._outside_scope_error()
 
 
-def _require_in_scope(
-    host: WriteHost, action: str, new: Any, read_back: _ReadBack | None
-) -> None:
+def _require_in_scope(host: WriteHost, new: Any, read_back: _ReadBack | None) -> None:
     """Sync variant of :func:`_async_require_in_scope`."""
     if read_back is None or new is None:
         return
     stmt = host._get_read_back_statement(new, read_back.scope)
     if stmt is not None and host.session.execute(stmt).first() is None:
-        raise host._outside_scope_error(action)
+        raise host._outside_scope_error()
 
 
 def _expire_relationships(row: Any) -> None:
@@ -578,7 +576,7 @@ async def _async_joined_bracket(
                 new = _new_of_left_out(bracket.subject)
             else:
                 new = await _async_save(host, bracket.subject, written)
-                await _async_require_in_scope(host, action, new, read_back)
+                await _async_require_in_scope(host, new, read_back)
             await host.before_action_commit(action, new=new, old=old)
             await session.flush()
         except BaseException:
@@ -638,7 +636,7 @@ def _joined_bracket(
                 new = _new_of_left_out(bracket.subject)
             else:
                 new = _save(host, bracket.subject, written)
-                _require_in_scope(host, action, new, read_back)
+                _require_in_scope(host, new, read_back)
             host.before_action_commit(action, new=new, old=old)
             session.flush()
         except BaseException:

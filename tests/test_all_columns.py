@@ -7,6 +7,7 @@ also from a base view; and a foreign key column of a generated schema gets
 the check of a ``MustExist`` field.
 """
 
+import inspect
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any, get_args
@@ -77,12 +78,13 @@ def test_a_view_without_a_schema_fails_when_it_registers(api):
 
     message = str(caught.value)
     assert message.startswith("AccountView has no schema.")
-    assert "schema = fr.schemas.ALL_COLUMNS" in message
-    assert "generates the class from Account, with every column" in message
+    assert "set `schema = fr.schemas.ALL_COLUMNS`" in message
+    assert "generates the class from Account." in message
+    columns = message.split("filter and sort on them: ")[1].split(".")[0]
     for column in ("id", "email", "hashed_password", "is_admin", "logins"):
-        assert column in message.split("read, filter and sort on: ")[1]
+        assert column in columns.split(", ")
     # what the model or the server sets is not in the list of writes
-    assert message.endswith("It can write: email, hashed_password, is_admin.")
+    assert message.endswith("A client can write: email, hashed_password, is_admin.")
 
 
 def test_reading_the_schema_of_a_view_without_one_gives_the_same_error():
@@ -93,9 +95,12 @@ def test_reading_the_schema_of_a_view_without_one_gives_the_same_error():
         prefix = "/notes"
         model = Note
 
+    # an AttributeError, so hasattr gives False and inspect.getmembers works
     for name in ("schema", "response_schema", "create_schema", "update_schema"):
-        with pytest.raises(RestlyConfigurationError, match="NoteView has no schema"):
+        with pytest.raises(AttributeError, match="NoteView has no schema"):
             getattr(NoteView, name)
+        assert not hasattr(NoteView, name)
+    assert inspect.getmembers(NoteView)
 
 
 def test_a_view_with_every_other_schema_still_names_its_main_schema(api):
@@ -114,8 +119,14 @@ def test_a_view_with_every_other_schema_still_names_its_main_schema(api):
         create_schema = NoteSchema
         update_schema = NoteSchema
 
-    with pytest.raises(RestlyConfigurationError, match="NoteView has no schema"):
+    with pytest.raises(RestlyConfigurationError) as caught:
         fr.include_view(FastAPI(), NoteView)
+
+    # ALL_COLUMNS would show no column here, so the error does not offer it
+    assert str(caught.value) == (
+        "NoteView has no schema. Set `schema` to the Pydantic class that names "
+        "the resource, such as the response schema of the view."
+    )
 
 
 def test_all_columns_needs_a_model():
@@ -123,7 +134,10 @@ def test_all_columns_needs_a_model():
         prefix = "/things"
         schema = fr.schemas.ALL_COLUMNS
 
-    with pytest.raises(ValueError, match="'NoModelView.model' must be specified"):
+    with pytest.raises(
+        ValueError,
+        match="'NoModelView.model' must be specified: fr.schemas.ALL_COLUMNS",
+    ):
         fr.include_view(FastAPI(), NoModelView)
 
 
@@ -474,7 +488,7 @@ def test_a_foreign_key_to_a_table_that_is_not_defined_yet_is_an_error():
     message = str(caught.value)
     assert message.startswith("Cannot generate a schema for Task:")
     assert "Task.project_id names the table 'fk_later_project'" in message
-    assert "Import that model before the view registers." in message
+    assert "Import that model first: before the view registers" in message
 
 
 def test_a_relationship_next_to_a_generated_foreign_key_still_loads(api):

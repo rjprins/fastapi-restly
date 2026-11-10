@@ -146,7 +146,7 @@ def test_a_create_outside_the_scope_is_refused(documents):
     )
 
     assert refused.json() == {
-        "detail": "This create would save a Document that this request cannot read."
+        "detail": "This route does not show the Document that this request would save."
     }
     assert documents.all() == []
     assert documents.hooks == []
@@ -171,7 +171,7 @@ def test_an_update_out_of_the_scope_is_refused(documents):
     )
 
     assert refused.json() == {
-        "detail": "This update would save a Document that this request cannot read."
+        "detail": "This route does not show the Document that this request would save."
     }
     assert documents.all() == [{"id": 1, "title": "mine", "owner_id": 1}]
     assert documents.hooks == []

@@ -123,7 +123,7 @@ def test_default_scope_and_view_scope_over_http(client):
         assert_status_code=403,
     )
     assert refused.json() == {
-        "detail": "This update would save a ScopeItem that this request cannot read."
+        "detail": "This route does not show the ScopeItem that this request would save."
     }
     trash = client.get("/scope-trash/", headers=t1).json()
     assert [row["name"] for row in trash["data"]] == ["gone"]

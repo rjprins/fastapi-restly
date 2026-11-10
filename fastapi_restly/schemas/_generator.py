@@ -347,7 +347,8 @@ def _foreign_key_target(model: type[Any], name: str) -> type[Any] | None:
             f"{foreign_keys[0].target_fullname.rpartition('.')[0]!r}, and no "
             "table with that name is defined yet. A generated schema checks a "
             "foreign key against the model of its table. Import that model "
-            "before the view registers."
+            "first: before the view registers, or before you call "
+            "derive_schema."
         ) from None
     table = referred.table
     if list(table.primary_key.columns) != [referred]:
@@ -373,10 +374,11 @@ def derive_schema(model: type[Any], *, name: str | None = None) -> type[BaseSche
 
     A foreign key column that a client can write, such as ``author_id``, is a
     :class:`MustExist` field: on a write, Restly checks that the row exists,
-    among the rows of the ``default_scope`` of its model. This holds for a
-    column with one foreign key to the single primary key column of a table
-    with one model. Another foreign key column is an ordinary field. The
-    model of the table must be defined before this function runs.
+    inside the ``default_scope`` of its model. The rule needs three things:
+    the column has one foreign key, that key points at the primary key of the
+    other table, which is one column, and one model of the same registry maps
+    that table. Any other foreign key column is an ordinary field. The model
+    of the other table must be defined before this function runs.
 
     A time column gets a field of type :data:`UTCDatetime`, which holds the
     time in UTC.
@@ -394,6 +396,8 @@ def derive_schema(model: type[Any], *, name: str | None = None) -> type[BaseSche
     :param name: Name for the generated schema class. Defaults to the
         model name followed by ``Schema``, as in ``UserSchema``.
     :returns: A Pydantic schema class.
+    :raises RestlyConfigurationError: a foreign key names a table that is
+        not defined yet.
     """
     if name is None:
         name = f"{model.__name__}Schema"

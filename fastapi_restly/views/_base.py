@@ -706,7 +706,8 @@ class BaseRestView(
     #: creates the view class.
     model: ClassVar[type[Any]]
     #: The clause every read on this view applies: list, count, and retrieve
-    #: (a row outside it is 404). ``None`` (the default) falls back to the
+    #: (a row outside it is 404). A create or an update cannot put a row
+    #: outside it (403). ``None`` (the default) falls back to the
     #: model's declared ``default_scope``; ``fr.clauses.UNSCOPED`` reads
     #: unscoped despite that default. Declaring a scope replaces the default,
     #: it does not stack on it; compose the replacement from the same leaves
@@ -1094,12 +1095,12 @@ class BaseRestView(
         )
         return self._apply_scope(stmt, scope)
 
-    def _outside_scope_error(self, action: str) -> Exception:
+    def _outside_scope_error(self) -> Exception:
         """The 403 for a create or an update that saved a row that its own
         scope hides."""
         resource = _schema_resource_name(self.schema)
         return Forbidden(
-            f"This {action} would save a {resource} that this request cannot read."
+            f"This route does not show the {resource} that this request would save."
         )
 
     def _reject_unknown_query_params(self) -> None:
@@ -1458,10 +1459,13 @@ class BaseRestView(
         _check_renamed_names(cls)
 
         if not hasattr(cls, "model"):
-            if _uses_default(cls, "schema") or _generates_schema(cls):
+            if _generates_schema(cls):
                 raise ValueError(
-                    f"'{cls.__name__}.model' must be specified to auto-generate schema"
+                    f"'{cls.__name__}.model' must be specified: "
+                    "fr.schemas.ALL_COLUMNS generates the schema from it."
                 )
+            if _uses_default(cls, "schema"):
+                raise ValueError(f"'{cls.__name__}.model' must be specified.")
             if _uses_default(cls, "list_params_schema"):
                 raise ValueError(
                     f"'{cls.__name__}.model' must be specified: it is needed to "
