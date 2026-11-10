@@ -122,6 +122,7 @@ def test_a_react_admin_list_accepts_a_key_that_a_dependency_reads(flavor, reques
     class ItemView(fr.ReactAdminView if sync else fr.AsyncReactAdminView):  # type: ignore[misc]
         prefix = "/items"
         model = Item
+        schema = fr.schemas.ALL_COLUMNS
         dependencies = [Depends(api_key)]
 
     fr.include_view(app, ItemView)
@@ -235,6 +236,7 @@ def hand_written_client(sync_db) -> RestlyTestClient:
     class ItemView(fr.RestView):
         prefix = "/items"
         model = Item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = HandWrittenParams
         # list params without page fields, on a list without pages
         pagination = None
@@ -281,6 +283,7 @@ def test_an_empty_grammar_declares_no_parameter(sync_db):
     class ItemView(fr.RestView):
         prefix = "/items"
         model = Item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = NoParams
         pagination = None
 

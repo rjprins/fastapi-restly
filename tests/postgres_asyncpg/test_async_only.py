@@ -160,12 +160,14 @@ class AsyncpgTagView(fr.AsyncRestView):
 class AsyncpgSpanView(fr.AsyncRestView):
     prefix = "/spans"
     model = AsyncpgSpan
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(app)
 class AsyncpgShopView(fr.AsyncRestView):
     prefix = "/shops"
     model = AsyncpgShop
+    schema = fr.schemas.ALL_COLUMNS
 
 
 fr.testing.configure_tests(

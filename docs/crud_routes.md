@@ -2,15 +2,19 @@
 
 {class}`AsyncRestView <fastapi_restly.views.AsyncRestView>` and
 {class}`RestView <fastapi_restly.views.RestView>` give one SQLAlchemy model
-five CRUD routes. A subclass sets the URL prefix and the model, and it can
-also set the schemas. {func}`include_view()
-<fastapi_restly.views.include_view>` registers the routes:
+five CRUD routes. A subclass sets the URL prefix, the model and the main
+schema. Here the schema is
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`: Restly
+generates it from the model, with a field for each column.
+{func}`include_view() <fastapi_restly.views.include_view>` registers the
+routes:
 
 ```python
 @fr.include_view(app)
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 `UserView` now serves requests to list, create, get, update and delete users
@@ -102,6 +106,7 @@ from sqlalchemy import ColumnElement
 class RecipeView(fr.AsyncRestView):
     prefix = "/recipes"
     model = Recipe
+    schema = fr.schemas.ALL_COLUMNS
     id_type = str
 
     def where_id(self, id: str) -> ColumnElement[bool]:
@@ -518,6 +523,7 @@ To leave out a route that the view inherits, set its method to `None`:
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
     update_endpoint = None
     delete_endpoint = None
 ```
@@ -538,6 +544,7 @@ class ReadOnlyView(fr.AsyncRestView):
 class ProductView(ReadOnlyView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 `ProductView` only serves `GET /products` and `GET /products/{id}`.
@@ -551,6 +558,7 @@ it twice. Then the copy does not inherit the custom routes of `TagView`:
 ```python
 class TagBase(fr.AsyncRestView):
     model = Tag
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(app)
@@ -656,6 +664,7 @@ class DeleteReturnsObjectMixin:
 class ProductView(DeleteReturnsObjectMixin, fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 `IDType` and `ViewResponse` give each view that uses the mixin its own id

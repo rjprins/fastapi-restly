@@ -22,7 +22,7 @@ from ..schemas._base import (
     reference_origin_and_target,
 )
 from ._base import _WRITE_SCHEMA_ROUTES, BaseRestView, View, _serves_route
-from ._generated import _uses_default
+from ._generated import _generates_schema, _uses_default
 from ._guards import _WRITE_VERBS
 from ._schema_to_model import _relationship_name_for_fk
 
@@ -172,10 +172,11 @@ def _warn_scalar_named_reference_fields(view_cls: type[View]) -> None:
     lints only an explicitly-declared ``schema`` against the view's ``model``,
     and never a relationship-named or list reference (those names aren't columns).
     """
-    schema = view_cls.__dict__.get("schema")
     model = getattr(view_cls, "model", None)
-    if schema is None or model is None:
+    # a generated schema has no reference field
+    if "schema" not in vars(view_cls) or model is None or _generates_schema(view_cls):
         return
+    schema = view_cls.schema
     try:
         mapper = sa_inspect(model)
     except Exception:
@@ -280,7 +281,7 @@ def _warn_writable_model_set_fields(view_cls: type[View]) -> None:
             continue
         if not _uses_default(view_cls, attr):
             write_classes.setdefault(getattr(view_cls, attr), False)
-        elif not _uses_default(view_cls, "schema"):
+        elif not _generates_schema(view_cls):
             write_classes.setdefault(view_cls.schema, True)
     for cls, derived in write_classes.items():
         for field_name, field_info in cls.model_fields.items():

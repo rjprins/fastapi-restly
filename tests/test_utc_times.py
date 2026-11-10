@@ -733,7 +733,7 @@ def test_utc_datetime_gives_a_column_type_of_your_own_an_offset(api):
 
 
 def test_a_generated_schema_holds_each_time_in_utc(api):
-    """A view without a schema gives ``create`` each time in UTC, and the
+    """A view with a generated schema gives ``create`` each time in UTC, and the
     response shows it with ``Z``, also from the column without a time zone."""
     Meeting, _ = _meeting_classes()
     seen: list[_Seen] = []
@@ -742,6 +742,7 @@ def test_a_generated_schema_holds_each_time_in_utc(api):
     class MeetingView(_recording_view(api.view, seen)):
         prefix = "/meetings"
         model = Meeting
+        schema = fr.schemas.ALL_COLUMNS
 
     api.create_tables()
     created = api.client.post(

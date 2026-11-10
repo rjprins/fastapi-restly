@@ -29,6 +29,7 @@ def test_view_schema_keeps_every_column(client):
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = Item
+        schema = fr.schemas.ALL_COLUMNS
 
     fields = ItemView.schema.model_fields
     assert set(fields) == {"id", "name", "price", "note"}

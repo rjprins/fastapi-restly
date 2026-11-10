@@ -134,6 +134,7 @@ fastapi_restly.query:
   - derive_list_params_schema
   - order_by_primary_key
 fastapi_restly.schemas:
+  - ALL_COLUMNS
   - BaseSchema
   - IDRef
   - IDSchema
@@ -249,6 +250,7 @@ fastapi_restly.query:
   - derive_list_params_schema
   - order_by_primary_key
 fastapi_restly.schemas:
+  - ALL_COLUMNS
   - derive_create_schema
   - derive_list_response_schema
   - derive_response_schema

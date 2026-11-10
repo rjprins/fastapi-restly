@@ -235,6 +235,7 @@ def test_the_check_does_not_evaluate_route_annotations(client):
         "class LaterView(fr.AsyncRestView):\n"
         "    prefix = '/things'\n"
         "    model = Thing\n"
+        "    schema = fr.schemas.ALL_COLUMNS\n"
         "\n"
         "    @fr.post('/echo')\n"
         "    async def echo(self, body: EchoBody) -> EchoBody:\n"

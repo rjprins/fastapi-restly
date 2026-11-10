@@ -563,6 +563,7 @@ def test_a_model_annotation_gets_a_derived_schema(request, asynchronous):
     class ShopView(fr.AsyncRestView if asynchronous else fr.RestView):
         prefix = "/shops"
         model = Shop
+        schema = fr.schemas.ALL_COLUMNS
 
     fields = ShopView.schema.model_fields
     assert fields["address"].annotation is Address
@@ -618,6 +619,7 @@ def test_a_document_reads_back_as_it_was_written(request, asynchronous):
     class ShopView(fr.AsyncRestView if asynchronous else fr.RestView):
         prefix = "/shops"
         model = Shop
+        schema = fr.schemas.ALL_COLUMNS
 
     if asynchronous:
         create_tables()
@@ -651,6 +653,7 @@ def test_a_document_that_dumps_by_alias_is_stored_by_names(sync_client):
     class ShopView(fr.RestView):
         prefix = "/shops"
         model = Shop
+        schema = fr.schemas.ALL_COLUMNS
 
     SharedBase.metadata.create_all(_fr_config.make_session.kw["bind"])
 
@@ -984,6 +987,7 @@ def test_a_left_out_json_field_gets_the_column_default(request, asynchronous):
     class SheetView(fr.AsyncRestView if asynchronous else fr.RestView):
         prefix = "/sheets"
         model = Sheet
+        schema = fr.schemas.ALL_COLUMNS
 
     if asynchronous:
         create_tables()

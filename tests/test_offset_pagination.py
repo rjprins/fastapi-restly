@@ -889,6 +889,7 @@ def test_one_class_serves_views_with_other_limits(lists):
 
     class BaseView(lists.view_base):
         model = Thing
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
         pagination = fr.OffsetPagination()
 
@@ -954,6 +955,7 @@ def test_own_list_params_need_the_style_of_their_fields(params, settings, needed
     class ThingView(fr.AsyncRestView):
         prefix = "/things"
         model = Thing
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = params
         pagination = settings
 
@@ -973,6 +975,7 @@ def test_own_list_params_without_the_fields_fail_with_advice():
     class ThingView(fr.AsyncRestView):
         prefix = "/things"
         model = Thing
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Plain
         pagination = fr.OffsetPagination()
 
@@ -1003,6 +1006,7 @@ def test_a_list_with_its_own_limit_and_page_numbers_gets_advice_that_works():
     class ThingView(fr.AsyncRestView):
         prefix = "/things"
         model = Thing
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = OwnLimit
 
     with pytest.raises(RestlyConfigurationError) as caught:
@@ -1113,7 +1117,12 @@ def _thing_view(**settings: Any) -> type:
     return type(
         "ThingView",
         (fr.AsyncRestView,),
-        {"prefix": "/things", "model": Thing, **settings},
+        {
+            "prefix": "/things",
+            "model": Thing,
+            "schema": fr.schemas.ALL_COLUMNS,
+            **settings,
+        },
     )
 
 

@@ -66,7 +66,7 @@ def test_openapi_shows_only_the_generated_names():
     assert UserView.list_params_schema.__name__ == "UserListParams"
 
 
-def test_a_view_without_a_schema_gets_a_generated_schema():
+def test_a_view_with_all_columns_gets_a_generated_schema():
     class Thing(fr.IDMixin, SharedBase):
         name: Mapped[str]
 
@@ -76,6 +76,7 @@ def test_a_view_without_a_schema_gets_a_generated_schema():
     class ThingView(fr.AsyncRestView):
         prefix = "/things"
         model = Thing
+        schema = fr.schemas.ALL_COLUMNS
         pagination = None
 
     assert ThingView.schema.__name__ == "ThingSchema"
@@ -401,7 +402,7 @@ def test_a_field_without_a_type_adapter_adds_no_class(monkeypatch):
 
 def test_views_on_a_router_are_checked_through_configure():
     """``fr.configure(app)`` lets Restly check an app whose views are all on
-    an ``APIRouter``. A view without a schema gets its classes from its
+    an ``APIRouter``. A view with ``ALL_COLUMNS`` gets its classes from its
     model, and the warning says so."""
 
     class Account(fr.IDMixin, SharedBase):
@@ -413,11 +414,13 @@ def test_views_on_a_router_are_checked_through_configure():
     class AccountView(fr.AsyncRestView):
         prefix = "/accounts"
         model = Account
+        schema = fr.schemas.ALL_COLUMNS
 
     @fr.include_view(router)
     class AllAccountsView(fr.AsyncRestView):
         prefix = "/all-accounts"
         model = Account
+        schema = fr.schemas.ALL_COLUMNS
         pagination = None
 
     app = fastapi.FastAPI()
@@ -433,7 +436,9 @@ def test_views_on_a_router_are_checked_through_configure():
     generated = "the list response that Restly generates from the model {} for {}"
     assert generated.format(model, "AccountView") in message
     assert generated.format(model, "AllAccountsView") in message
-    assert "give a view without a schema one of its own" in message
+    assert (
+        "give a view with fr.schemas.ALL_COLUMNS a schema class of its own" in message
+    )
 
 
 def test_only_the_routes_in_the_app_name_a_view():
@@ -672,6 +677,7 @@ def test_two_modes_of_one_class_are_not_a_clash():
     class LabelView(fr.AsyncRestView):
         prefix = "/labels"
         model = Label
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.post("/draft")
         async def draft(self, body: Draft) -> Draft:
@@ -700,6 +706,7 @@ def test_two_generic_classes_with_one_name_warn():
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = Item
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/first")
         async def get_first(self) -> fr.views.Envelope[first]:  # type: ignore[valid-type]

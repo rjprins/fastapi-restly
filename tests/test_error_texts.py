@@ -84,9 +84,9 @@ def _register(app, view_base):
         author: fr.IDSchema[TextAuthor] = Field(alias="writer")
 
     for prefix, model, settings in (
-        ("/things", TextThing, {}),
+        ("/things", TextThing, {"schema": fr.schemas.ALL_COLUMNS}),
         ("/named-things", TextThing, {"schema": ThingSchema}),
-        ("/authors", TextAuthor, {}),
+        ("/authors", TextAuthor, {"schema": fr.schemas.ALL_COLUMNS}),
         (
             "/posts",
             TextPost,

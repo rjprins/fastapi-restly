@@ -1,7 +1,7 @@
 """A SQLModel table class does not validate, so it cannot be a schema of a view.
 
-A view without a schema, or with a class without ``table=True``, validates the
-request body, and OpenAPI shows the required fields.
+A view with ``ALL_COLUMNS``, or with a class without ``table=True``, validates
+the request body, and OpenAPI shows the required fields.
 """
 
 import asyncio
@@ -138,7 +138,7 @@ BOTH_KINDS = pytest.mark.parametrize(
 @pytest.mark.parametrize(
     "setting, advice",
     [
-        ("schema", "Leave `schema` out"),
+        ("schema", "Set `schema = fr.schemas.ALL_COLUMNS`"),
         ("create_schema", "Remove create_schema"),
         ("update_schema", "Remove update_schema"),
     ],
@@ -149,7 +149,12 @@ def test_a_table_class_as_a_schema_fails_when_the_view_registers(
     view = type(
         "TableView",
         (view_base,),
-        {"prefix": "/heroes", "model": GeneratedHero, setting: GeneratedHero},
+        {
+            "prefix": "/heroes",
+            "model": GeneratedHero,
+            "schema": fr.schemas.ALL_COLUMNS,
+            setting: GeneratedHero,
+        },
     )
 
     with pytest.raises(RestlyConfigurationError) as info:
@@ -188,6 +193,7 @@ def test_a_subclass_with_table_false_fails_too():
     class NoTableView(fr.RestView):
         prefix = "/heroes"
         model = GeneratedHero
+        schema = fr.schemas.ALL_COLUMNS
         create_schema = NoTableChild
 
     with pytest.raises(RestlyConfigurationError, match="subclass of a SQLModel"):
@@ -208,7 +214,12 @@ def test_a_subclass_of_a_table_class_cannot_go_out(view_base, setting, value):
     view = type(
         "ChildOutView",
         (view_base,),
-        {"prefix": "/heroes", "model": GeneratedHero, setting: value},
+        {
+            "prefix": "/heroes",
+            "model": GeneratedHero,
+            "schema": fr.schemas.ALL_COLUMNS,
+            setting: value,
+        },
     )
 
     with pytest.raises(RestlyConfigurationError, match="ChildOfTable, a subclass"):
@@ -240,7 +251,12 @@ def test_a_table_class_in_a_writable_field_fails(view_base, setting, field_type)
     view = type(
         "PlayerView",
         (view_base,),
-        {"prefix": "/players", "model": PlayerRow, setting: schema},
+        {
+            "prefix": "/players",
+            "model": PlayerRow,
+            "schema": fr.schemas.ALL_COLUMNS,
+            setting: schema,
+        },
     )
 
     with pytest.raises(RestlyConfigurationError) as info:
@@ -276,7 +292,12 @@ def test_a_subclass_of_a_table_class_inside_a_schema_fails(
     view = type(
         "PlayerView",
         (view_base,),
-        {"prefix": "/players", "model": PlayerRow, setting: value},
+        {
+            "prefix": "/players",
+            "model": PlayerRow,
+            "schema": fr.schemas.ALL_COLUMNS,
+            setting: value,
+        },
     )
 
     with pytest.raises(RestlyConfigurationError) as info:
@@ -288,14 +309,15 @@ def test_a_subclass_of_a_table_class_inside_a_schema_fails(
 
 
 def test_a_table_class_in_a_field_of_a_generic_class_fails():
-    schema = pydantic.create_model(
+    player_input = pydantic.create_model(
         "PlayerInput", team=(fr.views.NumberedEnvelope[TeamRow], ...)
     )
 
     class EnvelopeInputView(fr.RestView):
         prefix = "/players"
         model = PlayerRow
-        create_schema = schema
+        schema = fr.schemas.ALL_COLUMNS
+        create_schema = player_input
 
     with pytest.raises(RestlyConfigurationError, match="holds TeamRow"):
         fr.include_view(fastapi.FastAPI(), EnvelopeInputView)
@@ -372,20 +394,25 @@ def test_a_table_class_in_the_response_schema_can_be_in_a_field():
     class PlayerOutView(fr.RestView):
         prefix = "/players"
         model = PlayerRow
+        schema = fr.schemas.ALL_COLUMNS
         response_schema = PlayerOut
 
     fr.include_view(fastapi.FastAPI(), PlayerOutView)
 
 
 @BOTH_KINDS
-def test_a_view_without_a_schema_on_a_model_with_a_relationship_works(
+def test_a_view_with_all_columns_on_a_model_with_a_relationship_works(
     view_base, make_app
 ):
     app = make_app()
     view = type(
         "PlainPlayerView",
         (view_base,),
-        {"prefix": "/plain-players", "model": PlayerRow},
+        {
+            "prefix": "/plain-players",
+            "model": PlayerRow,
+            "schema": fr.schemas.ALL_COLUMNS,
+        },
     )
     fr.include_view(app, view)
 
@@ -434,6 +461,7 @@ def test_a_table_class_as_the_response_schema_still_works(view_base, make_app):
         {
             "prefix": "/out-heroes",
             "model": GeneratedHero,
+            "schema": fr.schemas.ALL_COLUMNS,
             "response_schema": GeneratedHero,
         },
     )
@@ -449,6 +477,7 @@ def test_a_schema_type_that_gives_a_table_class_fails_too():
     class FunctionView(fr.RestView):
         prefix = "/heroes"
         model = GeneratedHero
+        schema = fr.schemas.ALL_COLUMNS
         create_schema = SchemaType(lambda view: GeneratedHero)
 
     with pytest.raises(RestlyConfigurationError, match="FunctionView.create_schema"):
@@ -485,7 +514,7 @@ def test_the_derive_functions_take_the_class_that_their_error_names(derive, args
 
 
 @BOTH_KINDS
-def test_a_view_without_a_schema_validates_and_shows_required_fields(
+def test_a_view_with_all_columns_validates_and_shows_required_fields(
     view_base, make_app
 ):
     app = make_app()
@@ -494,6 +523,7 @@ def test_a_view_without_a_schema_validates_and_shows_required_fields(
     class GeneratedHeroView(view_base):
         prefix = "/heroes"
         model = GeneratedHero
+        schema = fr.schemas.ALL_COLUMNS
 
     client = TestClient(app)
     assert client.post("/heroes", json={"name": 5}).status_code == 422
@@ -561,6 +591,7 @@ def test_a_table_class_in_a_list_response_still_works(view_base, make_app):
         {
             "prefix": "/list-heroes",
             "model": GeneratedHero,
+            "schema": fr.schemas.ALL_COLUMNS,
             "list_response_schema": list[GeneratedHero],
         },
     )

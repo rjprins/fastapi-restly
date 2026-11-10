@@ -68,6 +68,7 @@ app.add_middleware(
 class ProductView(fr.AsyncReactAdminView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 On the frontend, point `ra-data-simple-rest` at your API:
@@ -181,6 +182,7 @@ rest on:
 class ProductView(fr.AsyncReactAdminView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     async def apply_filters(self, stmt, list_params):
         filters = dict(list_params.filter or {})
@@ -245,6 +247,7 @@ class ProductReplace(fr.BaseSchema):
 class ProductView(fr.AsyncReactAdminView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.put("/{id}")
     async def put(self, id: int, payload: ProductReplace) -> ViewResponse:
@@ -354,6 +357,7 @@ of 50 for other views. To choose another value, set it in the view's
 class ProductView(fr.AsyncReactAdminView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
     pagination = fr.NumberedPagination(default_page_size=50)
 ```
 
@@ -377,6 +381,7 @@ numbers. If another client needs a unit, override
 class ProductView(fr.AsyncReactAdminView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     def get_react_admin_range_unit(self) -> str:
         return "products"
@@ -399,11 +404,13 @@ class ReactAdminBase(fr.AsyncReactAdminView):
 class ProductView(ReactAdminBase):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
 @fr.include_view(app)
 class CustomerView(ReactAdminBase):
     prefix = "/customers"
     model = Customer
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 (react-admin-internals)=

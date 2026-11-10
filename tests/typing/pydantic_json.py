@@ -53,3 +53,4 @@ document_type: Any = column_type.type_
 class ShopView(fr.AsyncRestView):
     prefix = "/shops"
     model = Shop
+    schema = fr.schemas.ALL_COLUMNS

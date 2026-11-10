@@ -107,6 +107,7 @@ def custom_list_client(request):
     class CustomItemView(base):
         prefix = "/custom-items"
         model = CustomItem
+        schema = fr.schemas.ALL_COLUMNS
 
         if asynchronous:
 
@@ -242,6 +243,7 @@ def test_react_admin_list_writes_a_nan_as_text(client):
     class RaSeriesView(fr.AsyncReactAdminView):
         prefix = "/series"
         model = RaSeries
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
     client.post("/series/", json={"points": [1.5, "NaN", "-Infinity"]})
@@ -729,6 +731,7 @@ def test_a_react_admin_view_keeps_the_list_params_of_its_base(client):
     class NoteAdmin(SearchAdmin):
         prefix = "/notes"
         model = RaNote
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
     client.post("/notes/", json={"text": "buy milk"})
@@ -806,6 +809,7 @@ def test_an_apply_filters_override_gets_the_parsed_values(client):
     class MemoView(fr.AsyncReactAdminView):
         prefix = "/memos"
         model = RaMemo
+        schema = fr.schemas.ALL_COLUMNS
 
         async def apply_filters(self, stmt, list_params):
             seen.update(sort=list_params.sort, range=list_params.range)

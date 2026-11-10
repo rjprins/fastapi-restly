@@ -18,6 +18,12 @@ from ._base import (
 )
 from ._generator import derive_schema
 
+# ``ALL_COLUMNS`` is a ``SchemaType``, which the views define, and the views
+# import this package. So ``fastapi_restly/__init__.py`` binds the name here,
+# after both packages.
+if _typing.TYPE_CHECKING:
+    from ..views._generated import ALL_COLUMNS
+
 # Public API for ``fastapi_restly.schemas``.
 #
 # Framework internals (``OmitReadOnlyMixin``, ``PatchMixin``,
@@ -29,6 +35,7 @@ from ._generator import derive_schema
 # ``fastapi_restly.schemas._base`` / ``._generator`` and are not re-exported
 # here. They may move or change without notice.
 __all__ = [
+    "ALL_COLUMNS",
     "BaseSchema",
     "MustExist",
     "IDRef",

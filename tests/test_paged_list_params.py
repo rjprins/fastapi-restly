@@ -48,6 +48,7 @@ def test_the_view_pages_with_the_page_fields(client):
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
 
     _add_items(client, 60)
@@ -76,6 +77,7 @@ def test_the_page_fields_follow_the_pagination_of_the_view(client):
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
         pagination = fr.NumberedPagination(
             page_size_query_param="size", default_page_size=25, max_page_size=100
@@ -105,6 +107,7 @@ def test_one_class_serves_views_with_other_pages(client):
 
     class BaseItemView(fr.AsyncRestView):
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
 
     @fr.include_view(client.app)
@@ -129,6 +132,7 @@ def test_a_page_beyond_what_a_database_takes_is_a_client_error(client):
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
         pagination = fr.NumberedPagination(page_size_query_param="size")
 
@@ -160,6 +164,7 @@ def test_list_params_of_your_own_without_page_fields_fail_on_a_view_with_pages()
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = NoPages
 
     with pytest.raises(RestlyConfigurationError) as caught:
@@ -185,6 +190,7 @@ def test_page_fields_written_by_hand_must_have_the_names_of_the_pagination():
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = OwnPages
 
     fr.include_view(FastAPI(), ItemView)
@@ -202,6 +208,7 @@ def test_paged_list_params_need_a_view_with_pages():
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
         pagination = None
 
@@ -220,6 +227,7 @@ def test_an_override_reads_the_page_from_the_list_params(client):
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
         list_params_schema = Search
 
         async def apply_list_params(self, stmt, list_params: Search):
@@ -242,6 +250,7 @@ def test_openapi_shows_a_generated_page_size_as_an_integer():
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = item
+        schema = fr.schemas.ALL_COLUMNS
 
     app = FastAPI()
     fr.include_view(app, ItemView)

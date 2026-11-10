@@ -9,6 +9,7 @@ import fastapi_restly as fr
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User  # your SQLAlchemy model
+    schema = fr.schemas.ALL_COLUMNS  # or your Pydantic schema
 ```
 
 This view serves five CRUD routes under `/users`. It makes Pydantic schemas
@@ -38,7 +39,7 @@ Install FastAPI-Restly along with an async SQLite driver:
 pip install "fastapi-restly[standard]" aiosqlite
 ```
 
-A SQLAlchemy model and a four-line view class make a complete application.
+A SQLAlchemy model and a five-line view class make a complete application.
 Copy this whole example into `main.py`:
 
 ```python
@@ -77,12 +78,13 @@ app = FastAPI(lifespan=lifespan)
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 Run `fastapi dev main.py`, and open <http://127.0.0.1:8000/docs>. The view
-has the routes below. Their Pydantic schemas are
-[generated from the model](#auto-generated-schemas), and you can
-[customize them](schemas.md).
+has the routes below. With `fr.schemas.ALL_COLUMNS`, their Pydantic schemas are
+[generated from the model](#auto-generated-schemas), with a field for each
+column. For other fields, [write the schema](schemas.md).
 
 ```text
 GET    /users       # list users: filter, sort, paginate via URL params
@@ -130,6 +132,7 @@ from fastapi_restly.views import IDType, ViewResponse
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 
     class Action(fr.Action):
         ACTIVATE = "activate"
@@ -169,6 +172,7 @@ class AppRestView(fr.AsyncRestView):
 class ProjectView(AppRestView):
     prefix = "/projects"
     model = Project
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 Every view that inherits from `AppRestView` gets `self.current_user`, and the
@@ -242,6 +246,7 @@ fr.configure(async_engine=engine)  # Restly uses your engine
 class CustomerView(fr.AsyncRestView):
     prefix = "/customers"
     model = Customer  # a model on your own Base
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 See [Existing Projects](existing_projects.md).

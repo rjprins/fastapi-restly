@@ -60,6 +60,7 @@ to delete an invoice that is paid:
 class InvoiceView(fr.AsyncRestView):
     prefix = "/invoices"
     model = Invoice
+    schema = fr.schemas.ALL_COLUMNS
 
     async def delete(self, obj):
         if obj.paid:
@@ -123,6 +124,7 @@ from fastapi_restly.views import IDType, ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.delete("/{id}", status_code=200)
     async def delete_endpoint(self, id: IDType) -> ViewResponse:

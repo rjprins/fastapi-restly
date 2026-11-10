@@ -85,6 +85,7 @@ from fastapi_restly.views import ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/")
     async def get_many_endpoint(self, list_params, response: Response) -> list[ViewResponse]:
@@ -141,6 +142,7 @@ from fastapi_restly.views import ViewListResponse
 class TaskView(fr.AsyncRestView):
     prefix = "/tasks"
     model = Task
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/mine")
     async def mine(self, list_params) -> ViewListResponse:

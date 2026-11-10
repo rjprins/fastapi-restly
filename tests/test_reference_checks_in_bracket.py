@@ -136,12 +136,17 @@ def api(request: pytest.FixtureRequest) -> Iterator[_Api]:
             view = type(
                 f"{model.__name__}View",
                 (request.param,),
-                {"prefix": f"/{name}", "model": model, "scope": unscoped},
+                {
+                    "prefix": f"/{name}",
+                    "model": model,
+                    "schema": fr.schemas.ALL_COLUMNS,
+                    "scope": unscoped,
+                },
             )
             fr.include_view(app, view)
         # a view of another model gets a generated schema
         namespace = (
-            {"model": view_model}
+            {"model": view_model, "schema": fr.schemas.ALL_COLUMNS}
             if view_model is not None
             else {"model": models.Task, "schema": models.TaskSchema}
         )

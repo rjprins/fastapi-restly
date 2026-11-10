@@ -322,6 +322,7 @@ def test_auto_generated_schema_works_without_aliases(client):
     class CommentView(fr.AsyncRestView):
         prefix = "/comments"
         model = Comment
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
 

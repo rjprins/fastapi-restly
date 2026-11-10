@@ -39,6 +39,7 @@ def _lint_warnings(atomic):
 
             class TagView(fr.RestView):
                 model = Tag
+                schema = fr.schemas.ALL_COLUMNS
                 prefix = "/tags"
                 atomic_write_actions = atomic
 

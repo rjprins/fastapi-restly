@@ -401,11 +401,13 @@ def test_async_view_with_generated_schema_keeps_supplied_fk(client):
     class PostView(fr.AsyncRestView):
         prefix = "/posts"
         model = Post
+        schema = fr.schemas.ALL_COLUMNS
 
     @fr.include_view(client.app)
     class CommentView(fr.AsyncRestView):
         prefix = "/comments"
         model = Comment
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
 
@@ -429,11 +431,13 @@ def test_sync_view_with_generated_schema_keeps_supplied_fk(sync_db):
     class PostView(fr.RestView):
         prefix = "/posts"
         model = Post
+        schema = fr.schemas.ALL_COLUMNS
 
     @fr.include_view(app)
     class CommentView(fr.RestView):
         prefix = "/comments"
         model = Comment
+        schema = fr.schemas.ALL_COLUMNS
 
     SharedBase.metadata.create_all(engine)
     client = RestlyTestClient(app)

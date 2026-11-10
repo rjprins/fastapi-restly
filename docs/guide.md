@@ -27,6 +27,7 @@ These docs say `RestView` for both.
 class ProjectView(fr.AsyncRestView):
     prefix = "/projects"
     model = Project  # your SQLAlchemy model
+    schema = fr.schemas.ALL_COLUMNS  # or your Pydantic schema
 ```
 
 Each route of a `RestView` has two layers that you can change:
@@ -50,8 +51,8 @@ which ones you can override.
 Some things you write only once:
 
 - **Fields**: you list the fields that clients see in one Pydantic schema, and
-  Restly builds the create, update and response schemas from it. If you do not
-  write this schema, Restly makes one from the model.
+  Restly builds the create, update and response schemas from it. With
+  `fr.schemas.ALL_COLUMNS`, Restly makes this schema from the model.
 - **Access**: you write once which rows a caller can see, as a scope, and
   Restly applies it to every read of the model.
 - **Shared behavior**: behavior that several views share goes in a base view

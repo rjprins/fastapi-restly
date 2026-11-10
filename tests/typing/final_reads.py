@@ -50,6 +50,7 @@ class SlugView(fr.AsyncRestView[SlugT, Any, Any, Any, str]):
 class RecipeView(SlugView[Recipe]):
     prefix = "/recipes"
     model = Recipe
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/{id}/same-name")
     async def same_name(self, id: str) -> list[str]:

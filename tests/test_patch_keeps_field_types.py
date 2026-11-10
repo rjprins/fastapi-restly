@@ -33,6 +33,7 @@ def test_null_for_a_field_that_does_not_allow_it_is_a_422(client, declared):
     class MemoView(fr.AsyncRestView):
         prefix = "/memos"
         model = Memo
+        schema = fr.schemas.ALL_COLUMNS
         if declared:
             schema = MemoSchema
 
@@ -53,8 +54,8 @@ def test_null_for_a_field_that_does_not_allow_it_is_a_422(client, declared):
 
 
 def test_a_generated_field_with_a_default_allows_null_only_when_nullable(client):
-    """In a view without a schema, a column with a default may be left out,
-    but it allows ``null`` only when it is nullable. Before, its field was
+    """In a view with a generated schema, a column with a default may be left
+    out, but it allows ``null`` only when it is nullable. Before, its field was
     ``int | None``: POST stored the default for a ``null``, and PATCH got 409
     from the database."""
 
@@ -73,6 +74,7 @@ def test_a_generated_field_with_a_default_allows_null_only_when_nullable(client)
     class CounterView(fr.AsyncRestView):
         prefix = "/counters"
         model = Counter
+        schema = fr.schemas.ALL_COLUMNS
 
     fields = CounterView.create_schema.model_fields
     assert fields["count"].annotation is int

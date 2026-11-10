@@ -49,6 +49,7 @@ def test_unannotated_columns_get_fields(client):
     class LegacyView(fr.AsyncRestView):
         prefix = "/legacy"
         model = Legacy
+        schema = fr.schemas.ALL_COLUMNS
 
     fields = LegacyView.schema.model_fields
     assert set(fields) == {"id", "title", "note", "rank"}
@@ -91,6 +92,7 @@ def test_a_column_outside_the_constructor_is_read_only(client):
     class LedgerView(fr.AsyncRestView):
         prefix = "/ledgers"
         model = Ledger
+        schema = fr.schemas.ALL_COLUMNS
 
     for name in ("tenant_id", "status"):
         field = LedgerView.schema.model_fields[name]
@@ -126,6 +128,7 @@ def test_a_foreign_key_outside_the_constructor_is_read_only(client):
     class PageView(fr.AsyncRestView):
         prefix = "/pages"
         model = Page
+        schema = fr.schemas.ALL_COLUMNS
 
     assert PageView.schema.model_fields["org_id"].json_schema_extra["readOnly"]
     assert set(PageView.create_schema.model_fields) == {"title"}
@@ -153,6 +156,7 @@ def test_untypeable_column_raises_naming_the_attribute(client):
         class BlobView(fr.AsyncRestView):
             prefix = "/blobs"
             model = Blob
+            schema = fr.schemas.ALL_COLUMNS
 
 
 def test_annotation_nearest_the_model_wins():
@@ -235,6 +239,7 @@ def test_deferred_annotation_naming_an_undefined_class(client):
     class ParentView(fr.AsyncRestView):
         prefix = "/parents"
         model = Parent
+        schema = fr.schemas.ALL_COLUMNS
 
     assert set(ParentView.schema.model_fields) == {"id", "name"}
 
@@ -276,5 +281,6 @@ def test_deferred_annotation_naming_an_undefined_class_on_a_dataclass_base(clien
     class WriterView(fr.AsyncRestView):
         prefix = "/writers"
         model = Writer
+        schema = fr.schemas.ALL_COLUMNS
 
     assert set(WriterView.schema.model_fields) == {"id", "name"}

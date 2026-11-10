@@ -110,10 +110,12 @@ def test_a_mixin_route_gets_the_types_of_each_view(env):
     class ProductView(RenameMixin, env.base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
     class GadgetView(RenameMixin, env.base):
         prefix = "/gadgets"
         model = env.Gadget
+        schema = fr.schemas.ALL_COLUMNS
 
     fr.include_view(env.client.app, ProductView)
     fr.include_view(env.client.app, GadgetView)
@@ -150,12 +152,14 @@ def test_a_subclass_of_a_registered_view_gets_its_own_types(env):
     class ProductView(RenameMixin, env.base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
     fr.include_view(env.client.app, ProductView)
 
     class GadgetView(ProductView):
         prefix = "/gadgets"
         model = env.Gadget
+        schema = fr.schemas.ALL_COLUMNS
 
     fr.include_view(env.client.app, GadgetView)
     paths = _route_paths(env.client.app)
@@ -198,10 +202,12 @@ def test_list_markers_follow_the_pagination_of_the_view(env):
     class ProductView(NamedMixin, env.base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
     class GadgetView(NamedMixin, env.base):
         prefix = "/gadgets"
         model = env.Gadget
+        schema = fr.schemas.ALL_COLUMNS
         pagination = None
 
     fr.include_view(env.client.app, ProductView)
@@ -239,6 +245,7 @@ def test_markers_work_inside_other_types(env):
     class ProductView(env.base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
         if env.asynchronous:
 
@@ -276,6 +283,7 @@ def test_view_id_converter_with_another_name_or_a_given_converter(env):
     class ProductView(env.base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/by-item/{item_id}")
         def by_item(self, item_id: IDType) -> dict[str, int]:
@@ -325,6 +333,7 @@ def _generic_view(env):
     class ProductView(env.base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/annotated/{id}")
         def annotated(self, id: IDType) -> Data[ViewResponse]:
@@ -431,10 +440,12 @@ def test_each_view_gets_its_own_class_in_a_generic_class(env):
     class ProductView(Base):
         prefix = "/products"
         model = env.Product
+        schema = fr.schemas.ALL_COLUMNS
 
     class GadgetView(Base):
         prefix = "/gadgets"
         model = env.Gadget
+        schema = fr.schemas.ALL_COLUMNS
 
     fr.include_view(env.client.app, ProductView)
     fr.include_view(env.client.app, GadgetView)

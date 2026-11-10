@@ -35,6 +35,7 @@ class Post(Base):
 class PostView(fr.AsyncRestView):
     prefix = "/posts"
     model = Post
+    schema = fr.schemas.ALL_COLUMNS
 
 
 class Comment(Base):

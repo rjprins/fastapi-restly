@@ -1,9 +1,11 @@
 """What a view uses for a setting that it does not set.
 
 Each default is a :class:`~fastapi_restly.views.SchemaType` on ``BaseRestView``,
-so it follows each view. This module also finds the class in the MRO that
-declares or decides a setting: a subclass with a new ``schema`` must not inherit
-a class that was declared for the old one.
+so it follows each view. The main schema has no default: a view names it, and
+:data:`ALL_COLUMNS` is the name for the schema that Restly generates from the
+model. This module also finds the class in the MRO that declares or decides a
+setting: a subclass with a new ``schema`` must not inherit a class that was
+declared for the old one.
 """
 
 import inspect
@@ -22,6 +24,7 @@ from ..schemas import (
     derive_schema,
     derive_update_schema,
 )
+from ..schemas._generator import _READ_ONLY_NAMES, get_model_fields
 from ._guards import _owner
 from ._list_params import _LIST_SETTING_DEFAULTS, _list_setting, _own_filters
 from ._schema_types import SchemaType
@@ -153,8 +156,14 @@ def _nearest_function(cls: type, name: str) -> SchemaType:
 
 
 def _uses_default(cls: type, name: str) -> bool:
-    """Whether the view uses Restly's default for ``name``."""
+    """Whether the view uses Restly's default for ``name``. For ``schema``, the
+    default is no schema: see :func:`_generates_schema`."""
     return inspect.getattr_static(cls, name, None) is _DEFAULT_SETTINGS[name]
+
+
+def _generates_schema(cls: type) -> bool:
+    """Whether Restly generates the main schema of the view from its model."""
+    return inspect.getattr_static(cls, "schema", None) is ALL_COLUMNS
 
 
 def _derive_view_list_params(view_cls: Any) -> type[pydantic.BaseModel]:
@@ -198,10 +207,65 @@ def _list_params_schema(view_cls: Any) -> type[pydantic.BaseModel]:
     return declared
 
 
+def _all_columns(view: Any) -> type[pydantic.BaseModel]:
+    return derive_schema(view.model)
+
+
+#: The main schema that Restly generates from the model of the view, with one
+#: field for each column::
+#:
+#:     class ProductView(fr.AsyncRestView):
+#:         model = Product
+#:         schema = fr.schemas.ALL_COLUMNS
+#:
+#: A client can then read each column, and filter and sort on it. It can
+#: write each column that :func:`~fastapi_restly.schemas.derive_schema` does
+#: not mark ``ReadOnly``. This also holds for a column that the model gets
+#: later. Write a schema class for a model with a column that a client must
+#: not read or must not write, such as a password hash or a role.
+ALL_COLUMNS: Any = SchemaType(_all_columns)
+
+
+def _missing_schema_message(view: Any) -> str:
+    """The error for a view that names no main schema. It lists the columns
+    that :data:`ALL_COLUMNS` would give to a client."""
+    model = view.model
+    message = (
+        f"{view.__name__} has no schema. Set `schema` to a Pydantic class with "
+        "the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`: "
+        f"Restly then generates the class from {model.__name__}, with every "
+        "column."
+    )
+    try:
+        fields = {
+            field: info
+            for field, info in get_model_fields(model).items()
+            if not info["is_relationship"]
+        }
+    except Exception:
+        # the model has an error of its own, which the generator reports
+        return message
+    writable = [
+        field
+        for field, info in fields.items()
+        if not info["is_read_only"] and field not in _READ_ONLY_NAMES
+    ]
+    message += f" A client can then read, filter and sort on: {', '.join(fields)}."
+    if writable:
+        message += f" It can write: {', '.join(writable)}."
+    return message
+
+
+def _missing_schema(view: Any) -> Any:
+    # a base view without a model gets AttributeError here: it has no schema yet
+    raise RestlyConfigurationError(_missing_schema_message(view))
+
+
 #: What a view uses when it sets nothing. A function reads what it needs: a base
 #: view without a model gets ``AttributeError``, as for a setting it does not have.
+#: A view must name its main schema, so that function raises.
 _DEFAULT_SETTINGS = {
-    "schema": SchemaType(lambda view: derive_schema(view.model)),
+    "schema": SchemaType(_missing_schema),
     "response_schema": SchemaType(lambda view: derive_response_schema(view.schema)),
     "list_params_schema": SchemaType(_derive_view_list_params),
     "list_response_schema": SchemaType(

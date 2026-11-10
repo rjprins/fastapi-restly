@@ -9,7 +9,7 @@ from importlib.metadata import version as _version
 #   fr.query   — low-level helpers for list params
 # (fr.db / fr.models / fr.schemas / fr.views / fr.clauses are bound by the
 # from-imports below.)
-from . import exc, objects, query  # noqa: F401
+from . import exc, objects, query, schemas, views  # noqa: F401
 
 # Clauses — composable, context-aware query fragments
 from .clauses import (
@@ -67,6 +67,9 @@ from .views import (
     resolve_scope,
     route,
 )
+
+# See the comment in ``schemas/__init__.py``.
+schemas.ALL_COLUMNS = views._generated.ALL_COLUMNS
 
 try:
     __version__ = _version("fastapi-restly")

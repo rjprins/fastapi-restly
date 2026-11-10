@@ -141,6 +141,7 @@ runs. Then the default item routes work for the model:
 class SeatView(fr.AsyncRestView):
     prefix = "/seats"
     model = Seat
+    schema = fr.schemas.ALL_COLUMNS
     id_type = str  # the id in the path is "3-7"
 
     def where_id(self, id: str) -> ColumnElement[bool]:
@@ -185,6 +186,7 @@ from fastapi_restly.views import IDType, ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/{id}")
     async def get_one_endpoint(self, id: IDType, response: Response) -> ViewResponse:

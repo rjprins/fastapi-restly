@@ -552,6 +552,7 @@ def test_views_serve_a_model_on_its_own_base(client):
     class GadgetView(fr.AsyncRestView):
         prefix = "/gadgets"
         model = Gadget
+        schema = fr.schemas.ALL_COLUMNS
 
     asyncio.run(fr.db.async_create_all(Base))
 

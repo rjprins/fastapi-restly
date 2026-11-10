@@ -18,6 +18,7 @@ import pydantic
 from pydantic import Field
 from sqlalchemy import Column
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import NoReferencedTableError
 from sqlalchemy.orm import (
     ColumnProperty,
     LoaderCallableStatus,
@@ -26,10 +27,12 @@ from sqlalchemy.orm import (
 )
 
 from .._mapping import is_mapped_class
+from ..exc import RestlyConfigurationError
 from ..models._pydantic_json import PydanticJSON
 from ._base import (
     BaseSchema,
     IDSchema,
+    MustExist,
     ReadOnly,
     TimestampsSchemaMixin,
     UTCDatetime,
@@ -312,16 +315,68 @@ def get_model_fields(model_cls: type[Any]) -> dict[str, Any]:
     return fields
 
 
+#: The columns that a generated schema marks ``ReadOnly`` by their name.
+_READ_ONLY_NAMES = ("id", "created_at", "updated_at")
+
+
+def _foreign_key_target(model: type[Any], name: str) -> type[Any] | None:
+    """The model of the row that the foreign key column ``name`` of ``model``
+    names, or ``None``.
+
+    Only a key that names one row of one model counts: one foreign key on the
+    column, to the single primary key column of a table, and one model of the
+    registry for that table. With single table inheritance that model is the
+    base class. Any other column gives ``None``.
+
+    :raises RestlyConfigurationError: the table of the foreign key is not
+        defined yet.
+    """
+    mapper = sa_inspect(model)
+    column = mapper.attrs[name].columns[0]
+    foreign_keys = list(getattr(column, "foreign_keys", ()))
+    if len(foreign_keys) != 1:
+        return None
+    if column.primary_key and mapper.inherits is not None:
+        return None  # the key that joins the table of a subclass to its parent
+    try:
+        referred = foreign_keys[0].column
+    except NoReferencedTableError:
+        raise RestlyConfigurationError(
+            f"Cannot generate a schema for {model.__name__}: the foreign key of "
+            f"{model.__name__}.{name} names the table "
+            f"{foreign_keys[0].target_fullname.rpartition('.')[0]!r}, and no "
+            "table with that name is defined yet. A generated schema checks a "
+            "foreign key against the model of its table. Import that model "
+            "before the view registers."
+        ) from None
+    table = referred.table
+    if list(table.primary_key.columns) != [referred]:
+        return None
+    owners = [
+        other.class_
+        for other in mapper.registry.mappers
+        if other.local_table is table
+        and (other.inherits is None or other.inherits.local_table is not table)
+    ]
+    return owners[0] if len(owners) == 1 else None
+
+
 def derive_schema(model: type[Any], *, name: str | None = None) -> type[BaseSchema]:
     """
     Generate a Pydantic schema from a SQLAlchemy model.
 
-    This is the same schema that a view generates when it has no ``schema``:
-    one field per column, and no relationship fields. A foreign key column,
-    such as ``author_id``, is an ordinary field unless it has ``init=False``.
-    These fields are marked ``ReadOnly``: ``id``, ``created_at`` and
-    ``updated_at``, a ``column_property`` over a SQL expression, and a column
-    that the constructor does not take (``init=False``).
+    This is the schema of a view with ``schema = fr.schemas.ALL_COLUMNS``:
+    one field per column, and no relationship fields. These fields are marked
+    ``ReadOnly``: ``id``, ``created_at`` and ``updated_at``, a
+    ``column_property`` over a SQL expression, and a column that the
+    constructor does not take (``init=False``).
+
+    A foreign key column that a client can write, such as ``author_id``, is a
+    :class:`MustExist` field: on a write, Restly checks that the row exists,
+    among the rows of the ``default_scope`` of its model. This holds for a
+    column with one foreign key to the single primary key column of a table
+    with one model. Another foreign key column is an ordinary field. The
+    model of the table must be defined before this function runs.
 
     A time column gets a field of type :data:`UTCDatetime`, which holds the
     time in UTC.
@@ -370,15 +425,18 @@ def derive_schema(model: type[Any], *, name: str | None = None) -> type[BaseSche
         if field_info["is_relationship"]:
             continue
 
-        if (
-            field_name in ["id", "created_at", "updated_at"]
-            or field_info["is_read_only"]
-        ):
+        is_read_only = field_name in _READ_ONLY_NAMES or field_info["is_read_only"]
+        if is_read_only:
             read_only_fields.append(field_name)
 
-        pydantic_type = convert_sqlalchemy_type_to_pydantic(
-            field_info["type"], field_info["is_nullable"]
-        )
+        pydantic_type = convert_sqlalchemy_type_to_pydantic(field_info["type"])
+        # A foreign key that a client can write gets the check of a
+        # ``MustExist`` field that a developer writes.
+        target = None if is_read_only else _foreign_key_target(model, field_name)
+        if target is not None:
+            pydantic_type = MustExist[pydantic_type, target]
+        if field_info["is_nullable"]:
+            pydantic_type = pydantic_type | None
 
         # A field that the client may leave out gets the default None. Pydantic
         # does not validate it, so a field typed ``int`` keeps rejecting

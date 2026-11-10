@@ -38,7 +38,7 @@ class also takes a {class}`SchemaType <fastapi_restly.views.SchemaType>`; see
 
 | Attribute | Type | Description |
 |---|---|---|
-| {attr}`schema <fastapi_restly.views.BaseRestView.schema>` | `ClassVar[type[pydantic.BaseModel]]` | The view's main schema. Restly derives the response, create and update schemas from it. If omitted, generated from `model`, such as `UserSchema` for the model `User`. |
+| {attr}`schema <fastapi_restly.views.BaseRestView.schema>` | `ClassVar[type[pydantic.BaseModel]]` | The view's main schema. Restly derives the response, create and update schemas from it. A view must set it. With `fr.schemas.ALL_COLUMNS`, Restly generates it from `model`, such as `UserSchema` for the model `User`. |
 | {attr}`response_schema <fastapi_restly.views.BaseRestView.response_schema>` | `ClassVar[type[pydantic.BaseModel]]` | The class of everything that goes out: the responses, the list items, the fields the list params filter on, and the relationships the view loads. Derived by removing `WriteOnly` fields, and named after the main schema, such as `UserResponse` for `UserSchema`. See [Set your own response schema](#own-response-schema). |
 | {attr}`list_response_schema <fastapi_restly.views.BaseRestView.list_response_schema>` | `ClassVar[Any]` | The list response. Built from the pagination's envelope and the response schema, and named such as `UserListResponse`. Restly fills a class of your own by field name. On a react-admin view it is a list. |
 | {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` | `ClassVar[type[pydantic.BaseModel]]` | The body of `POST`. Derived by removing `ReadOnly` fields, and named such as `UserCreate`. |

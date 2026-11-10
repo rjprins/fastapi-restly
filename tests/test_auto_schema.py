@@ -33,7 +33,7 @@ def test_derive_schema_options_are_keyword_only():
 
 
 def test_auto_generated_schema_in_view(client):
-    """Test that schemas are auto-generated when not specified in views."""
+    """Test that ``ALL_COLUMNS`` generates the schemas of a view."""
 
     # Define a simple model without manually creating a schema
     class User(fr.IDMixin, SharedBase):
@@ -41,12 +41,12 @@ def test_auto_generated_schema_in_view(client):
         email: Mapped[str]
         is_active: Mapped[bool] = mapped_column(default=True)
 
-    # Create view WITHOUT specifying a schema - it should be auto-generated
+    # A view with ALL_COLUMNS: Restly generates the schema
     @fr.include_view(client.app)
     class UserView(fr.AsyncRestView):
         prefix = "/users"
         model = User
-        # No schema specified - should be auto-generated!
+        schema = fr.schemas.ALL_COLUMNS
 
     assert UserView.schema.__name__ == "UserSchema"
     assert UserView.create_schema.__name__ == "UserCreate"
@@ -89,7 +89,7 @@ def test_auto_generated_schema_with_timestamps(client):
     class ProductView(fr.AsyncRestView):
         prefix = "/products"
         model = Product
-        # No schema specified - should be auto-generated!
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
 
@@ -119,7 +119,7 @@ def test_auto_generated_schema_with_defaults(client):
     class CategoryView(fr.AsyncRestView):
         prefix = "/categories"
         model = Category
-        # No schema specified - should be auto-generated!
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
 
@@ -147,7 +147,7 @@ def test_auto_generated_schema_crud_operations(client):
     class ItemView(fr.AsyncRestView):
         prefix = "/items"
         model = Item
-        # No schema specified - should be auto-generated!
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
 
@@ -197,6 +197,7 @@ def test_view_auto_schema_excludes_relationship_fields_by_default(client):
     class OrderView(fr.AsyncRestView):
         prefix = "/orders"
         model = Order
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
 
@@ -221,6 +222,7 @@ def test_derive_schema_returns_the_schema_a_view_generates(client):
     class InvoiceView(fr.AsyncRestView):
         prefix = "/invoices"
         model = Invoice
+        schema = fr.schemas.ALL_COLUMNS
 
     derived = fr_schemas.derive_schema(Invoice)
 
@@ -269,6 +271,7 @@ def test_auto_generated_schema_with_a_timedelta(client):
     class TaskView(fr.AsyncRestView):
         prefix = "/tasks"
         model = Task
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
     created = client.post("/tasks", json={"name": "long", "duration": "PT1H30M"})

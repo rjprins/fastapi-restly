@@ -229,6 +229,7 @@ from fastapi_restly.views import ViewCreate, ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.post("/")
     async def create_endpoint(self, data: ViewCreate, response: Response) -> ViewResponse:

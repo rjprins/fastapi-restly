@@ -93,8 +93,8 @@ Delete the post first:
 curl -X DELETE http://127.0.0.1:8000/posts/1
 ```
 
-Add this schema above `PostView`, and add `schema = PostSchema` to the view,
-as you did for comments:
+Add this schema above `PostView`, and change the view to
+`schema = PostSchema`, as `CommentView` has its own schema:
 
 ```{literalinclude} ../example-projects/blog/blog/main.py
 :language: python

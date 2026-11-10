@@ -30,9 +30,10 @@ out of the response schema. The filters and sort keys of the list route come
 from the response schema too; [Filtering, Sorting & Pagination](filtering.md)
 covers them.
 
-You can set each schema on the view yourself, through its setting. Restly then
-uses your class as you wrote it. A view without a main schema gets one that
-Restly generates from the model.
+A view must set its main schema. You write the class, or you set
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>` and Restly generates the class from the model. You can also set each
+other schema on the view yourself, through its setting. Restly then uses your
+class as you wrote it.
 
 Find the section for your goal:
 
@@ -53,20 +54,31 @@ Find the section for your goal:
 (write-or-generate)=
 ## Generate the schema or write it
 
-Without a schema, Restly generates the main schema from the model. This is
-enough when the table is already the API you want:
+The main schema names the fields that a client can see and set, so each view
+says which schema it has. When the table is already the API you want, set
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`, and Restly generates the schema from the model:
 
 ```python
 @fr.include_view(app)
-class UserView(fr.AsyncRestView):
-    prefix = "/users"
-    model = User
+class ProductView(fr.AsyncRestView):
+    prefix = "/products"
+    model = Product
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 The generated schema has one field for each column, and no relationships.
 Restly marks `id`, `created_at`, `updated_at` and each column with
-`init=False` as `ReadOnly`; see
-[How Restly generates a schema](#auto-generated-schemas) for the details.
+`init=False` as `ReadOnly`. A foreign key column gets the check of
+`fr.MustExist`. See [How Restly generates a schema](#auto-generated-schemas)
+for the details.
+
+:::{warning}
+With `ALL_COLUMNS`, a client can read each column of the model, and filter
+and sort on it. A client can write each column that is not `ReadOnly`. This
+also holds for a column that you add to the model later. For a model with a
+column that a client must not see or set, such as a password hash or a role,
+write the schema.
+:::
 
 Write the schema yourself when the API differs from the table: other field
 names, fields that only go one way, references to other rows, or rules for
@@ -792,9 +804,10 @@ the response schema. To change it, change one of those two; see
 [Change the list envelope](#change-list-envelope). A react-admin view has no
 list response schema: its list route returns a plain JSON list.
 
-A view without a schema gets a generated one. For a model named `User` it is
-`UserSchema`, so the names above stay the same. A schema with another name
-keeps its full name as the resource: `UserRead` gives `UserReadCreate`.
+A view with `fr.schemas.ALL_COLUMNS` gets a generated schema. For a model
+named `User` it is `UserSchema`, so the names above stay the same. A schema
+with another name keeps its full name as the resource: `UserRead` gives
+`UserReadCreate`.
 :::
 
 (name-your-schemas)=
@@ -1324,8 +1337,8 @@ what it is built from changes. A subclass that declares a new `schema` gets a ne
 `response_schema`, `create_schema`, `update_schema`, `list_params_schema` and
 `list_response_schema`. A subclass that declares a new `response_schema` gets new
 `list_params_schema` and `list_response_schema`. A function counts as a new
-class here. A view without a schema builds it from `model`, so there a new `model` counts as a
-new `schema`. A class that Restly generates for the subclass is not a change of
+class here. A view with `ALL_COLUMNS` builds it from `model`, so there a new
+`model` counts as a new `schema`. A class that Restly generates for the subclass is not a change of
 its own, so it does not replace a class that the base declares.
 
 The list params are also built from `pagination`, the list settings such as
@@ -1343,7 +1356,8 @@ subclass with a new schema declares its list params again.
 ### How Restly generates a schema
 
 {func}`derive_schema(model, ...) <fastapi_restly.schemas.derive_schema>`
-builds the schema of a view without one. It makes one field for each column
+builds the schema of a view with `schema = fr.schemas.ALL_COLUMNS`. It makes
+one field for each column
 on the model's SQLAlchemy mapper, inherited columns included. A column's type
 comes from its `Mapped[T]` annotation, or from the plain annotation on a
 SQLModel table. Under `from __future__ import annotations`, Restly evaluates
@@ -1374,7 +1388,7 @@ keeps such a field required. Use `default_factory=list`, or
 must never write, such as a `Computed` column, use `init=False`, as
 SQLAlchemy does. The field is then `ReadOnly`.
 
-Three rules decide the rest:
+Four rules decide the rest:
 
 - **Base classes**: Restly checks whether the model has fields *named*
   `id`, `created_at` and `updated_at`, and picks
@@ -1391,14 +1405,25 @@ Three rules decide the rest:
   a column, remove `init=False`, so that the constructor takes it. Any other
   column that the server fills, for example with a server default, is
   **not** `ReadOnly`.
-- **Relationships**: never included. A foreign key column, such as
-  `customer_id`, is an ordinary field. With `init=False`, it is `ReadOnly`,
-  as the rule above says. To write a relationship, or to show it in a
-  response, write the schema yourself: `customer: fr.IDRef[Customer]` for
-  its id, or a nested schema for the whole row. See
+- **Foreign keys**: a foreign key column that a client can write, such as
+  `customer_id`, is a field of type `fr.MustExist[int, Customer]`. On a
+  write, Restly checks that the row exists among the rows of the
+  `default_scope` of `Customer`, and answers 404 when it does not; see
+  [Missing and hidden references](#reference-exists). This holds for a column
+  with one foreign key, to the only primary key column of a table that has
+  one model. Any other foreign key column is an ordinary field. With
+  `init=False`, the column is `ReadOnly`, as the rule above says, and has no
+  check. The model of the other table must exist when Restly generates the
+  schema: import it before the view registers, or the schema fails with an
+  error that names the table.
+- **Relationships**: never included. To write a relationship, or to show it
+  in a response, write the schema yourself: `customer: fr.IDRef[Customer]`
+  for its id, or a nested schema for the whole row. See
   [Choose a reference style](#reference-styles).
 
-A view and a direct call of `derive_schema(model)` give the same schema.
+A view with `ALL_COLUMNS` and a direct call of `derive_schema(model)` give the
+same schema. A view with a model and no `schema` fails when it registers.
+The error lists the columns that `ALL_COLUMNS` would give to a client.
 
 ### Column types and field types
 

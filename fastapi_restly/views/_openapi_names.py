@@ -27,7 +27,7 @@ from starlette.routing import BaseRoute
 
 from .._routes import iter_routes, original_route
 from ..exc import RestlyDuplicateSchemaNameWarning
-from ._generated import _DEFAULT_SETTINGS, _uses_default
+from ._generated import _DEFAULT_SETTINGS, _generates_schema, _uses_default
 
 _PATCHED_ATTR = "_fr_openapi_patched"
 _CLASHES_ATTR = "_fr_openapi_name_clashes"
@@ -175,9 +175,10 @@ def _roles_of(view: Any) -> dict[type, list[_Role]]:
     """The classes of a view by role. For a class that Restly generates, the
     role also says what Restly generates it from."""
     generated = {name for name in _DEFAULT_SETTINGS if _uses_default(view, name)}
-    # A view without a schema gets one from its model, and the other classes
+    # With ALL_COLUMNS the schema comes from the model, and the other classes
     # come from that schema.
-    if "schema" in generated:
+    if _generates_schema(view):
+        generated.add("schema")
         from_schema = f"from the model {_path(view.model)}"
     else:
         from_schema = f"from {_path(view.schema)}"
@@ -219,8 +220,8 @@ def _clash_message(
         "for a role goes on the view, for example as create_schema. Restly names "
         "the schemas it generates after the main schema (the view's schema "
         "setting), and the list response after the response schema. To change "
-        "those names, rename that class, or give a view without a schema one "
-        "of its own."
+        "those names, rename that class, or give a view with "
+        "fr.schemas.ALL_COLUMNS a schema class of its own."
     )
     if any("__restly_list_response_of__" in cls.__dict__ for cls in classes):
         lines.append(

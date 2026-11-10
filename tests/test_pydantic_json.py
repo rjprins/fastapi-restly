@@ -884,6 +884,7 @@ def test_a_document_of_any_type_has_only_isnull(sync_client):
     class ItemView(fr.RestView):
         prefix = "/items"
         model = Item
+        schema = fr.schemas.ALL_COLUMNS
 
     SharedBase.metadata.create_all(_fr_config.make_session.kw["bind"])
     sync_client.post("/items", json={"doc": 5})
@@ -940,6 +941,7 @@ def test_a_nan_in_a_document_makes_the_round_trip_as_text(sync_client):
     class PlaceView(fr.RestView):
         prefix = "/places"
         model = Place
+        schema = fr.schemas.ALL_COLUMNS
 
     SharedBase.metadata.create_all(_fr_config.make_session.kw["bind"])
     created = sync_client.post("/places", json={"point": {"lat": "Infinity"}})
@@ -989,6 +991,7 @@ def test_a_view_writes_and_reads_the_document(request, asynchronous):
     class ShopView(fr.AsyncRestView if asynchronous else fr.RestView):
         prefix = "/shops"
         model = Shop
+        schema = fr.schemas.ALL_COLUMNS
 
     fields = ShopView.schema.model_fields
     assert fields["address"].annotation is Address

@@ -19,3 +19,4 @@ class User(fr.IDMixin, Base):
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS

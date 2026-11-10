@@ -219,6 +219,7 @@ def test_a_read_only_subclass_keeps_the_custom_routes_of_its_base():
     class BadgeView(fr.RestView):
         prefix = "/badges"
         model = Badge
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.post("/merge")
         def merge(self) -> dict:

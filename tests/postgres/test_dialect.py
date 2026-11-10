@@ -465,12 +465,14 @@ class PgMeetingAdminView(fr.views.AsyncReactAdminView):
 class PgSpanView(fr.AsyncRestView):
     prefix = "/spans"
     model = PgSpan
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(_app)
 class PgShopView(fr.AsyncRestView):
     prefix = "/shops"
     model = PgShop
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(_app)

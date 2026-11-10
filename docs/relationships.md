@@ -157,6 +157,9 @@ field and the id:
 - An id that reaches the database in another way is yours to check, such as
   a value that your code sets in a `write_action` block without `data=`. The
   foreign key in the database still refuses an id that does not exist.
+- A schema that Restly generates, with `fr.schemas.ALL_COLUMNS`, uses
+  `MustExist` for a foreign key column; see
+  [How Restly generates a schema](#auto-generated-schemas).
 - For another primary key type, name that type first:
   `fr.MustExist[UUID, Account]`. Restly does not take the model from the
   foreign key, because a schema can also write another model, and then the

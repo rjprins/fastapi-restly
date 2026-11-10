@@ -238,6 +238,7 @@ def test_a_function_on_a_base_view_gives_each_view_its_own_keys(client, Item):
     class NoteView(ApiView):
         prefix = "/notes"
         model = Note
+        schema = fr.schemas.ALL_COLUMNS
         list_key = "notes"
 
     fr.include_view(client.app, ItemView)

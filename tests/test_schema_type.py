@@ -360,6 +360,7 @@ def test_two_objects_around_one_function_give_one_class(client, Lamp):
 def test_a_function_reads_any_other_setting_in_any_order(Lamp):
     class LampView(fr.AsyncRestView):
         model = Lamp
+        schema = fr.schemas.ALL_COLUMNS
 
         @SchemaType
         def update_schema(view):
@@ -497,6 +498,7 @@ def test_a_subclass_of_a_registered_view_has_its_own_classes(client, Lamp):
     class LampView(fr.AsyncRestView):
         prefix = "/lamps"
         model = Lamp
+        schema = fr.schemas.ALL_COLUMNS
 
     fr.include_view(client.app, LampView)
 
@@ -579,6 +581,7 @@ def test_a_model_whose_related_class_comes_later(client):
     class WriterView(fr.AsyncRestView):
         prefix = "/writers"
         model = Writer
+        schema = fr.schemas.ALL_COLUMNS
 
     class Novel(fr.IDMixin, SharedBase):
         name: Mapped[str]
@@ -800,6 +803,7 @@ def test_a_marker_in_a_field_of_a_body_or_a_response_model_raises(Lamp):
     class BodyView(fr.AsyncRestView):
         prefix = "/lamps"
         model = Lamp
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.post("/x")
         def x(self, body: _Wrapped) -> dict[str, int]:
@@ -811,6 +815,7 @@ def test_a_marker_in_a_field_of_a_body_or_a_response_model_raises(Lamp):
     class ModelView(fr.AsyncRestView):
         prefix = "/lamps"
         model = Lamp
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/x", response_model=_Wrapped)
         def x(self):
@@ -839,6 +844,7 @@ def test_a_recursive_class_ends_the_search(Lamp):
     class LampView(fr.AsyncRestView):
         prefix = "/lamps"
         model = Lamp
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/tree")
         def tree(self) -> Node:

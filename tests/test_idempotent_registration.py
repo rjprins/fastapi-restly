@@ -717,6 +717,7 @@ def test_a_subclass_leaves_out_more_routes_than_its_base(view_base, base_first):
     class CrankBase(view_base):
         prefix = "/cranks"
         model = Crank
+        schema = fr.schemas.ALL_COLUMNS
         delete_endpoint = None
 
     class SubCrankView(CrankBase):

@@ -74,6 +74,7 @@ from fastapi import HTTPException
 class EventView(fr.AsyncRestView):
     prefix = "/events"
     model = Event
+    schema = fr.schemas.ALL_COLUMNS
 
     async def update(self, obj, data):
         if obj.locked:
@@ -164,6 +165,7 @@ class ProductReplace(fr.BaseSchema):
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.put("/{id}")
     async def update_endpoint(self, id: IDType, data: ProductReplace) -> ViewResponse:
@@ -210,6 +212,7 @@ class UpdateMeRequest(fr.BaseSchema):
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.patch("/me")
     async def update_me(self, data: UpdateMeRequest) -> ViewResponse:

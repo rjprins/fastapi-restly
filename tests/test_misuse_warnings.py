@@ -59,6 +59,7 @@ def test_shell_override_warns():
     class ShellArticleView(fr.AsyncRestView):
         prefix = "/shell-articles"
         model = ShellArticle
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/")
         async def get_many_endpoint(self, page: int = 1) -> Any:
@@ -87,6 +88,7 @@ def test_an_override_that_keeps_the_steps_does_not_warn():
     class KeptArticleView(fr.AsyncRestView):
         prefix = "/kept-articles"
         model = KeptArticle
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/")
         async def get_many_endpoint(self, list_params: Any, archived: bool = False):
@@ -107,6 +109,7 @@ def test_an_override_without_a_route_decorator_warns_once():
     class PlainOverrideView(fr.AsyncRestView):
         prefix = "/plain-overrides"
         model = PlainOverride
+        schema = fr.schemas.ALL_COLUMNS
 
         async def create_endpoint(self, data: Any) -> Any:
             return await super().create_endpoint(data)
@@ -143,6 +146,7 @@ def test_modify_route_does_not_warn():
     class WithOptionsView(fr.AsyncRestView):
         prefix = "/with-options"
         model = WithOptions
+        schema = fr.schemas.ALL_COLUMNS
         get_many_endpoint = fr.modify_route(summary="All")
         get_one_endpoint = fr.modify_route(summary="One")
         create_endpoint = fr.modify_route(status_code=200)
@@ -159,6 +163,7 @@ def test_setting_a_route_to_none_does_not_warn():
     class NoCreateView(fr.AsyncRestView):
         prefix = "/no-creates"
         model = NoCreate
+        schema = fr.schemas.ALL_COLUMNS
         create_endpoint = None
 
     assert _register(NoCreateView) == []
@@ -171,6 +176,7 @@ def test_a_helper_method_that_replaces_no_route_does_not_warn():
     class HelperView(fr.AsyncRestView):
         prefix = "/helpers"
         model = Helper
+        schema = fr.schemas.ALL_COLUMNS
 
         def label(self) -> str:
             return "helper"
@@ -185,6 +191,7 @@ def test_manual_commit_warns():
     class CommitArticleView(fr.AsyncRestView):
         prefix = "/commit-articles"
         model = CommitArticle
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.post("/{id}/approve")
         async def approve(self, id: int) -> Any:
@@ -238,6 +245,7 @@ def test_write_action_method_does_not_warn():
     class PublishArticleView(fr.AsyncRestView):
         prefix = "/publish-articles"
         model = PublishArticle
+        schema = fr.schemas.ALL_COLUMNS
 
         class Action(fr.Action):
             PUBLISH = "publish"
@@ -291,6 +299,7 @@ def test_clean_restview_does_not_warn():
     class CleanArticleView(fr.AsyncRestView):
         prefix = "/clean-articles"
         model = CleanArticle
+        schema = fr.schemas.ALL_COLUMNS
 
         async def create(self, schema_obj: Any) -> Any:
             return await super().create(schema_obj)
@@ -307,6 +316,7 @@ def test_disabled_by_default():
     class QuietArticleView(fr.AsyncRestView):
         prefix = "/quiet-articles"
         model = QuietArticle
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/")
         async def get_many_endpoint(self, page: int = 1) -> Any:
@@ -391,6 +401,7 @@ def test_duplicate_registration_warns():
     class DupPostView(fr.AsyncRestView):
         prefix = "/dup-posts"
         model = DupPost
+        schema = fr.schemas.ALL_COLUMNS
 
     app = fastapi.FastAPI()
     with RestlyContext():
@@ -414,6 +425,7 @@ def test_duplicate_registration_silent_by_default():
     class QuietDupPostView(fr.AsyncRestView):
         prefix = "/quiet-dup-posts"
         model = QuietDupPost
+        schema = fr.schemas.ALL_COLUMNS
 
     app = fastapi.FastAPI()
     with RestlyContext():
@@ -497,6 +509,7 @@ def test_declared_write_class_with_a_model_set_column_warns():
     class DeclaredCreateView(fr.AsyncRestView):
         prefix = "/declared-create-stamps"
         model = StampedNote
+        schema = fr.schemas.ALL_COLUMNS
         create_schema = StampCreate
 
     messages = _register(DeclaredCreateView)

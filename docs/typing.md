@@ -45,6 +45,7 @@ class User(fr.IDMixin, Base):
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 (typing-schemas)=
@@ -191,6 +192,7 @@ class AuthenticatedView(fr.AsyncRestView[ModelT]):
 class ProjectView(AuthenticatedView[Project]):
     prefix = "/projects"
     model = Project
+    schema = fr.schemas.ALL_COLUMNS
 ```
 :::
 
@@ -204,6 +206,7 @@ enough:
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/health")
     async def health(self) -> dict[str, str]:

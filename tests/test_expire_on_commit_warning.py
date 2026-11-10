@@ -30,6 +30,7 @@ def test_a_view_on_an_expiring_session_warns_once(sync_db):
     class GearView(fr.RestView):
         prefix = "/gears"
         model = Gear
+        schema = fr.schemas.ALL_COLUMNS
         session: Annotated[Session, Depends(get_session)]
 
     snapshots = []
@@ -66,6 +67,7 @@ def _touch_view(view_base, get_session, session_type):
         class AsyncCogView(view_base):
             prefix = "/cogs"
             model = Cog
+            schema = fr.schemas.ALL_COLUMNS
             session: Annotated[session_type, Depends(get_session)]
 
             class Action(fr.Action):
@@ -82,6 +84,7 @@ def _touch_view(view_base, get_session, session_type):
     class CogView(view_base):
         prefix = "/cogs"
         model = Cog
+        schema = fr.schemas.ALL_COLUMNS
         session: Annotated[session_type, Depends(get_session)]
 
         class Action(fr.Action):

@@ -115,7 +115,13 @@ def api(request: pytest.FixtureRequest) -> Iterator[_Api]:
     def make_client(**comment_view_attrs: Any) -> RestlyTestClient:
         app = FastAPI()
         story_view = type(
-            "StoryView", (request.param,), {"prefix": "/stories", "model": models.Story}
+            "StoryView",
+            (request.param,),
+            {
+                "prefix": "/stories",
+                "model": models.Story,
+                "schema": fr.schemas.ALL_COLUMNS,
+            },
         )
         comment_view = type(
             "CommentView",

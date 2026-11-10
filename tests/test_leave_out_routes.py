@@ -51,6 +51,7 @@ def tag_view(view_base: type) -> type:
     class TagView(view_base):
         prefix = "/tags"
         model = Tag
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.post("/merge")
         def merge(self) -> dict:
@@ -129,6 +130,7 @@ def test_a_composite_key_needs_no_item_routes_that_the_view_leaves_out(view_base
     class SeatView(view_base):
         prefix = "/seats"
         model = Seat
+        schema = fr.schemas.ALL_COLUMNS
         get_one_endpoint = None
         update_endpoint = None
         delete_endpoint = None
@@ -144,6 +146,7 @@ def test_a_react_admin_view_leaves_out_its_list_route(base):
     class TagView(base):
         prefix = "/tags"
         model = Tag
+        schema = fr.schemas.ALL_COLUMNS
         get_many_endpoint = None
 
     assert "GET /tags" not in _served(TagView)

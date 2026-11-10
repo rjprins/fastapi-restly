@@ -494,6 +494,7 @@ def test_a_field_that_ends_in_an_underscore_has_working_filters(client):
     class GizmoView(fr.AsyncRestView):
         prefix = "/gizmos"
         model = Gizmo
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.list_filter("type___startswith")
         def filter_type_startswith(self, value: str) -> ColumnElement[bool]:

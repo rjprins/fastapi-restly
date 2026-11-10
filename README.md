@@ -24,6 +24,7 @@ import fastapi_restly as fr
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User  # your SQLAlchemy model
+    schema = fr.schemas.ALL_COLUMNS  # or your Pydantic schema
 ```
 
 This view serves the five CRUD routes under `/users`, with Pydantic schemas
@@ -93,6 +94,7 @@ app = FastAPI(lifespan=lifespan)
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 That view has these routes:
@@ -105,8 +107,10 @@ PATCH  /users/{id}  # partially update one user
 DELETE /users/{id}  # delete one user
 ```
 
-Restly generates the Pydantic schemas from the model. The list returns a page
-of at most 50 rows, in an envelope:
+With `fr.schemas.ALL_COLUMNS`, Restly generates the Pydantic schemas from the
+model, with a field for each column. For other fields,
+[write the schema](https://www.fastapi-restly.org/schemas.html). The list
+returns a page of at most 50 rows, in an envelope:
 `{"data": [...], "total_count": 2, "page": 1, "page_size": 50, "total_pages": 1}`.
 
 The example uses plain SQLAlchemy, and the `Base` stays yours. In a real
@@ -138,6 +142,7 @@ that it keeps the row and marks the user as inactive:
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 
     async def delete(self, user):
         user.active = False  # keep the row
@@ -162,6 +167,7 @@ from fastapi_restly.views import IDType, ViewResponse
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 
     class Action(fr.Action):
         ACTIVATE = "activate"
@@ -198,6 +204,7 @@ class AppRestView(fr.AsyncRestView):
 class ProjectView(AppRestView):
     prefix = "/projects"
     model = Project
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 Every view that inherits from `AppRestView` gets `self.current_user`, and the
@@ -281,6 +288,7 @@ fr.configure(async_engine=engine)  # Restly uses your engine
 class CustomerView(fr.AsyncRestView):
     prefix = "/customers"
     model = Customer  # a model on your own Base
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 See [Existing Projects](https://www.fastapi-restly.org/existing_projects.html).

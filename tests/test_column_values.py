@@ -147,7 +147,7 @@ def test_a_text_column_takes_the_text_that_a_response_shows(client, name):
     class Rich(fr.IDMixin, SharedBase):
         value: Mapped[str]
 
-    schema = pydantic.create_model(
+    rich_schema = pydantic.create_model(
         "RichSchema", __base__=fr.IDSchema, value=(field_type, ...)
     )
 
@@ -155,7 +155,8 @@ def test_a_text_column_takes_the_text_that_a_response_shows(client, name):
     class RichView(fr.AsyncRestView):
         prefix = "/rich"
         model = Rich
-        response_schema = schema
+        schema = fr.schemas.ALL_COLUMNS
+        response_schema = rich_schema
         create_schema = pydantic.create_model(
             "RichCreateSchema", value=(field_type, ...)
         )

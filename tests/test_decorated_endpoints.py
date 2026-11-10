@@ -159,6 +159,7 @@ def _thing_views(view_base, decorator):
 
         class AsyncThingBase(view_base):
             model = DecoratedThing
+            schema = fr.schemas.ALL_COLUMNS
 
             @fr.get("/")
             @decorator
@@ -179,6 +180,7 @@ def _thing_views(view_base, decorator):
 
         class SyncThingBase(view_base):
             model = DecoratedThing
+            schema = fr.schemas.ALL_COLUMNS
 
             @fr.get("/")
             @decorator
@@ -299,6 +301,7 @@ def test_a_python_call_of_an_inherited_route_stays_a_python_call(client):
 
     class CalledBase(fr.AsyncRestView):
         model = CalledThing
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/{id}/name")
         @self_as_a_named_parameter
@@ -363,6 +366,7 @@ def test_a_list_route_with_another_first_parameter_name_async(client):
     class AsyncNamedListView(fr.AsyncRestView):
         prefix = "/named-list"
         model = AsyncNamedRow
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/")
         async def get_many_endpoint(
@@ -386,6 +390,7 @@ def test_a_list_route_with_another_first_parameter_name_sync(sync_db):
     class SyncNamedListView(fr.RestView):
         prefix = "/named-list"
         model = SyncNamedRow
+        schema = fr.schemas.ALL_COLUMNS
 
         @fr.get("/")
         def get_many_endpoint(this, list_params: Any) -> fr.views.ViewListResponse:

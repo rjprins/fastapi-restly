@@ -90,7 +90,9 @@ from ..schemas._base import (
 from ._generated import (
     _DEFAULT_SETTINGS,
     _drop_stale_settings,
+    _generates_schema,
     _list_params_schema,
+    _missing_schema_message,
     _uses_default,
 )
 from ._guards import (
@@ -651,9 +653,11 @@ class BaseRestView(
 
     #: The main schema: the Pydantic class that lists the fields of the
     #: resource. Restly builds :attr:`response_schema`, :attr:`create_schema`
-    #: and :attr:`update_schema` from it. When a view sets none, Restly
-    #: generates it from :attr:`model` with
-    #: :func:`~fastapi_restly.schemas.derive_schema`.
+    #: and :attr:`update_schema` from it. A view must set it. Set
+    #: :data:`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`,
+    #: and Restly generates it from :attr:`model` with
+    #: :func:`~fastapi_restly.schemas.derive_schema`: one field for each
+    #: column.
     schema: ClassVar[type[pydantic.BaseModel]] = _DEFAULT_SETTINGS["schema"]
     #: The class of everything that goes out: the single responses, the
     #: items of the list response, and the fields the list params filter and
@@ -1286,8 +1290,9 @@ class BaseRestView(
                     _reject_table_class(
                         value,
                         where,
-                        "Leave `schema` out, and Restly generates it from the "
-                        "model. Or set a class without `table=True`.",
+                        "Set `schema = fr.schemas.ALL_COLUMNS`, and Restly "
+                        "generates it from the model. Or set a class without "
+                        "`table=True`.",
                     )
                 elif name in ("create_schema", "update_schema"):
                     _reject_table_class(
@@ -1416,7 +1421,7 @@ class BaseRestView(
         _check_renamed_names(cls)
 
         if not hasattr(cls, "model"):
-            if _uses_default(cls, "schema"):
+            if _uses_default(cls, "schema") or _generates_schema(cls):
                 raise ValueError(
                     f"'{cls.__name__}.model' must be specified to auto-generate schema"
                 )
@@ -1425,6 +1430,8 @@ class BaseRestView(
                     f"'{cls.__name__}.model' must be specified: it is needed to "
                     "generate the list params."
                 )
+        elif _uses_default(cls, "schema"):
+            raise RestlyConfigurationError(_missing_schema_message(cls))
         cls._check_schema_settings()
         cls._check_write_schemas()
         cls._check_table_subclasses()

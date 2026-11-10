@@ -40,6 +40,7 @@ def test_a_hand_written_init_still_gets_its_required_argument(client):
     class MemoView(fr.AsyncRestView):
         prefix = "/memos"
         model = Memo
+        schema = fr.schemas.ALL_COLUMNS
 
     async def create_memo_table():
         async with fr.db.get_async_engine().begin() as conn:
@@ -97,6 +98,7 @@ def test_a_none_default_on_a_not_null_column_keeps_the_field_required(client):
     class BookView(fr.AsyncRestView):
         prefix = "/books"
         model = Book
+        schema = fr.schemas.ALL_COLUMNS
 
     fields = BookView.create_schema.model_fields
     assert fields["pages"].is_required()
@@ -122,6 +124,7 @@ def test_a_default_outside_the_constructor_keeps_the_response_field_required(cli
     class GizmoView(fr.AsyncRestView):
         prefix = "/gizmos"
         model = Gizmo
+        schema = fr.schemas.ALL_COLUMNS
 
     schemas = client.get("/openapi.json").json()["components"]["schemas"]
     assert "id" in schemas["GizmoResponse"]["required"]
@@ -152,6 +155,7 @@ def test_a_left_out_foreign_key_gets_its_default(client, annotated):
     class RackView(fr.AsyncRestView):
         prefix = "/racks"
         model = Rack
+        schema = fr.schemas.ALL_COLUMNS
 
     @fr.include_view(client.app)
     class BinView(fr.AsyncRestView):
@@ -180,6 +184,7 @@ def test_a_json_field_with_default_none_is_required_on_sqlalchemy_2_0(client):
     class BoardView(fr.AsyncRestView):
         prefix = "/boards"
         model = Board
+        schema = fr.schemas.ALL_COLUMNS
 
     create_tables()
     if sqlalchemy.__version__.startswith("2.0."):

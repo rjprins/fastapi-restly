@@ -134,6 +134,7 @@ def test_generated_schema_of_a_registered_parent_is_rebuilt_for_the_subclass():
     class PetView(fr.AsyncRestView):
         prefix = "/pets"
         model = Pet
+        schema = fr.schemas.ALL_COLUMNS
 
     app = FastAPI()
     fr.include_view(app, PetView)
@@ -141,6 +142,7 @@ def test_generated_schema_of_a_registered_parent_is_rebuilt_for_the_subclass():
     class OwnerView(PetView):
         prefix = "/owners"
         model = Owner
+        schema = fr.schemas.ALL_COLUMNS
 
     fr.include_view(app, OwnerView)
 
@@ -210,6 +212,7 @@ def test_declared_response_class_of_a_base_without_schema_is_inherited(client):
 
     class Base(fr.AsyncRestView):
         model = Vault
+        schema = fr.schemas.ALL_COLUMNS
         response_schema = VaultResponse
 
     @fr.include_view(client.app)
@@ -233,6 +236,7 @@ def test_declared_create_of_a_base_without_schema_is_inherited():
 
     class Base(fr.AsyncRestView):
         model = Rec
+        schema = fr.schemas.ALL_COLUMNS
         create_schema = RecCreate
 
     class Sub(Base):
