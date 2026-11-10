@@ -1,7 +1,7 @@
 """The dialect-divergent surface, pinned on real PostgreSQL.
 
 Everything here is invisible on SQLite and only runs when the subtree is pointed
-at PostgreSQL (see ``conftest.py``). Ten things are covered:
+at PostgreSQL (see ``conftest.py``). Eleven things are covered:
 
 * ``icontains`` (``ILIKE``) folds case, for ASCII *and* non-ASCII input. On SQLite
   ``lower()`` is ASCII-only, so non-ASCII folding never happens.
@@ -34,6 +34,9 @@ at PostgreSQL (see ``conftest.py``). Ten things are covered:
   type, and the ``jsonb`` operators, such as ``contains``, work on it. A NaN
   is stored as the text ``"NaN"``, in such a column and in a plain ``json``
   column that a view writes. PostgreSQL refuses NaN as a number in JSON.
+* The access rules of a view, with real foreign keys and savepoints: a write
+  that leaves the scope is undone and the transaction goes on, and a
+  generated schema checks a foreign key before the INSERT.
 """
 
 import asyncio
@@ -317,6 +320,96 @@ class PgSeries(fr.IDMixin, SharedBase):
     points: Mapped[list[float]] = mapped_column(fr.models.PydanticJSONB(list[float]))
 
 
+class PgTeam(fr.IDMixin, SharedBase):
+    name: Mapped[str]
+    members: Mapped[list["PgMember"]] = relationship(
+        cascade="all, delete-orphan", order_by="PgMember.id", default_factory=list
+    )
+
+
+class PgMember(fr.IDMixin, SharedBase):
+    name: Mapped[str]
+    team_id: Mapped[int] = mapped_column(ForeignKey(PgTeam.id))
+    left: Mapped[bool] = mapped_column(default=False)
+    notes: Mapped[list["PgNote"]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="PgNote.id",
+        back_populates="member",
+        default_factory=list,
+    )
+
+
+class PgNote(fr.IDMixin, SharedBase):
+    text: Mapped[str]
+    member_id: Mapped[int] = mapped_column(ForeignKey(PgMember.id))
+    private: Mapped[bool] = mapped_column(default=False)
+    member: Mapped[PgMember | None] = relationship(
+        back_populates="notes", default=None, init=False
+    )
+
+
+class PgMemberClauses(fr.ClauseNamespace):
+    model = PgMember
+    default_scope = fr.where_clause(PgMember.left.is_(False))
+
+
+class PgNoteClauses(fr.ClauseNamespace):
+    model = PgNote
+    default_scope = fr.where_clause(PgNote.private.is_(False))
+
+
+class PgNoteRead(fr.IDSchema):
+    text: fr.ReadOnly[str]
+
+
+class PgMemberRead(fr.IDSchema):
+    name: fr.ReadOnly[str]
+    notes: fr.ReadOnly[list[PgNoteRead]] = []
+
+
+class PgTeamSchema(fr.IDSchema):
+    name: str
+    members: fr.ReadOnly[list[PgMemberRead]] = []
+
+
+class PgMemberSchema(fr.IDSchema):
+    name: str
+    team_id: fr.MustExist[int, PgTeam]
+    left: bool = False
+
+
+@fr.include_view(_app)
+class PgTeamView(fr.AsyncRestView):
+    prefix = "/teams"
+    model = PgTeam
+    schema = PgTeamSchema
+
+
+@fr.include_view(_app)
+class PgMemberView(fr.AsyncRestView):
+    prefix = "/members"
+    model = PgMember
+    schema = PgMemberSchema
+
+
+@fr.include_view(_app)
+class PgAllMembersView(fr.AsyncRestView):
+    prefix = "/all-members"
+    model = PgMember
+    schema = PgMemberSchema
+    scope = fr.clauses.UNSCOPED
+
+
+@fr.include_view(_app)
+class PgAllNotesView(fr.AsyncRestView):
+    """A generated schema: ``member_id`` gets the check of ``fr.MustExist``."""
+
+    prefix = "/all-notes"
+    model = PgNote
+    schema = fr.schemas.ALL_COLUMNS
+    scope = fr.clauses.UNSCOPED
+
+
 @fr.include_view(_app)
 class PgWordView(fr.AsyncRestView):
     prefix = "/words"
@@ -508,6 +601,9 @@ _MODELS = [
     PgKeyed,
     PgShop,
     PgSeries,
+    PgTeam,
+    PgMember,
+    PgNote,
 ]
 
 
@@ -1263,3 +1359,61 @@ def test_same_name_members_bind_separately_on_psycopg():
 async def test_same_name_members_bind_separately_on_async_psycopg():
     async with _async_make_session() as session:
         assert (await session.scalars(_band_stmt())).all() == ["a"]
+
+
+def _team_with_a_member_that_left(client) -> dict[str, int]:
+    """A team with Ann and Bob. Each has a note and a private note. Then Bob
+    leaves, so the scope of ``PgMember`` hides him."""
+    ids = {"team": client.post("/teams", json={"name": "crew"}).json()["id"]}
+    for name in ("ann", "bob"):
+        member = {"name": name, "team_id": ids["team"]}
+        ids[name] = client.post("/members", json=member).json()["id"]
+        for text, private in ((f"{name} plan", False), (f"{name} diary", True)):
+            note = {"text": text, "member_id": ids[name], "private": private}
+            client.post("/all-notes", json=note, assert_status_code=201)
+    client.patch(f"/all-members/{ids['bob']}", json={"left": True})
+    return ids
+
+
+def test_a_write_that_leaves_the_scope_is_undone_and_the_transaction_goes_on(
+    restly_client,
+):
+    """The refusal rolls back to the savepoint of the write. The requests after
+    it run in the same transaction, which PostgreSQL would refuse after an
+    error without a savepoint."""
+    team = restly_client.post("/teams", json={"name": "crew"}).json()["id"]
+    all_members = lambda: restly_client.get(  # noqa: E731
+        "/all-members", params={"team_id": team, "sort": "id"}
+    ).json()["data"]
+
+    refused = restly_client.post(
+        "/members",
+        json={"name": "bob", "team_id": team, "left": True},
+        assert_status_code=403,
+    )
+    assert refused.json() == {
+        "detail": "This route does not show the PgMember that this request would save."
+    }
+    assert all_members() == []
+
+    ann = restly_client.post("/members", json={"name": "ann", "team_id": team}).json()
+    restly_client.patch(
+        f"/members/{ann['id']}", json={"left": True}, assert_status_code=403
+    )
+    assert all_members() == [ann]
+    renamed = restly_client.patch(f"/members/{ann['id']}", json={"name": "anna"})
+    assert all_members() == [renamed.json()]
+
+
+def test_a_generated_schema_checks_a_foreign_key(restly_client):
+    """A hidden row and a missing row give the same 404, before the INSERT.
+    Without the check, the missing row is a 409 from the foreign key."""
+    ids = _team_with_a_member_that_left(restly_client)
+
+    for member_id in (ids["bob"], 999999):
+        response = restly_client.post(
+            "/all-notes",
+            json={"text": "late", "member_id": member_id},
+            assert_status_code=404,
+        )
+        assert response.json() == {"detail": f"Id not found for member_id: {member_id}"}
