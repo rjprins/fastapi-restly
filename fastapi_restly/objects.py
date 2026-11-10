@@ -66,7 +66,7 @@ def update_object(session: _Session, obj: _T, data: _pydantic.BaseModel) -> _T:
     )
 
     resolved = _resolve_ids_to_sqlalchemy_objects(session, data, type(obj))
-    _check_ref_exists(session, data)
+    _check_ref_exists(session, data, obj)
     validate_resolved_reference_consistency(type(obj), data, resolved)
     unloaded = _unloaded_written_collections(obj, data)
     if unloaded:
@@ -181,7 +181,7 @@ async def async_update_object(
     )
 
     resolved = await _async_resolve_ids_to_sqlalchemy_objects(session, data, type(obj))
-    await _async_check_ref_exists(session, data)
+    await _async_check_ref_exists(session, data, obj)
     validate_resolved_reference_consistency(type(obj), data, resolved)
     unloaded = _unloaded_written_collections(obj, data)
     if unloaded:

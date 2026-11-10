@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import ForeignKey, Uuid, event
+from sqlalchemy import JSON, ForeignKey, Uuid, event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import (
     Mapped,
@@ -32,6 +32,8 @@ import fastapi_restly as fr
 from fastapi_restly.objects import async_make_new_object, make_new_object, update_object
 from fastapi_restly.schemas._base import (
     RefExists,
+    _body_references,
+    _ref_exists_fields,
     create_model_without_read_only_fields,
     is_reference_annotation,
 )
@@ -242,6 +244,36 @@ def test_sync_check_is_batched_one_query_per_model(sync_db):
             event.remove(engine, "before_cursor_execute", _record)
 
         assert len(post_selects) == 1
+
+
+def test_an_update_skips_an_id_that_the_row_already_has():
+    """The row names the id already, so the update links nothing new."""
+
+    class Post(fr.IDMixin, SharedBase):
+        title: Mapped[str]
+
+    class Pin(fr.IDMixin, SharedBase):
+        post_id: Mapped[int] = mapped_column(ForeignKey("post.id"))
+        post_ids: Mapped[list[int]] = mapped_column(JSON, default_factory=list)
+
+    class PinSchema(fr.BaseSchema):
+        post_id: fr.MustExist[int, Post]
+        post_ids: list[fr.MustExist[int, Post]] = []
+
+    pin = Pin(post_id=1, post_ids=[1, 2])
+    same = PinSchema(post_id=1, post_ids=[2, 3])
+    other = PinSchema(post_id=2)
+
+    # the fields that a client set have no order
+    assert sorted(_ref_exists_fields(same)[Post]) == [
+        ("post_id", 1, False),
+        ("post_ids", 2, True),
+        ("post_ids", 3, True),
+    ]
+    assert _ref_exists_fields(same, pin) == {Post: [("post_ids", 3, True)]}
+    assert _ref_exists_fields(other, pin) == {Post: [("post_id", 2, False)]}
+    assert [reference.id for reference in _body_references(same, pin)] == [3]
+    assert [reference.id for reference in _body_references(same)] == [1, 2, 3]
 
 
 def _restrict_to_tenant(model, tenant: int):

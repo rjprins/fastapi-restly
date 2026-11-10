@@ -145,6 +145,10 @@ field and the id:
 - One query checks all the ids of one model. Restly checks only the fields
   that the client sent, and it skips a `null` value. In one write, Restly
   does not look up the same row twice.
+- On an update, Restly does not check a `MustExist` id that the row already
+  has. So a client that sends a whole row back, as react-admin does, can
+  save it, also when a scope hides the referenced row by now. An id that
+  the row does not have yet is checked.
 - The check does not autoflush, so it never writes an object that your code
   is still building. So it also does not find a row that your code added
   and did not flush yet. Call `flush()` first for such a row.
@@ -157,13 +161,15 @@ field and the id:
 - An id that reaches the database in another way is yours to check, such as
   a value that your code sets in a `write_action` block without `data=`. The
   foreign key in the database still refuses an id that does not exist.
-- A schema that Restly generates, with `fr.schemas.ALL_COLUMNS`, uses
-  `MustExist` for a foreign key column; see
-  [How Restly generates a schema](#auto-generated-schemas).
 - For another primary key type, name that type first:
-  `fr.MustExist[UUID, Account]`. Restly does not take the model from the
-  foreign key, because a schema can also write another model, and then the
-  check would use the wrong table.
+  `fr.MustExist[UUID, Account]`. In a schema that you write, you name the
+  model. Restly does not take it from the foreign key there, because a
+  schema can also write another model, and then the check would use the
+  wrong table.
+- A schema that Restly generates, with `fr.schemas.ALL_COLUMNS`, belongs to
+  one model. So there Restly takes the model from the foreign key, and uses
+  `MustExist` for the column; see
+  [How Restly generates a schema](#auto-generated-schemas).
 :::
 
 (visibility-and-multi-tenancy)=

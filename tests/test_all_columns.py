@@ -41,6 +41,10 @@ class _Api:
     view_base: type
     create_tables: Callable[[], None]
 
+    @property
+    def is_async(self) -> bool:
+        return self.view_base is fr.AsyncRestView
+
 
 @pytest.fixture(params=[fr.RestView, fr.AsyncRestView], ids=["sync", "async"])
 def api(request: pytest.FixtureRequest) -> Iterator[_Api]:
@@ -311,6 +315,69 @@ def test_a_generated_foreign_key_field_is_checked_on_update(library):
         client.patch("/books/1", json={"editor_id": None}).json()["editor_id"] is None
     )
     assert client.patch("/books/1", json={"title": "New"}).json()["author_id"] == 1
+
+
+def test_an_update_does_not_check_a_foreign_key_that_stays_the_same(library):
+    """A client that sends a whole row back can save it, also when a scope
+    hides the row of its foreign key by now."""
+    library.add_authors()
+    client = library.client
+    client.post(
+        "/books", json={"title": "First", "author_id": 1}, assert_status_code=201
+    )
+    client.patch("/authors/1", json={"banned": True})
+
+    book = client.get("/books/1").json()
+    assert book["author_id"] == 1
+    saved = client.patch("/books/1", json={**book, "title": "Second"}).json()
+
+    assert saved == {**book, "title": "Second"}
+    # an id that the row does not have yet is still checked
+    client.patch("/books/1", json={"author_id": 2}, assert_status_code=404)
+    client.patch("/books/1", json={"editor_id": 1}, assert_status_code=404)
+    client.post("/books", json={"title": "New", "author_id": 1}, assert_status_code=404)
+
+
+def test_a_react_admin_put_sends_a_hidden_foreign_key_back(api):
+    class Customer(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        deleted: Mapped[bool] = mapped_column(default=False)
+
+    class CustomerClauses(fr.ClauseNamespace):
+        model = Customer
+        default_scope = fr.where_clause(Customer.deleted.is_(False))
+
+    class Invoice(fr.IDMixin, SharedBase):
+        number: Mapped[str]
+        customer_id: Mapped[int] = mapped_column(ForeignKey(Customer.id))
+
+    app = FastAPI()
+    admin_base = fr.AsyncReactAdminView if api.is_async else fr.ReactAdminView
+
+    @fr.include_view(app)
+    class CustomerView(admin_base):
+        prefix = "/customers"
+        model = Customer
+        schema = fr.schemas.ALL_COLUMNS
+        scope = fr.clauses.UNSCOPED
+
+    @fr.include_view(app)
+    class InvoiceView(admin_base):
+        prefix = "/invoices"
+        model = Invoice
+        schema = fr.schemas.ALL_COLUMNS
+
+    api.create_tables()
+    client = RestlyTestClient(app)
+    customer = client.post("/customers", json={"name": "acme"}).json()
+    invoice = client.post(
+        "/invoices", json={"number": "A1", "customer_id": customer["id"]}
+    ).json()
+    client.put(f"/customers/{customer['id']}", json={**customer, "deleted": True})
+
+    edited = client.put(f"/invoices/{invoice['id']}", json={**invoice, "number": "A2"})
+
+    assert edited.json() == {**invoice, "number": "A2"}
 
 
 def test_a_generated_foreign_key_field_is_a_plain_value_in_openapi(library):

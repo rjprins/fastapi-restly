@@ -558,7 +558,7 @@ async def _async_joined_bracket(
     owner.require_active(asynchronous=True)
     row = _row_in_database(obj)
     await host.authorize(action, obj=row, data=data)
-    checked = await _async_check_body_references(session, data)
+    checked = await _async_check_body_references(session, data, row)
     old = host.snapshot(row) if row is not None else None
     if not owner.change_began:
         await session.run_sync(owner.begin_savepoint)
@@ -621,7 +621,7 @@ def _joined_bracket(
     owner.require_active()
     row = _row_in_database(obj)
     host.authorize(action, obj=row, data=data)
-    checked = _check_body_references(session, data)
+    checked = _check_body_references(session, data, row)
     old = host.snapshot(row) if row is not None else None
     owner.begin_savepoint(session)
     bracket = _Bracket(obj)
