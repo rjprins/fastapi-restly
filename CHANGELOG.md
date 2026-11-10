@@ -7,20 +7,80 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+This release closes gaps in the access rules of a view. A view must set
+`schema`, and a create or an update cannot put a row outside the scope. To
+upgrade, work through these steps. A missed step fails with an error. A step
+marked "Silent" gives no error when you miss it.
+
+1. A view with a model must set `schema`. Add
+   `schema = fr.schemas.ALL_COLUMNS` to a view without one, and Restly
+   generates the schema from the model, as before. The error for a view
+   without a schema lists the columns that a client can then read and write.
+   For a model with a column that a client must not see or set, such as a
+   password hash or a role, write a schema class.
+2. A view with `fr.schemas.ALL_COLUMNS` fails when it registers, if a foreign
+   key of its model names a table that is not defined yet. Import the model
+   of that table first.
+3. Silent: a generated schema checks a foreign key column, as `fr.MustExist`
+   does. A missing id now answers `404` with the name of the field, not
+   `409`. An id of a row that the `default_scope` of its model hides answers
+   `404`; before, the write went through. The check reads that
+   `default_scope`, so bind the values that it reads, such as
+   `Current.user_id`, on the write routes too. A write runs one more `SELECT`
+   for each model that its foreign keys name.
+4. Silent: a create or an update answers `403` when the saved row is outside
+   the scope that the view reads with: its `scope`, else the `default_scope`
+   of the model, and a rule on the session. The write is undone. This holds
+   for `POST`, `PATCH`, the `PUT` of a react-admin view, and each route that
+   calls `handle_create` or `handle_update`. Before, the write went through,
+   and the caller could not read the row again. A common case is a `PATCH`
+   that sets `archived` on a view that hides archived rows. For a route that
+   moves a row out of the scope on purpose, pass a scope to the handler:
+   `handle_update(id, data, scope=...)`, or `scope=fr.clauses.UNSCOPED`. A
+   delete and a `write_action` block are not checked.
+5. Silent: a create or an update runs one more `SELECT`, of the primary key
+   through the scope. A test that counts statements counts one more. A test
+   that creates a hidden row through `POST` needs another way to create it,
+   such as a session.
+
 ### Added
 
+- `fr.schemas.ALL_COLUMNS`: the value of `schema` for a view whose schema
+  Restly generates from the model.
+- `scope=` on `handle_create`, `handle_update` and `handle_delete`: a clause
+  that replaces the scope of the view for that call, as on the read handlers.
 - `id_path_param`: the name of the id in the path of the item routes, as in
   `id_path_param = "project_id"` for `/projects/{project_id}`. The endpoint
   methods keep their parameter `id`. Contributed by
   [Dino Hensen](https://github.com/dhensen) in
   [#10](https://github.com/rjprins/fastapi-restly/pull/10).
 
+### Changed
+
+- On an update, Restly does not check a `MustExist` id that the row already
+  has. So a client that sends a whole row back, as react-admin does, can save
+  a row whose foreign key names a row that a scope hides by now.
+
 ### Fixed
 
+- A view whose `schema` is a `SchemaType` did not register with
+  `warn_on_misuse=True`: it raised `AttributeError`.
 - A custom route with `id: IDType`, a `Path(...)` on that parameter, and a
   path parameter that nothing reads, such as `/by/{name}`, raises an error
   when the view registers. Before, the view registered, OpenAPI showed a path
   parameter `id` that the path does not have, and each request answered `422`.
+
+### Security
+
+- A view must set `schema`. Before, a view without one gave every column of
+  its model to a client: to read, to write, to filter and to sort. This also
+  held for a column that you added to the model later.
+- A generated schema checks a foreign key. Before, with a tenant rule on the
+  session, a client could create a row under a parent of another tenant, or
+  move a row there.
+- A create or an update cannot put a row outside the scope of its view.
+  Before, a client could create a document for another owner, or give one
+  away.
 
 ## [0.14.0] - 2026-11-09
 
