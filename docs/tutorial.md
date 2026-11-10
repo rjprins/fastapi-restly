@@ -101,21 +101,12 @@ the full contract of these routes.
 ## Comment on posts
 
 Readers want to comment on a post. A comment belongs to one post, so the
-model has a foreign key. For posts, Restly generated the schema from the
-model. For comments we write the schema ourselves. Add the model, its schema
-and its view at the end of the file:
+model has a foreign key. Add the model and its view at the end of the file:
 
 ```{literalinclude} ../example-projects/blog/blog/part1.py
 :language: python
 :start-at: class Comment(Base):
 ```
-
-`CommentSchema` lists the fields of a comment.
-{class}`fr.IDSchema <fastapi_restly.schemas.IDSchema>` adds the `id` field as
-read-only, so you do not declare it.
-{class}`fr.MustExist[int, Post] <fastapi_restly.schemas.MustExist>` is a
-plain integer in JSON, and Restly checks that a `Post` with that id exists
-before it writes the comment.
 
 The server restarts by itself when you save the file, and the comments
 resource gets the same five routes. Now comment on a post that does not
@@ -131,11 +122,9 @@ curl -X POST http://127.0.0.1:8000/comments \
 {"detail": "Id not found for post_id: 999"}
 ```
 
-The status is `404 Not Found`, and the message names the field. Without the
-check, the database would refuse the row after the insert was tried, and the
-answer would be a `409 Conflict` that names no field. A schema that Restly
-generates checks a foreign key column in the same way. A comment on post `1`
-is accepted:
+The status is `404 Not Found`, and the message names the field. Restly found
+the foreign key on the model, so it checks that the post exists before it
+writes the comment. A comment on post `1` is accepted:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/comments \

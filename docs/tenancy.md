@@ -161,11 +161,14 @@ also for statements that never read the model.
 The listener filters ORM reads. It is not access control in the database.
 Raw SQL, Core table queries and the writes of your own code need their own
 checks. The create and update routes of a view are checked: the handler reads
-the saved row again, and the listener filters that read too. So a row that
-reaches its tenant through a parent, such as a task in a project, cannot move
-to a project of another tenant. A `write_action` block and a delete have no
-such read. The criteria reach a statement only through an entity that the
-statement selects or joins:
+the saved row again, and the listener filters that read too. So a model with
+its own criterion cannot leave its tenant through a `POST` or a `PATCH`. A
+`write_action` block and a delete have no such read. A foreign key to a row
+of another tenant is stopped by the reference check of the field, such as
+`fr.MustExist`.
+
+The criteria reach a statement only through an entity that the statement
+selects or joins:
 
 - `select(func.count()).where(Task.project_id == id)` names `Task` only in
   its `WHERE` clause, so it counts the tasks of every tenant. Add

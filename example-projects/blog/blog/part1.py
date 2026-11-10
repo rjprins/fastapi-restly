@@ -46,13 +46,8 @@ class Comment(Base):
     post_id: Mapped[int] = mapped_column(ForeignKey("post.id"))
 
 
-class CommentSchema(fr.IDSchema):
-    content: str
-    post_id: fr.MustExist[int, Post]
-
-
 @fr.include_view(app)
 class CommentView(fr.AsyncRestView):
     prefix = "/comments"
     model = Comment
-    schema = CommentSchema
+    schema = fr.schemas.ALL_COLUMNS

@@ -31,9 +31,9 @@ from the response schema too; [Filtering, Sorting & Pagination](filtering.md)
 covers them.
 
 A view must set its main schema. You write the class, or you set
-{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>` and Restly generates the class from the model. You can also set each
-other schema on the view yourself, through its setting. Restly then uses your
-class as you wrote it.
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>` and Restly generates the class from the model. You can also set each of
+the other schemas on the view yourself, through its setting. Restly then uses
+your class as you wrote it.
 
 Find the section for your goal:
 
@@ -68,16 +68,16 @@ class ProductView(fr.AsyncRestView):
 
 The generated schema has one field for each column, and no relationships.
 Restly marks `id`, `created_at`, `updated_at` and each column with
-`init=False` as `ReadOnly`. A foreign key column gets the check of
-`fr.MustExist`. See [How Restly generates a schema](#auto-generated-schemas)
-for the details.
+`init=False` as `ReadOnly`. For a foreign key column, Restly checks on a
+write that the other row exists, as {class}`fr.MustExist <fastapi_restly.schemas.MustExist>` does. See
+[How Restly generates a schema](#auto-generated-schemas) for the details.
 
 :::{warning}
-With `ALL_COLUMNS`, a client can read each column of the model, and filter
-and sort on it. A client can write each column that is not `ReadOnly`. This
-also holds for a column that you add to the model later. For a model with a
-column that a client must not see or set, such as a password hash or a role,
-write the schema.
+With `fr.schemas.ALL_COLUMNS`, a client can read each column of the model,
+and filter and sort on it. A client can write each column that is not
+`ReadOnly`. This also holds for a column that you add to the model later.
+For a model with a column that a client must not see or set, such as a
+password hash or a role, write the schema.
 :::
 
 Write the schema yourself when the API differs from the table: other field
@@ -117,8 +117,10 @@ A SQLModel table class cannot be the
 {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` or the
 {attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` of a view.
 A table class does not validate its input, even on a plain FastAPI route. SQLModel
-says not to inherit from it. So the view fails when it registers. Leave the setting
-out, or set a class without `table=True`.
+says not to inherit from it. So the view fails when it registers. For `schema`,
+set `fr.schemas.ALL_COLUMNS` or a class without `table=True`. For
+`create_schema` and `update_schema`, leave the setting out, or set a class
+without `table=True`.
 
 The table class itself can be the
 {attr}`response_schema <fastapi_restly.views.BaseRestView.response_schema>`. A
@@ -1337,8 +1339,8 @@ what it is built from changes. A subclass that declares a new `schema` gets a ne
 `response_schema`, `create_schema`, `update_schema`, `list_params_schema` and
 `list_response_schema`. A subclass that declares a new `response_schema` gets new
 `list_params_schema` and `list_response_schema`. A function counts as a new
-class here. A view with `ALL_COLUMNS` builds it from `model`, so there a new
-`model` counts as a new `schema`. A class that Restly generates for the subclass is not a change of
+class here. A view with `fr.schemas.ALL_COLUMNS` builds its main schema from
+`model`, so there a new `model` counts as a new `schema`. A class that Restly generates for the subclass is not a change of
 its own, so it does not replace a class that the base declares.
 
 The list params are also built from `pagination`, the list settings such as
@@ -1407,23 +1409,28 @@ Four rules decide the rest:
   **not** `ReadOnly`.
 - **Foreign keys**: a foreign key column that a client can write, such as
   `customer_id`, is a field of type `fr.MustExist[int, Customer]`. On a
-  write, Restly checks that the row exists among the rows of the
-  `default_scope` of `Customer`, and answers 404 when it does not; see
-  [Missing and hidden references](#reference-exists). This holds for a column
-  with one foreign key, to the only primary key column of a table that has
-  one model. Any other foreign key column is an ordinary field. With
-  `init=False`, the column is `ReadOnly`, as the rule above says, and has no
-  check. The model of the other table must exist when Restly generates the
-  schema: import it before the view registers, or the schema fails with an
-  error that names the table.
+  write, Restly checks that the row exists inside the `default_scope` of
+  `Customer`, and answers 404 when it does not; see
+  [Check that the referenced row exists](#reference-exists). The rule needs
+  three things: the column has one foreign key, that key points at the
+  primary key of the other table, which is one column, and one model on the
+  same declarative base maps that table. Any other foreign key column is an
+  ordinary field. With `init=False`, the column is `ReadOnly`, as the rule
+  above says, and has no check. The model of the other table must exist
+  when Restly generates the schema: import it before the view registers, or
+  the schema fails with an error that names the table.
 - **Relationships**: never included. To write a relationship, or to show it
   in a response, write the schema yourself: `customer: fr.IDRef[Customer]`
   for its id, or a nested schema for the whole row. See
   [Choose a reference style](#reference-styles).
 
-A view with `ALL_COLUMNS` and a direct call of `derive_schema(model)` give the
-same schema. A view with a model and no `schema` fails when it registers.
-The error lists the columns that `ALL_COLUMNS` would give to a client.
+A view with `fr.schemas.ALL_COLUMNS` and a direct call of
+`derive_schema(model)` give the same schema. A view with a model and no
+`schema` fails when it registers. The error lists the columns that
+`fr.schemas.ALL_COLUMNS` would give to a client. A base view can set
+`schema = fr.schemas.ALL_COLUMNS` for the views that inherit from it. Each
+view then generates the schema from its own model, also for a model that you
+add later, so search your code for `ALL_COLUMNS` as you do for `UNSCOPED`.
 
 ### Column types and field types
 

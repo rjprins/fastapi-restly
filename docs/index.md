@@ -84,7 +84,7 @@ class UserView(fr.AsyncRestView):
 Run `fastapi dev main.py`, and open <http://127.0.0.1:8000/docs>. The view
 has the routes below. With `fr.schemas.ALL_COLUMNS`, their Pydantic schemas are
 [generated from the model](#auto-generated-schemas), with a field for each
-column. For other fields, [write the schema](schemas.md).
+column. To choose the fields yourself, [write the schema](schemas.md).
 
 ```text
 GET    /users       # list users: filter, sort, paginate via URL params
@@ -184,7 +184,8 @@ only an admin can change data. See
 
 A scope on the model decides which rows exist for a request. You write it
 once, and Restly applies it when a view lists, reads, updates or deletes
-rows of the model, and in every reference check. The blog example shows
+rows of the model, and in every reference check. A create or an update
+cannot put a row outside it. The blog example shows
 published posts, and the drafts of the caller:
 
 ```{literalinclude} ../example-projects/blog/blog/main.py

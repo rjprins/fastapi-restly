@@ -108,7 +108,7 @@ DELETE /users/{id}  # delete one user
 ```
 
 With `fr.schemas.ALL_COLUMNS`, Restly generates the Pydantic schemas from the
-model, with a field for each column. For other fields,
+model, with a field for each column. To choose the fields yourself,
 [write the schema](https://www.fastapi-restly.org/schemas.html). The list
 returns a page of at most 50 rows, in an envelope:
 `{"data": [...], "total_count": 2, "page": 1, "page_size": 50, "total_pages": 1}`.
@@ -216,7 +216,8 @@ custom routes, such as login or webhooks, and has no CRUD routes. See
 
 A scope on the model decides which rows exist for a request. You write it
 once, and Restly applies it when a view lists, reads, updates or deletes
-rows of the model, and in every reference check. `authorize` decides what
+rows of the model, and in every reference check. A create or an update
+cannot put a row outside it. `authorize` decides what
 the caller may do with a row that they can see.
 
 ```python

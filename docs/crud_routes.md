@@ -348,21 +348,23 @@ the old one. A business method that you call yourself, outside a handler or a
 (crud-model-and-schemas)=
 ## Set the model and the schemas
 
-A CRUD view sets two class attributes:
+A CRUD view sets three class attributes:
 
 - {attr}`prefix <fastapi_restly.views.View.prefix>`: the URL prefix of every
   route of the view.
 - {attr}`model <fastapi_restly.views.BaseRestView.model>`: the SQLAlchemy
   mapped class that the routes read and write.
+- {attr}`schema <fastapi_restly.views.BaseRestView.schema>`: the main schema,
+  a Pydantic class with the fields of the resource.
 
 Normal models built on SQLAlchemy's `DeclarativeBase` work. Restly's model
 defaults, {class}`fr.ModelDefaults <fastapi_restly.models.ModelDefaults>`, are
 optional; see [Models](models.md).
 
-If the view does not declare {attr}`schema
-<fastapi_restly.views.BaseRestView.schema>`, Restly generates the view's main
-schema from `model` when you register the view. From the main schema, it
-derives the create, update and response schemas:
+You write the main schema, or you set
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`, and
+Restly generates it from `model` when you register the view. From the main
+schema, Restly derives the create, update and response schemas:
 {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>`,
 {attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` and
 {attr}`response_schema <fastapi_restly.views.BaseRestView.response_schema>`.

@@ -24,7 +24,7 @@ You declare a scope in one of three places. The most specific one wins:
   [Hide rows from every read of a model](#default-scope).
 - A view's `scope`, for the reads of that view:
   [Give one view other rows](#view-scope).
-- The `scope=` argument of a handler, for that one call:
+- The `scope=` argument of a handler or a load, for that one call:
   [Read other rows on one route](#per-read-scope).
 
 A scope lower in this list replaces the one above it. It does not add to it.
@@ -66,7 +66,7 @@ clause with that name is the scope of the model. The one line
   `GET /{id}` returns 404. Update and delete load the row through the same
   read, so a deleted row cannot be changed either. After a create or an
   update, Restly reads the row again through the scope, so a client cannot
-  write a row to a place outside it; see
+  put a row outside the scope; see
   [Keep a write inside the scope](#write-scope-check).
 - **Every reference to the model.** A
   {class}`fr.MustExist <fastapi_restly.schemas.MustExist>`,
@@ -147,10 +147,14 @@ class TrashView(fr.AsyncRestView):
     model = Item
     schema = ItemSchema
     scope = ItemClauses.trashed
+    create_endpoint = None  # a new item is not in the trash
 ```
 
 A view's scope replaces the default scope. It does not add to it. So
-`ItemClauses.trashed` must describe all the rows that the trash shows.
+`ItemClauses.trashed` must describe all the rows that the trash shows. A
+create or an update on a view must leave the row in the scope of that view;
+see [Keep a write inside the scope](#write-scope-check). A new item is not
+in the trash, so `TrashView` has no create route.
 
 A view that needs every row declares `scope = fr.clauses.UNSCOPED`.
 `scope = None`, the default, does not mean "no scope". It means "use the
@@ -360,59 +364,75 @@ as a comparison on a loaded object, raises `TypeError`.
 (write-scope-check)=
 ## Keep a write inside the scope
 
-A create or an update cannot save a row that its caller cannot read. After
-the save, {meth}`handle_create <fastapi_restly.views.RestView.handle_create>`
-and {meth}`handle_update <fastapi_restly.views.RestView.handle_update>` read
-the row again through the scope. When the scope hides the row, Restly answers
-403 and undoes the write. So the scope states the rule once, for the reads and
+A create or an update cannot save a row that its own route does not show.
+After the save,
+{meth}`handle_create <fastapi_restly.views.RestView.handle_create>` and
+{meth}`handle_update <fastapi_restly.views.RestView.handle_update>` read the
+row again through the scope. When the scope hides the row, Restly answers 403
+and undoes the write. So the scope states the rule once, for the reads and
 for the writes.
 
 With the `DocumentView` of
 [Show each caller only their own rows](#read-scope), user 1 cannot create a
-document for user 2, and cannot give a document away:
+document for user 2, and cannot give a document to user 2:
 
 ```text
 POST  /documents    {"title": "Plan", "owner_id": 2}   # 403
 PATCH /documents/1  {"owner_id": 2}                    # 403
 ```
 
+The second request answers:
+
 ```json
-{"detail": "This update would save a Document that this request cannot read."}
+{"detail": "This route does not show the Document that this request would save."}
 ```
+
+Let the server set a column such as `owner_id`, as in
+[Stamp the fields the server owns](#server-stamped-fields). The check is for
+a column that a client can still send.
+
+The check covers the row that `handle_create` or `handle_update` saves. It
+does not cover a
+{meth}`write_action <fastapi_restly.views.RestView.write_action>` block, a
+delete, or other rows that your `create` or `update` writes. On a view with
+[`atomic_write_actions = False`](#atomic-write-actions), a row that your code
+already committed stays saved: the client gets 403, and the row exists.
 
 Some routes move a row out of the scope on purpose. Such a route passes its
 own scope to the handler. `scope=` on `handle_create`, `handle_update` and
 {meth}`handle_delete <fastapi_restly.views.RestView.handle_delete>` replaces
-the scope of the view for that call, as it does for a read. This view hides
-archived items, and its `PATCH` may archive an item:
+the scope of the view for that call, as it does for a read. This view shows
+each user their own notes that are not archived, and its `PATCH` may archive
+a note:
 
 ```python
 from fastapi_restly.views import IDType, ViewResponse, ViewUpdate
 
 
-class ItemClauses(fr.ClauseNamespace):
-    model = Item
+class NoteClauses(fr.ClauseNamespace):
+    model = Note
 
-    mine = fr.where_clause(Item.owner_id == Current.user_id)
-    is_archived = fr.where_clause(Item.archived.is_(True))
+    mine = fr.where_clause(Note.owner_id == Current.user_id)
+    is_archived = fr.where_clause(Note.archived.is_(True))
     default_scope = fr.all_of(mine, fr.none_of(is_archived))
 
 
 @fr.include_view(app)
-class ItemView(fr.AsyncRestView):
-    prefix = "/items"
-    model = Item
-    schema = ItemSchema
+class NoteView(fr.AsyncRestView):
+    prefix = "/notes"
+    model = Note
+    schema = NoteSchema
 
     @fr.patch("/{id}")
     async def update_endpoint(self, id: IDType, data: ViewUpdate) -> ViewResponse:
-        return await self.handle_update(id, data, scope=ItemClauses.mine)
+        return await self.handle_update(id, data, scope=NoteClauses.mine)
 ```
 
 The scope of the call is `mine`, for the load before the change and for the
 read after it. So the owner rule still holds on this route: a `PATCH` of
-another user's item returns 404, and a `PATCH` that sets another `owner_id`
-returns 403.
+another user's note returns 404, and a `PATCH` that sets another `owner_id`
+returns 403. The `PATCH` also finds an archived note, so it can change one,
+and bring it back.
 
 :::{admonition} Details
 :class: details
@@ -421,9 +441,9 @@ returns 403.
   after the save and before
   {meth}`before_action_commit <fastapi_restly.views.RestView.before_action_commit>`,
   so a refused write calls no hook. The savepoint of the write undoes the
-  row. A view with
-  [`atomic_write_actions = False`](#atomic-write-actions) has no savepoint,
-  so there the refusal rolls back all that is not committed.
+  change. A view with `atomic_write_actions = False` has no savepoint, so
+  there the refusal rolls back everything in the session that is not
+  committed yet.
 - The scope is the one that the reads of the view use: the `scope` of the
   view, else the `default_scope` of the model. A
   [session rule](#tenant-row-scoping) applies to the check too, also on a
@@ -431,12 +451,10 @@ returns 403.
   and the session rule still applies.
 - `handle_delete` has no check. After a delete, the row is gone for the
   caller, also after a [soft delete](#soft-delete-mixin).
-- A {meth}`write_action <fastapi_restly.views.RestView.write_action>` block
-  has no check, because the code of the block chooses the values. So a
-  restore route or an archive route with `write_action` moves a row out of
-  the scope, as in [Read other rows on one route](#per-read-scope).
-- Restly checks only the row of the handler. Other rows that a `create` or an
-  `update` writes are not checked.
+- A restore route or an archive route with `write_action` can move a row out
+  of the scope, as in [Read other rows on one route](#per-read-scope).
+- A change that `before_action_commit` makes to the row comes after the
+  check.
 - `scope=fr.clauses.UNSCOPED` on `handle_create` lets a view create a row
   that its own scope hides, such as a comment that waits for approval:
   `await self.handle_create(data, scope=fr.clauses.UNSCOPED)`.
@@ -449,9 +467,10 @@ returns 403.
 - A check in `authorize` runs before the change. A rule that must also hold
   for the row after the change belongs in a scope.
 - When the scope reads a parent row, as in `Task.project.has(...)`, a write
-  with the id of a hidden parent returns 403. A missing parent returns 409
-  from the database. Type the field `fr.MustExist`, and both return 404,
-  because the reference check runs first. A schema from
+  that names a hidden parent returns 403, and a missing parent returns 409
+  from the database. Give the field the type `fr.MustExist`: the reference
+  check then runs first, and a parent that the `default_scope` of its model
+  hides returns 404, as a missing parent does. A schema from
   `fr.schemas.ALL_COLUMNS` has that type.
 :::
 
@@ -459,21 +478,48 @@ returns 403.
 
 When a caller can read a row and may not change it, refuse the write in
 [`authorize`](#authorize-gate). The answer is 403, because the row exists for
-that caller.
-
-A view has one scope, and no second scope for writes. When the writes of a
-view must load other rows than its reads, pass `scope=` to the write
-handlers. Here a whole group reads a cookbook, and only the household that
-owns it finds it for a change:
+that caller. A view has one scope, and no second scope for writes. Here a
+whole group reads a cookbook, and only the household that owns it may change
+it. `Current` has a `group_id` and a `household_id`:
 
 ```python
-@fr.patch("/{id}")
-async def update_endpoint(self, id: IDType, data: ViewUpdate) -> ViewResponse:
-    return await self.handle_update(id, data, scope=CookbookClauses.own_household)
+@fr.include_view(app)
+class CookbookView(fr.AsyncRestView):
+    prefix = "/cookbooks"
+    model = Cookbook
+    schema = CookbookSchema
+    scope = fr.where_clause(Cookbook.group_id == Current.group_id)
+
+    async def authorize(self, action, obj=None, data=None):
+        if action not in (fr.Action.UPDATE, fr.Action.DELETE):
+            return
+        if obj.household_id != Current.household_id():
+            raise fr.exc.Forbidden("Only its household can change a cookbook")
 ```
 
-A `PATCH` from another household returns 404 here, as for a row that does
-not exist. A `PATCH` that sets another `household_id` returns 403.
+:::{admonition} Details
+:class: details
+
+`authorize` sees the row before the change. So with a writable
+`household_id`, a household could give its cookbook to another household.
+To check the row after the change too, pass a scope to the write handler:
+
+```python
+in_group = fr.where_clause(Cookbook.group_id == Current.group_id)
+own_household = fr.where_clause(Cookbook.household_id == Current.household_id)
+
+
+@fr.patch("/{id}")
+async def update_endpoint(self, id: IDType, data: ViewUpdate) -> ViewResponse:
+    return await self.handle_update(
+        id, data, scope=fr.all_of(in_group, own_household)
+    )
+```
+
+`scope=` replaces the scope of the view, so it names both rules. A `PATCH`
+from another household then returns 404, as for a row that does not exist.
+A `PATCH` that sets another `household_id` or another `group_id` returns 403.
+:::
 
 (reading-the-scope)=
 ## Use the scope in your own query

@@ -592,14 +592,14 @@ class OwnedView(fr.AsyncRestView):
 class NoteView(OwnedView):
     prefix = "/notes"
     model = Note
-    schema = fr.schemas.ALL_COLUMNS
+    schema = NoteSchema
 
 
 @fr.include_view(app)
 class AlbumView(OwnedView):
     prefix = "/albums"
     model = Album
-    schema = fr.schemas.ALL_COLUMNS
+    schema = AlbumSchema
 ```
 
 `NoteView` and `AlbumView` now run the same check. The owner check also

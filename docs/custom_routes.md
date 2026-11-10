@@ -152,6 +152,11 @@ handler does. Then it adds the order to the session. When the block ends, it
 saves the order with the lines that its relationship holds, and the hooks
 receive the order as `new`.
 
+A `write_action` block does not read the row back through the scope, as the
+create and update handlers do. When the body can set a column that the scope
+reads, such as an owner, check it in the block; see
+[Keep a write inside the scope](#write-scope-check).
+
 The route builds the order before the block, so before `authorize` and the
 reference check. That is safe, because building an object writes nothing. But
 set a reference to a loaded row by its key, as `customer_id=` above, or set it

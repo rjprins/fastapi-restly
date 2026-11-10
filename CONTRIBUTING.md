@@ -221,8 +221,8 @@ them.
    - The list response schema and the list params schema take `<Resource>`
      from the response schema. If the response schema follows these rules,
      the result is the same `<Resource>`.
-   - A view without a main schema gets a generated one, named like
-     `UserSchema`.
+   - A view with `schema = fr.schemas.ALL_COLUMNS` gets a generated main
+     schema, named like `UserSchema`.
 
    The client sees these names: `UserResponse`, `UserCreate`, `UserUpdate`
    and `UserListResponse`. The client sees the main schema only when another

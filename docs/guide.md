@@ -17,8 +17,8 @@ reusable endpoints. It has no predefined routes. See
 [Group endpoints that are not CRUD](#when-to-use-view-directly).
 
 {class}`fr.RestView <fastapi_restly.views.RestView>` is a view that already
-has five CRUD routes. You give it a SQLAlchemy model, and it serves routes to
-list, read, create, update and delete rows of that model. `RestView` has an
+has five CRUD routes. You give it a SQLAlchemy model and a schema, and it
+serves routes to list, read, create, update and delete rows of that model. `RestView` has an
 async version, {class}`fr.AsyncRestView <fastapi_restly.views.AsyncRestView>`.
 These docs say `RestView` for both.
 
@@ -54,7 +54,8 @@ Some things you write only once:
   Restly builds the create, update and response schemas from it. With
   `fr.schemas.ALL_COLUMNS`, Restly makes this schema from the model.
 - **Access**: you write once which rows a caller can see, as a scope, and
-  Restly applies it to every read of the model.
+  Restly applies it to every read of the model, and to the row that a
+  create or an update saves.
 - **Shared behavior**: behavior that several views share goes in a base view
   that they inherit from.
 
@@ -175,8 +176,8 @@ rows exist, so a hidden row gives 404.
   caller.
 - [Query Clauses](clauses.md): name a query rule once, then reuse and
   combine it.
-- [Scopes](scopes.md): hide rows from every read, show each user only their
-  own rows, and soft-delete rows.
+- [Scopes](scopes.md): hide rows from every read, keep a create or an update
+  inside the scope, show each user only their own rows, and soft-delete rows.
 - [Multi-Tenancy](tenancy.md): keep the rows of each tenant apart.
 
 ## Testing & Deploying

@@ -44,7 +44,7 @@ code than an override, and they also hold for the other routes.
 |---|---|
 | The fields a client can send | [`fr.ReadOnly`](#readonly-and-writeonly) or [a create schema](#explicit-write-schemas) |
 | Check one value | [A validator](#validation) |
-| The rows a client can create | [`scope`](#write-scope-check) |
+| Keep a new row in the scope | [`scope`](#write-scope-check) |
 | Who may create | [`authorize`](#authorize-gate) |
 | A value that every write sets | [A column default](#write-path-values) |
 | What the create does | [`create`](#create-method) |
@@ -275,7 +275,9 @@ class UserView(fr.AsyncRestView):
 
 `authorize`, your `create` and the commit run as on `POST /users`. So with
 the `create` from [Change what the create does](#create-method), both routes
-store a hash of the password.
+store a hash of the password. The handler also takes `scope=`, for a route
+that creates a row that the scope of the view hides; see
+[Keep a write inside the scope](#write-scope-check).
 
 To create several rows in one action, such as an order with its lines, see
 [Add a custom action route](#custom-action-route).

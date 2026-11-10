@@ -157,3 +157,5 @@ that picks the row:
 
 The scope, `authorize`, your `delete` and the commit run as on
 `DELETE /users/{id}`. `fr.delete` answers `204`, as the default route does.
+The handler also takes `scope=`, for a route that deletes a row that the
+scope of the view hides, such as a row in the trash.

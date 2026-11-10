@@ -93,15 +93,18 @@ Delete the post first:
 curl -X DELETE http://127.0.0.1:8000/posts/1
 ```
 
-Add this schema above `PostView`, and change the view to
-`schema = PostSchema`, as `CommentView` has its own schema:
+Add this schema above `PostView`, and set `schema = PostSchema` on the view,
+in place of `fr.schemas.ALL_COLUMNS`:
 
 ```{literalinclude} ../example-projects/blog/blog/main.py
 :language: python
 :pyobject: PostSchema
 ```
 
-A {data}`fr.ReadOnly <fastapi_restly.schemas.ReadOnly>` field appears in
+A schema that you write lists the fields that the API accepts and returns.
+{class}`fr.IDSchema <fastapi_restly.schemas.IDSchema>` adds the `id` field as
+read-only, so you do not declare it. A
+{data}`fr.ReadOnly <fastapi_restly.schemas.ReadOnly>` field appears in
 responses, and Restly ignores it in a request body. `published` is read-only
 too, because a new post is a draft. A route later in this tutorial publishes
 a post. Send Anna's request again:
@@ -145,9 +148,9 @@ curl -H 'X-User-ID: 1' http://127.0.0.1:8000/posts/1
 # 200
 ```
 
-The scope also checks references. `post_id: fr.MustExist[int, Post]` on
-comments looks for the post inside the scope. So Ben cannot comment on
-Anna's draft, and this needs no extra code:
+The scope also checks references. The check of `post_id` on comments looks
+for the post inside the scope. So Ben cannot comment on Anna's draft, and
+this needs no extra code:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/comments \
@@ -311,15 +314,21 @@ Comments need the same rules:
 - A comment on a hidden draft stays hidden.
 - Only its author may edit or delete a comment.
 
-The model and the schema get the same author field as posts. The model also
-gets a scope. Add `relationship` to the `sqlalchemy.orm` import, and replace
-`Comment` and `CommentSchema` with this code:
+The model gets the same author field as posts, and a scope. Comments also
+get a schema of their own, so that a client cannot set the author. Add
+`relationship` to the `sqlalchemy.orm` import, and replace `Comment` with
+this code:
 
 ```{literalinclude} ../example-projects/blog/blog/main.py
 :language: python
 :start-at: class Comment(Base):
 :end-at: author_id: fr.ReadOnly[int]
 ```
+
+In a schema that you write, you say how Restly checks a foreign key.
+{class}`fr.MustExist[int, Post] <fastapi_restly.schemas.MustExist>` is a
+plain integer in JSON, and Restly checks that a `Post` with that id exists,
+as the generated schema did.
 
 A scope covers only its own model. The post scope hides a draft, but not the
 comments on it. So comments get their own scope:

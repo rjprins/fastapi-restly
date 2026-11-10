@@ -115,7 +115,7 @@ On create and update, Restly checks that the `User` with id `1` exists. In
 your own code, such as `authorize`, `data.author_id` is a plain integer.
 
 The blog example runs the same pattern for the comments of a post, in
-[`blog/part1.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/blog/blog/part1.py).
+[`blog/main.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/blog/blog/main.py).
 
 (reference-exists)=
 ## Check that the referenced row exists

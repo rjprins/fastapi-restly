@@ -49,7 +49,7 @@ code than an override, and they also hold for the other routes.
 | The fields a client can send | [`fr.ReadOnly`](#readonly-and-writeonly) or [an update schema](#explicit-write-schemas) |
 | Check one value | [A validator](#validation) |
 | The rows a client can update | [`scope`](#view-scope) |
-| Where an update can move a row | [`scope`](#write-scope-check) |
+| Keep an updated row in the scope | [`scope`](#write-scope-check) |
 | Who may update | [`authorize`](#authorize-gate) |
 | How the route finds the row | [`where_id`](#natural-key-route) |
 | A value that every write sets | [`onupdate` on the column](#write-path-values) |
@@ -215,7 +215,7 @@ class UpdateMeRequest(fr.BaseSchema):
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
-    schema = fr.schemas.ALL_COLUMNS
+    schema = UserSchema
 
     @fr.patch("/me")
     async def update_me(self, data: UpdateMeRequest) -> ViewResponse:
@@ -229,7 +229,9 @@ class UserView(fr.AsyncRestView):
 `UpdateMeRequest` has only the fields `name` and `email`, so these routes
 cannot change other fields. The scope, `authorize`, your `update` and the
 commit run as on `PATCH /users/{id}`. `Current.user_id()` is the id of
-the caller; see [Request Context](context.md).
+the caller; see [Request Context](context.md). The handler also takes
+`scope=`, for a route that loads or saves a row outside the scope of the
+view; see [Keep a write inside the scope](#write-scope-check).
 
 A change that is more than new values for some fields, such as publishing a
 post, is an action of its own; see
