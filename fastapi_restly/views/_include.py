@@ -446,25 +446,6 @@ def _route_label(route: fastapi.routing.APIRoute) -> str:
     return f"{route.path_format} ({' '.join(sorted(route.methods))} {route.name})"
 
 
-def _reject_id_param_in_prefix(
-    view_cls: Any, name: str, prefix: str, endpoint: Callable
-) -> None:
-    """Refuse a route that reads the view's id when the prefix has a path
-    parameter with the same name, as in ``/projects/{id}/tasks``. FastAPI
-    refuses the path, and its error does not name the route."""
-    id_param = _view_id_param(view_cls)
-    if not _reads_path_id(endpoint):
-        return
-    if id_param not in re.findall(r"\{(\w+)", prefix):
-        return
-    path = endpoint._api_route_args[0]  # type: ignore[attr-defined]
-    raise RestlyConfigurationError(
-        f"{view_cls.__name__}.{name}: the prefix {prefix} has the parameter "
-        f"{{{id_param}}}, and the route {path} reads the id of the view under the "
-        f"same name. Give one of the two another name."
-    )
-
-
 def _reject_unread_path_parameter(
     view_cls: Any, name: str, path: str, endpoint: Callable, route: Any
 ) -> None:
@@ -892,7 +873,6 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
         endpoint = attr
         id_name = "id"
         if is_rest_view:
-            _reject_id_param_in_prefix(view_cls, name, prefix, endpoint)
             id_name = _path_id_name(endpoint, view_cls)
             path, route_kwargs = _view_route_args(endpoint, view_cls)
         else:

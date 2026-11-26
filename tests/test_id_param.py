@@ -517,5 +517,6 @@ def test_a_name_that_the_prefix_has_is_refused(view_base, Project):
             "id_param": "project_id",
         },
     )
-    with pytest.raises(RestlyConfigurationError, match="prefix"):
+    # Starlette refuses a path with one name two times
+    with pytest.raises(ValueError, match="Duplicated param name project_id"):
         fr.include_view(FastAPI(), view)
