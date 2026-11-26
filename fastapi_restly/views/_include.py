@@ -5,6 +5,7 @@ in place of the markers in each route, and adds each route to the router
 with its tags and operation id.
 """
 
+import copy
 import dataclasses
 import functools
 import inspect
@@ -60,9 +61,7 @@ from ._schema_types import (
     _evaluated,
     _is_id_type,
     _is_view_id_param,
-    _path_with_view_id,
     _pydantic_generic_args,
-    _reads_view_id,
     _replace_schema_types,
     _schema_type_in,
     _view_id_param,
@@ -351,13 +350,31 @@ def _merged_responses(*levels: Mapping[Any, Any]) -> dict[Any, Any]:
     }
 
 
+#: ``{id}`` in a path, also with a converter, as in ``{id:int}``.
+_ID_IN_PATH = re.compile(r"\{id(?=[:}])")
+
+
+def _reads_path_id(endpoint: Callable) -> bool:
+    """Whether a route reads the view's id from its path: the path has ``{id}``,
+    and the route has the view's id parameter, ``id: IDType``."""
+    path = endpoint._api_route_args[0]  # type: ignore[attr-defined]
+    return _ID_IN_PATH.search(path) is not None and _is_view_id_param(endpoint)
+
+
+def _path_id_name(endpoint: Callable, view_cls: Any) -> str:
+    """The name that ``{id}`` gets in the path of a route: the name in
+    ``id_param`` for a route that reads the view's id, else ``id``."""
+    return _view_id_param(view_cls) if _reads_path_id(endpoint) else "id"
+
+
 def _view_route_args(endpoint: Callable, view_cls: Any) -> tuple[str, dict[str, Any]]:
     """The path and the route arguments of ``endpoint``, for this view.
 
-    ``response_model`` can hold a marker. A path parameter annotated
+    ``response_model`` can hold a marker. In a route that reads the view's id,
+    ``{id}`` gets the name in ``id_param``. A path parameter annotated
     ``IDType`` gets the converter of the view's id type, unless the path
     gives one already. The decorator's arguments stay as written, so a
-    subclass with another id type gets its own path.
+    subclass with another id type or another name gets its own path.
     """
     path, route_kwargs = endpoint._api_route_args  # type: ignore[attr-defined]
     response_model = route_kwargs.get("response_model")
@@ -373,13 +390,12 @@ def _view_route_args(endpoint: Callable, view_cls: Any) -> tuple[str, dict[str, 
     # cannot be hashed.
     id_type = _view_id_type(view_cls)
     converter = "int" if id_type is int else "uuid" if id_type is UUID else None
-    if _reads_view_id(endpoint, path, view_cls):
-        path = _path_with_view_id(path, view_cls)
+    id_name = _path_id_name(endpoint, view_cls)
+    path = _ID_IN_PATH.sub("{" + id_name, path)
     if converter is not None:
         for name, annotation in inspect.get_annotations(endpoint).items():
             if _is_id_type(annotation, endpoint):
-                if name == "id":
-                    name = _view_id_param(view_cls)
+                name = id_name if name == "id" else name
                 path = path.replace(f"{{{name}}}", f"{{{name}:{converter}}}")
     return path, route_kwargs
 
@@ -435,18 +451,17 @@ def _reject_id_param_in_prefix(
 ) -> None:
     """Refuse a route that reads the view's id when the prefix has a path
     parameter with the same name, as in ``/projects/{id}/tasks``. FastAPI
-    refuses the path, and its error does not name the setting."""
-    path = endpoint._api_route_args[0]  # type: ignore[attr-defined]
+    refuses the path, and its error does not name the route."""
     id_param = _view_id_param(view_cls)
-    if not _reads_view_id(endpoint, path, view_cls):
+    if not _reads_path_id(endpoint):
         return
     if id_param not in re.findall(r"\{(\w+)", prefix):
         return
+    path = endpoint._api_route_args[0]  # type: ignore[attr-defined]
     raise RestlyConfigurationError(
         f"{view_cls.__name__}.{name}: the prefix {prefix} has the parameter "
         f"{{{id_param}}}, and the route {path} reads the id of the view under the "
-        f"same name. Give the parameter of the prefix another name, such as the "
-        f"name of the parent, or set id_param on the view to another name."
+        f"same name. Give one of the two another name."
     )
 
 
@@ -454,11 +469,22 @@ def _reject_unread_path_parameter(
     view_cls: Any, name: str, path: str, endpoint: Callable, route: Any
 ) -> None:
     """A route with ``fr.modify_route("/{role_id}")`` and a parameter ``id: IDType``
-    looks right, but ``id`` reads the query and nothing reads the path. So OpenAPI
-    is wrong and each request answers 422. A dependency can read the path."""
+    looks right, but ``id`` reads the query and nothing reads the path. With a
+    ``Path(...)`` on ``id``, it reads a path parameter ``id`` that the path does
+    not have. So OpenAPI is wrong and each request answers 422. A dependency can
+    read the path."""
     if not _is_view_id_param(endpoint):
         return
-    if not any(field.name == "id" for field in route.dependant.query_params):
+    in_path = set(re.findall(r"\{(\w+)", route.path_format))
+    if any(field.name == "id" for field in route.dependant.query_params):
+        reads = "the query"
+    elif lost := [
+        field.alias
+        for field in route.dependant.path_params
+        if field.name == "id" and field.alias not in in_path
+    ]:
+        reads = f"a path parameter {lost[0]}, and the path has none"
+    else:
         return
     read = {
         field.alias
@@ -467,13 +493,78 @@ def _reject_unread_path_parameter(
     }
     unread = [found for found in re.findall(r"\{(\w+)", path) if found not in read]
     if unread:
-        id_param = _view_id_param(view_cls)
         raise RestlyConfigurationError(
             f"{view_cls.__name__}.{name}: nothing reads the parameter {unread[0]} of "
-            f"the path {path}. The parameter id reads the query. Write "
-            f"{{{id_param}}} in the path, or write the route method with a "
-            f"parameter {unread[0]}."
+            f"the path {path}. The parameter id reads {reads}. Write {{id}} in the "
+            f"path, or write the route method with a parameter {unread[0]}."
         )
+
+
+def _with_id_param(
+    view_cls: Any, name: str, endpoint: Callable, id_name: str
+) -> Callable:
+    """The endpoint that FastAPI calls, when ``id_param`` gives the id of a route
+    the name ``id_name`` in the path.
+
+    FastAPI sees a parameter with this name, so it reads it as any path
+    parameter: what the route says about ``id`` stays, such as a ``Path`` with a
+    description, a ``Field`` or a validator. The method still gets ``id``. The
+    wrapper is not on the class, so a subclass with another name starts from
+    what the author wrote.
+    """
+    signature = inspect.signature(endpoint)
+    if id_name in signature.parameters:
+        raise RestlyConfigurationError(
+            f"{view_cls.__name__}.{name} has a parameter {id_name}, and id_param "
+            f"gives this name to the id in the path. FastAPI would read both "
+            f"parameters from the path. Give one of the two another name."
+        )
+    # A decorator without async around an async endpoint returns a coroutine.
+    if inspect.iscoroutinefunction(endpoint) or inspect.iscoroutinefunction(
+        inspect.unwrap(endpoint)
+    ):
+
+        @functools.wraps(endpoint)
+        async def wrapped(**kwargs: Any) -> Any:
+            kwargs["id"] = kwargs.pop(id_name)
+            return await endpoint(**kwargs)
+
+    else:
+
+        @functools.wraps(endpoint)
+        def wrapped(**kwargs: Any) -> Any:
+            kwargs["id"] = kwargs.pop(id_name)
+            return endpoint(**kwargs)
+
+    _keep_annotations(wrapped, endpoint)
+    # FastAPI reads string annotations in the module of the function it
+    # calls; an older FastAPI does not look through the wrapper
+    wrapped.__signature__ = signature.replace(  # type: ignore[attr-defined]
+        parameters=[
+            param.replace(
+                name=id_name if param.name == "id" else param.name,
+                annotation=_evaluated(param.annotation, endpoint),
+                default=_own_default(param.default),
+            )
+            for param in signature.parameters.values()
+        ],
+        return_annotation=_evaluated(signature.return_annotation, endpoint),
+    )
+    return wrapped
+
+
+def _own_default(default: Any) -> Any:
+    """A copy of a ``Path(...)`` that is the default of a parameter. FastAPI
+    writes the name of the parameter on this object, as its alias, and the views
+    that inherit the route share the object. So a view with a name of its own
+    gets a copy, without the alias ``id`` that a view with the name ``id`` left
+    on it."""
+    if not isinstance(default, fastapi.params.Path):
+        return default
+    default = copy.copy(default)
+    if default.alias == "id":
+        default.alias = None
+    return default
 
 
 def _keep_annotations(wrapped: Callable, endpoint: Callable) -> None:
@@ -799,8 +890,10 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
         if not hasattr(attr, "_api_route_args"):
             continue
         endpoint = attr
+        id_name = "id"
         if is_rest_view:
             _reject_id_param_in_prefix(view_cls, name, prefix, endpoint)
+            id_name = _path_id_name(endpoint, view_cls)
             path, route_kwargs = _view_route_args(endpoint, view_cls)
         else:
             path, route_kwargs = endpoint._api_route_args
@@ -835,6 +928,8 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
             endpoint, route_kwargs = _with_view_response(
                 view_cls, endpoint, route_kwargs
             )
+            if id_name != "id":
+                endpoint = _with_id_param(view_cls, name, endpoint, id_name)
         if getattr(endpoint, "_fr_list_guard", False):
             if list_parameters is None:
                 list_parameters = functools.cache(

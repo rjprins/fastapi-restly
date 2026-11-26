@@ -10,6 +10,7 @@ level so the strings resolve.
 
 from __future__ import annotations
 
+import functools
 from typing import Any
 
 import pytest
@@ -32,6 +33,16 @@ class ProductSchema(fr.IDSchema):
 class ProductReplace(fr.BaseSchema):
     name: str
     price: float
+
+
+def _plain_decorator(function):
+    """A decorator without async, also around an async function."""
+
+    @functools.wraps(function)
+    def inner(*args, **kwargs):
+        return function(*args, **kwargs)
+
+    return inner
 
 
 def _client_and_tables(request, asynchronous):
@@ -167,3 +178,63 @@ def test_a_marker_in_quotes_works_as_one_without_quotes(request, asynchronous):
     parameter = operation["parameters"][0]
     assert parameter["name"] == "id"
     assert parameter["schema"]["type"] == "integer"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_a_string_annotation_gets_the_name_of_id_param(request, asynchronous):
+    client, make_tables = _client_and_tables(request, asynchronous)
+
+    class Product(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        price: Mapped[float]
+
+    base: Any = fr.AsyncRestView if asynchronous else fr.RestView
+
+    class ProductView(base):
+        prefix = "/products"
+        model = Product
+        schema = ProductSchema
+        id_param = "product_id"
+
+        @fr.get("/{id}/plain")
+        def plain(self, id: fr.views.IDType) -> dict[str, Any]:
+            return {"id": id}
+
+        @fr.get("/{id}/quoted")
+        def quoted(self, id: "fr.views.IDType") -> dict[str, Any]:  # noqa: UP037
+            return {"id": id}
+
+        # A route that names a class of its own gets no wrapper for the
+        # response, so the wrapper for the name evaluates its strings.
+        @fr.put("/{id}/replace")
+        def replace(self, id: fr.views.IDType, data: ProductReplace) -> ProductReplace:
+            return ProductReplace(name=data.name, price=float(id))
+
+        if asynchronous:
+
+            @fr.get("/{id}/decorated")
+            @_plain_decorator
+            async def decorated(self, id: fr.views.IDType) -> ProductReplace:
+                return ProductReplace(name="decorated", price=float(id))
+
+    fr.include_view(client.app, ProductView)
+    make_tables()
+
+    body = {"name": "Tea", "price": 2.5}
+    assert client.put("/products/5/replace", json=body).json() == {
+        "name": "Tea",
+        "price": 5.0,
+    }
+    if asynchronous:
+        assert client.get("/products/5/decorated").json() == {
+            "name": "decorated",
+            "price": 5.0,
+        }
+    created = client.post("/products", json={"name": "Tea", "price": 2.5}).json()
+    assert client.get(f"/products/{created['id']}").json() == created
+    for route in ("plain", "quoted"):
+        assert client.get(f"/products/5/{route}").json() == {"id": 5}
+        path = f"/products/{{product_id}}/{route}"
+        (parameter,) = client.app.openapi()["paths"][path]["get"]["parameters"]
+        assert parameter["name"] == "product_id"
+        assert parameter["schema"]["type"] == "integer"

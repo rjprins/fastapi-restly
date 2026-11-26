@@ -18,6 +18,8 @@ import dataclasses
 import functools
 import inspect
 import itertools
+import keyword
+import re
 import types
 import warnings
 from collections.abc import Iterable, Mapping
@@ -544,14 +546,31 @@ def _check_composite_key(cls: Any) -> None:
             )
 
 
+#: A name that Starlette reads as a path parameter.
+_PATH_PARAMETER_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
+
+
 def _check_id_param(cls: Any) -> None:
-    """Refuse an ``id_param`` that cannot be the name of a path parameter."""
+    """Refuse an ``id_param`` that cannot be the name of a path parameter.
+
+    Starlette reads only ASCII letters, digits and ``_`` as a name: a path with
+    another name gets no parameter, and each request answers 404. FastAPI reads
+    the id as a parameter with this name, and a Python keyword cannot name a
+    parameter."""
     id_param = cls.id_param
-    if not isinstance(id_param, str) or not id_param.isidentifier():
+    if (
+        not isinstance(id_param, str)
+        or _PATH_PARAMETER_NAME.fullmatch(id_param) is None
+    ):
         raise RestlyConfigurationError(
-            f"{cls.__name__}: id_param is {id_param!r}. It is the name of the "
-            f"id in the path, so it must be a Python name, such as "
-            f'"project_id".'
+            f"{cls.__name__}: id_param is {id_param!r}. A name in a path has "
+            f"only ASCII letters, digits and _, and does not start with a "
+            f'digit. Write a name such as "project_id".'
+        )
+    if keyword.iskeyword(id_param):
+        raise RestlyConfigurationError(
+            f"{cls.__name__}: id_param is {id_param!r}. A Python keyword cannot "
+            f'be the name of a parameter. Write a name such as "{id_param}_id".'
         )
 
 
@@ -701,9 +720,9 @@ class BaseRestView(
     #: ``"project_id"`` for ``/projects/{project_id}``. OpenAPI, and the
     #: clients that are generated from it, show this name. The parameter of
     #: the endpoint methods is still ``id``, so an override of
-    #: ``get_one_endpoint(self, id)`` keeps working. Each route of the view
-    #: with a parameter ``id: IDType`` reads the path parameter with this
-    #: name. Its path can say ``{id}`` or the name itself.
+    #: ``get_one_endpoint(self, id)`` keeps working. In a route of your own,
+    #: write ``{id}`` in the path and ``id: IDType`` as the parameter. The
+    #: view puts this name in place of ``{id}``.
     id_param: ClassVar[str] = "id"
     #: What a list route does with a query key that it does not read.
     #: ``"forbid"`` (the default) rejects the request with 422, so a typo in
@@ -1415,6 +1434,7 @@ class BaseRestView(
         cls._check_list_response_schema()
         if not _uses_default(cls, "list_params_schema"):
             cls._check_declared_list_params_schema()
+        _check_id_param(cls)
 
         # Every route that declares ``list_params`` takes the view's list
         # params: ``GET /`` and any custom list route alike, guarded the same
@@ -1423,7 +1443,6 @@ class BaseRestView(
         # dependency reads them rather than a FastAPI query model, which
         # collapses next to any other query parameter (see
         # :func:`_list_params_dependency`).
-        _check_id_param(cls)
         params_model = _list_params_schema(cls)
         list_params = Annotated[
             params_model, fastapi.Depends(_list_params_dependency(params_model))

@@ -1148,6 +1148,36 @@ def test_a_new_path_with_an_unread_parameter_is_refused(
         fr.include_view(app, Child)
 
 
+def test_an_unread_parameter_next_to_an_id_with_a_path_is_refused(view_base, Gadget):
+    # With Path(...), id is a path parameter, also when the path has no {id}.
+    def in_annotation(self, id: Annotated[IDType, Path(ge=1)]) -> dict[str, int]:
+        return {"id": id}
+
+    def in_default(self, id: IDType = Path(ge=1)) -> dict[str, int]:
+        return {"id": id}
+
+    for route in (in_annotation, in_default):
+        view = type(
+            "GadgetView",
+            (view_base,),
+            {
+                "prefix": "/gadgets",
+                "model": Gadget,
+                "schema": GadgetSchema,
+                "summary": fr.get("/{role_id}/summary")(route),
+            },
+        )
+        with pytest.raises(
+            RestlyConfigurationError,
+            match=(
+                r"GadgetView\.summary: nothing reads the parameter role_id of the "
+                r"path /\{role_id\}/summary\. The parameter id reads a path "
+                r"parameter id, and the path has none\."
+            ),
+        ):
+            fr.include_view(FastAPI(), view)
+
+
 def test_a_query_id_next_to_a_path_parameter_that_a_dependency_reads_is_kept(
     make_client,
 ):
