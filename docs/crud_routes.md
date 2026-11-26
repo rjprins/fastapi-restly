@@ -152,7 +152,8 @@ register the view. Use the same name in both paths, or set
 
 The item routes read the id from a path parameter with the name `id`, as in
 `GET /users/{id}`. OpenAPI, and the clients that are generated from it, show
-this name. To use another name, set
+this name. An existing API often uses another name, such as `{user_id}`. To
+keep that name, set
 {attr}`id_param <fastapi_restly.views.BaseRestView.id_param>`:
 
 ```python
@@ -164,19 +165,31 @@ class UserView(fr.AsyncRestView):
 ```
 
 The item routes are now `GET`, `PATCH` and `DELETE /users/{user_id}`. The
-URLs stay the same. Only the name in OpenAPI changes.
+URLs stay the same, and the endpoint methods keep their parameter `id`.
 
 :::{admonition} Details
 :class: details
 
-The endpoint methods keep their parameter `id`. So an override such as
+FastAPI reads a path parameter by its name. So the new name shows in more
+places than OpenAPI:
+
+- A `422` for the id has `["path", "user_id"]` as its `loc`.
+- A dependency of an item route reads the id with a parameter `user_id`. A
+  dependency that still has a parameter `id` reads the query, so each request
+  answers `422`.
+- A parameter `user_id` of a dependency reads the path, and gets the id.
+  Without the setting, it reads the query.
+- `self.request.path_params` has the key `"user_id"`, and no key `"id"`.
+- `app.url_path_for()` takes the name too, as in
+  `app.url_path_for("get_one", user_id=1)`.
+
+In the methods of the view, the name stays `id`. So an override such as
 `get_one_endpoint(self, id: IDType)` keeps working, and `where_id(self, id)`
 still gets the id.
 
-The setting also renames the id in the `PUT` route of a React Admin view, and in
-each route of your own with a parameter `id` annotated
-{data}`IDType <fastapi_restly.views.IDType>`. The path of such a route can say
-`{id}` or `{user_id}`; both read the id:
+The setting also renames the id in the `PUT` route of a React Admin view, and
+in each route of your own that has `{id}` in its path and a parameter `id`
+annotated {data}`IDType <fastapi_restly.views.IDType>`:
 
 ```python
 from fastapi_restly.views import IDType
@@ -193,11 +206,19 @@ class UserView(fr.AsyncRestView):
         return {"id": id}
 ```
 
-OpenAPI shows this route as `GET /users/{user_id}/stats`.
+OpenAPI shows this route as `GET /users/{user_id}/stats`. Write `{id}` in the
+path of such a route, also when `id_param` is set. A route on a base view then
+works for each view that inherits it. A route with `id: int` keeps `{id}` in
+its path. Annotate the parameter as `IDType`, and the path gets the name in
+`id_param`.
+
+A route that has `id: IDType` and another parameter with the name `user_id`
+raises an error when you register the view: FastAPI would read both from the
+path.
 
 The prefix of a [nested view](nested_routes.md) can have a parameter of its
-own, such as `{project_id}`. Give `id_param` another name, or the view raises
-an error when you register it.
+own, such as `{project_id}`. Set `id_param` to another name than this
+parameter: a path cannot have one name two times.
 :::
 
 (view-request-steps)=
