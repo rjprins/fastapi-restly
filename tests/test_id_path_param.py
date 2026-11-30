@@ -1,4 +1,4 @@
-"""``id_param`` names the id in the path of the item routes."""
+"""``id_path_param`` names the id in the path of the item routes."""
 
 from collections.abc import Callable, Iterator
 from typing import Annotated, Any
@@ -62,7 +62,7 @@ def make_app(
                 "prefix": "/projects",
                 "model": Project,
                 "schema": ProjectSchema,
-                "id_param": "project_id",
+                "id_path_param": "project_id",
                 **attrs,
             },
         )
@@ -222,11 +222,11 @@ def test_path_options_of_the_annotation_stay(make_app):
         return {"id": id}
 
     route = fr.get("/{id}/check")(check)
-    plain_app, _ = make_app(id_param="id", check=route)
+    plain_app, _ = make_app(id_path_param="id", check=route)
     app, client = make_app(check=route)
     (plain,) = _parameters(plain_app, "/projects/{id}/check", "get")
     (parameter,) = _parameters(app, "/projects/{project_id}/check", "get")
-    # the same parameter as on a view without id_param, but for the name
+    # the same parameter as on a view without id_path_param, but for the name
     assert plain["description"] == "The project"
     assert plain["examples"] == {"seven": {"value": 7}}
     assert parameter == {**plain, "name": "project_id"}
@@ -282,7 +282,9 @@ def test_views_that_share_a_path_default_each_get_their_name(view_base, Project,
     )
     app = FastAPI()
     for name in names:
-        view = type(f"View_{name}", (base,), {"prefix": f"/{name}", "id_param": name})
+        view = type(
+            f"View_{name}", (base,), {"prefix": f"/{name}", "id_path_param": name}
+        )
         fr.include_view(app, view)
     client = RestlyTestClient(app)
     for name in names:
@@ -386,10 +388,10 @@ def test_a_subclass_can_set_another_name(view_base, Project):
     base = type(
         "BaseProjectView",
         (view_base,),
-        {"model": Project, "schema": ProjectSchema, "id_param": "project_id"},
+        {"model": Project, "schema": ProjectSchema, "id_path_param": "project_id"},
     )
     first = type("FirstView", (base,), {"prefix": "/first"})
-    second = type("SecondView", (base,), {"prefix": "/second", "id_param": "key"})
+    second = type("SecondView", (base,), {"prefix": "/second", "id_path_param": "key"})
     app = FastAPI()
     fr.include_view(app, first)
     fr.include_view(app, second)
@@ -408,15 +410,15 @@ def test_a_child_of_a_registered_view_can_set_another_name(
             "prefix": "/parents",
             "model": Project,
             "schema": ProjectSchema,
-            "id_param": "parent_id",
+            "id_path_param": "parent_id",
         },
     )
     app = FastAPI()
     fr.include_view(app, parent)
     child = type(
-        "ChildView", (parent,), {"prefix": "/children", "id_param": "child_id"}
+        "ChildView", (parent,), {"prefix": "/children", "id_path_param": "child_id"}
     )
-    plain = type("PlainView", (parent,), {"prefix": "/plain", "id_param": "id"})
+    plain = type("PlainView", (parent,), {"prefix": "/plain", "id_path_param": "id"})
     fr.include_view(app, child)
     fr.include_view(app, plain)
     make_tables()
@@ -436,7 +438,7 @@ def test_a_child_of_a_registered_view_can_set_another_name(
 
 def test_uuid_ids_keep_the_converter(view_base):
     class Ticket(SharedBase):
-        __tablename__ = "id_param_ticket"
+        __tablename__ = "id_path_param_ticket"
         id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default_factory=uuid4)
         name: Mapped[str]
 
@@ -451,7 +453,7 @@ def test_uuid_ids_keep_the_converter(view_base):
             "prefix": "/tickets",
             "model": Ticket,
             "schema": TicketSchema,
-            "id_param": "ticket_id",
+            "id_path_param": "ticket_id",
         },
     )
     app = FastAPI()
@@ -464,7 +466,7 @@ def test_uuid_ids_keep_the_converter(view_base):
     "bad", ["", "project-id", "{id}", "project_id:int", "ïd", "class", 5]
 )
 def test_a_bad_name_is_refused(view_base, Project, bad):
-    with pytest.raises(RestlyConfigurationError, match="id_param"):
+    with pytest.raises(RestlyConfigurationError, match="id_path_param"):
         view = type(
             "ProjectView",
             (view_base,),
@@ -472,7 +474,7 @@ def test_a_bad_name_is_refused(view_base, Project, bad):
                 "prefix": "/projects",
                 "model": Project,
                 "schema": ProjectSchema,
-                "id_param": bad,
+                "id_path_param": bad,
             },
         )
         fr.include_view(FastAPI(), view)
@@ -492,7 +494,7 @@ def test_the_put_route_of_react_admin_uses_the_name(Project):
             "prefix": "/projects",
             "model": Project,
             "schema": ProjectSchema,
-            "id_param": "project_id",
+            "id_path_param": "project_id",
         },
     )
     app = FastAPI()
@@ -514,7 +516,7 @@ def test_a_name_that_the_prefix_has_is_refused(view_base, Project):
             "prefix": "/projects/{project_id}/tasks",
             "model": Project,
             "schema": ProjectSchema,
-            "id_param": "project_id",
+            "id_path_param": "project_id",
         },
     )
     # Starlette refuses a path with one name two times

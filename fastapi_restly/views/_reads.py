@@ -245,7 +245,7 @@ def _reject_bad_row_identity(label: str, id: Any) -> None:
 
 
 def _primary_key_criterion(
-    model_cls: type[Any], id: Any, id_param: str = "id"
+    model_cls: type[Any], id: Any, id_path_param: str = "id"
 ) -> ColumnElement[bool]:
     """The default :meth:`BaseRestView.where_id`: the primary key is ``id``.
 
@@ -267,7 +267,7 @@ def _primary_key_criterion(
             [
                 {
                     "type": "value_error",
-                    "loc": ("path", id_param),
+                    "loc": ("path", id_path_param),
                     "msg": value_error_reason(exc),
                     "input": id,
                     "ctx": {"error": exc},

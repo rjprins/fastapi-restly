@@ -207,7 +207,7 @@ contracts:
    row can stay hand-written: leave it out with `update_endpoint = None` until
    you change its contract. A route that stays outside the view must name
    its path parameter as the view does: `id`, as in `PUT /products/{id}`, or
-   the name that you set with [`id_param`](#id-param). OpenAPI does not
+   the name that you set with [`id_path_param`](#id-path-param). OpenAPI does not
    allow `/products/{product_id}` next to `/products/{id}`, and Restly cannot
    check a route outside the view.
 3. Write tests before you change anything. Test the responses of the old

@@ -550,27 +550,24 @@ def _check_composite_key(cls: Any) -> None:
 _PATH_PARAMETER_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 
 
-def _check_id_param(cls: Any) -> None:
-    """Refuse an ``id_param`` that cannot be the name of a path parameter.
+def _check_id_path_param(cls: Any) -> None:
+    """Refuse an ``id_path_param`` that cannot be the name of a path parameter.
 
     Starlette reads only ASCII letters, digits and ``_`` as a name: a path with
     another name gets no parameter, and each request answers 404. FastAPI reads
     the id as a parameter with this name, and a Python keyword cannot name a
     parameter."""
-    id_param = cls.id_param
-    if (
-        not isinstance(id_param, str)
-        or _PATH_PARAMETER_NAME.fullmatch(id_param) is None
-    ):
+    name = cls.id_path_param
+    if not isinstance(name, str) or _PATH_PARAMETER_NAME.fullmatch(name) is None:
         raise RestlyConfigurationError(
-            f"{cls.__name__}: id_param is {id_param!r}. A name in a path has "
+            f"{cls.__name__}: id_path_param is {name!r}. A name in a path has "
             f"only ASCII letters, digits and _, and does not start with a "
             f'digit. Write a name such as "project_id".'
         )
-    if keyword.iskeyword(id_param):
+    if keyword.iskeyword(name):
         raise RestlyConfigurationError(
-            f"{cls.__name__}: id_param is {id_param!r}. A Python keyword cannot "
-            f'be the name of a parameter. Write a name such as "{id_param}_id".'
+            f"{cls.__name__}: id_path_param is {name!r}. A Python keyword "
+            f'cannot be the name of a parameter. Write a name such as "{name}_id".'
         )
 
 
@@ -723,7 +720,7 @@ class BaseRestView(
     #: ``get_one_endpoint(self, id)`` keeps working. In a route of your own,
     #: write ``{id}`` in the path and ``id: IDType`` as the parameter. The
     #: view puts this name in place of ``{id}``.
-    id_param: ClassVar[str] = "id"
+    id_path_param: ClassVar[str] = "id"
     #: What a list route does with a query key that it does not read.
     #: ``"forbid"`` (the default) rejects the request with 422, so a typo in
     #: a filter key does not return more rows than the client asked for.
@@ -989,7 +986,7 @@ class BaseRestView(
         the view's model, not another table, and it runs no query, so define
         it with ``def``, also on an async view.
         """
-        return _primary_key_criterion(self.model, id, type(self).id_param)
+        return _primary_key_criterion(self.model, id, type(self).id_path_param)
 
     def not_found(self, id: Any) -> Exception:
         """The exception for an id that names no row: a 404 by default, such
@@ -1434,7 +1431,7 @@ class BaseRestView(
         cls._check_list_response_schema()
         if not _uses_default(cls, "list_params_schema"):
             cls._check_declared_list_params_schema()
-        _check_id_param(cls)
+        _check_id_path_param(cls)
 
         # Every route that declares ``list_params`` takes the view's list
         # params: ``GET /`` and any custom list route alike, guarded the same

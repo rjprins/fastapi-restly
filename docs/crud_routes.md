@@ -144,24 +144,24 @@ untyped path such as `@fr.get("/{id}")`, and annotate its `id` parameter as
 OpenAPI does not allow two paths that differ only in the names of their
 parameters. So `/{id}` next to `/{user_id}` on one view raises an error when you
 register the view. Use the same name in both paths, or set
-[`id_param`](#id-param).
+[`id_path_param`](#id-path-param).
 :::
 
-(id-param)=
+(id-path-param)=
 ### Change the name of the id in the path
 
 The item routes read the id from a path parameter with the name `id`, as in
 `GET /users/{id}`. OpenAPI, and the clients that are generated from it, show
 this name. An existing API often uses another name, such as `{user_id}`. To
 keep that name, set
-{attr}`id_param <fastapi_restly.views.BaseRestView.id_param>`:
+{attr}`id_path_param <fastapi_restly.views.BaseRestView.id_path_param>`:
 
 ```python
 @fr.include_view(app)
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
-    id_param = "user_id"
+    id_path_param = "user_id"
 ```
 
 The item routes are now `GET`, `PATCH` and `DELETE /users/{user_id}`. The
@@ -199,7 +199,7 @@ from fastapi_restly.views import IDType
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
-    id_param = "user_id"
+    id_path_param = "user_id"
 
     @fr.get("/{id}/stats")
     async def stats(self, id: IDType) -> dict[str, int]:
@@ -207,17 +207,17 @@ class UserView(fr.AsyncRestView):
 ```
 
 OpenAPI shows this route as `GET /users/{user_id}/stats`. Write `{id}` in the
-path of such a route, also when `id_param` is set. A route on a base view then
-works for each view that inherits it. A route with `id: int` keeps `{id}` in
-its path. Annotate the parameter as `IDType`, and the path gets the name in
-`id_param`.
+path of such a route, also when `id_path_param` is set. A route on a base view
+then works for each view that inherits it. A route with `id: int` keeps `{id}`
+in its path. Annotate the parameter as `IDType`, and the path gets the name in
+`id_path_param`.
 
 A route that has `id: IDType` and another parameter with the name `user_id`
 raises an error when you register the view: FastAPI would read both from the
 path.
 
 The prefix of a [nested view](nested_routes.md) can have a parameter of its
-own, such as `{project_id}`. Set `id_param` to another name than this
+own, such as `{project_id}`. Set `id_path_param` to another name than this
 parameter: a path cannot have one name two times.
 :::
 
@@ -376,7 +376,7 @@ whole view:
 | Fixed fields in the responses | [`schema`](#write-or-generate) |
 | Other fields on create or update | [`create_schema`, `update_schema`](#explicit-write-schemas) |
 | The type of `{id}` in the path | [`id_type`](#id-type) |
-| The name of `{id}` in the path | [`id_param`](#id-param) |
+| The name of `{id}` in the path | [`id_path_param`](#id-path-param) |
 | Fewer routes | [`delete_endpoint = None`](#leave-out-routes) |
 | Hide rows from every read | [`scope`](#view-scope) |
 | Pages of the list | [`pagination`](#list-pagination) |

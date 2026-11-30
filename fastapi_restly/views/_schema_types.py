@@ -204,9 +204,10 @@ def _is_view_id_param(endpoint: Callable) -> bool:
     )
 
 
-def _view_id_param(view_cls: type) -> str:
-    """The name of the id in the path: :attr:`~fastapi_restly.views.BaseRestView.id_param`."""
-    return getattr(view_cls, "id_param", "id")
+def _view_id_path_param(view_cls: type) -> str:
+    """The name of the id in the path:
+    :attr:`~fastapi_restly.views.BaseRestView.id_path_param`."""
+    return getattr(view_cls, "id_path_param", "id")
 
 
 #: The view's id type: :attr:`~fastapi_restly.views.BaseRestView.id_type`,

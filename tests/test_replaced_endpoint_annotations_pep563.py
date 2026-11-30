@@ -181,7 +181,7 @@ def test_a_marker_in_quotes_works_as_one_without_quotes(request, asynchronous):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_a_string_annotation_gets_the_name_of_id_param(request, asynchronous):
+def test_a_string_annotation_gets_the_name_of_id_path_param(request, asynchronous):
     client, make_tables = _client_and_tables(request, asynchronous)
 
     class Product(fr.IDMixin, SharedBase):
@@ -194,7 +194,7 @@ def test_a_string_annotation_gets_the_name_of_id_param(request, asynchronous):
         prefix = "/products"
         model = Product
         schema = ProductSchema
-        id_param = "product_id"
+        id_path_param = "product_id"
 
         @fr.get("/{id}/plain")
         def plain(self, id: fr.views.IDType) -> dict[str, Any]:

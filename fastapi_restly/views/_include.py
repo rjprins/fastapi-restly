@@ -64,7 +64,7 @@ from ._schema_types import (
     _pydantic_generic_args,
     _replace_schema_types,
     _schema_type_in,
-    _view_id_param,
+    _view_id_path_param,
     _view_id_type,
     _without_none,
 )
@@ -363,15 +363,15 @@ def _reads_path_id(endpoint: Callable) -> bool:
 
 def _path_id_name(endpoint: Callable, view_cls: Any) -> str:
     """The name that ``{id}`` gets in the path of a route: the name in
-    ``id_param`` for a route that reads the view's id, else ``id``."""
-    return _view_id_param(view_cls) if _reads_path_id(endpoint) else "id"
+    ``id_path_param`` for a route that reads the view's id, else ``id``."""
+    return _view_id_path_param(view_cls) if _reads_path_id(endpoint) else "id"
 
 
 def _view_route_args(endpoint: Callable, view_cls: Any) -> tuple[str, dict[str, Any]]:
     """The path and the route arguments of ``endpoint``, for this view.
 
     ``response_model`` can hold a marker. In a route that reads the view's id,
-    ``{id}`` gets the name in ``id_param``. A path parameter annotated
+    ``{id}`` gets the name in ``id_path_param``. A path parameter annotated
     ``IDType`` gets the converter of the view's id type, unless the path
     gives one already. The decorator's arguments stay as written, so a
     subclass with another id type or another name gets its own path.
@@ -481,10 +481,10 @@ def _reject_unread_path_parameter(
         )
 
 
-def _with_id_param(
+def _with_id_path_param(
     view_cls: Any, name: str, endpoint: Callable, id_name: str
 ) -> Callable:
-    """The endpoint that FastAPI calls, when ``id_param`` gives the id of a route
+    """The endpoint that FastAPI calls, when ``id_path_param`` gives the id of a route
     the name ``id_name`` in the path.
 
     FastAPI sees a parameter with this name, so it reads it as any path
@@ -496,7 +496,7 @@ def _with_id_param(
     signature = inspect.signature(endpoint)
     if id_name in signature.parameters:
         raise RestlyConfigurationError(
-            f"{view_cls.__name__}.{name} has a parameter {id_name}, and id_param "
+            f"{view_cls.__name__}.{name} has a parameter {id_name}, and id_path_param "
             f"gives this name to the id in the path. FastAPI would read both "
             f"parameters from the path. Give one of the two another name."
         )
@@ -909,7 +909,7 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
                 view_cls, endpoint, route_kwargs
             )
             if id_name != "id":
-                endpoint = _with_id_param(view_cls, name, endpoint, id_name)
+                endpoint = _with_id_path_param(view_cls, name, endpoint, id_name)
         if getattr(endpoint, "_fr_list_guard", False):
             if list_parameters is None:
                 list_parameters = functools.cache(
