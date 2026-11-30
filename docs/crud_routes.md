@@ -166,6 +166,7 @@ keep that name, set
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
     id_path_param = "user_id"
 ```
 
@@ -204,6 +205,7 @@ from fastapi_restly.views import IDType
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
     id_path_param = "user_id"
 
     @fr.get("/{id}/stats")
