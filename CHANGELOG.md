@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `id_path_param`: the name of the id in the path of the item routes, as in
+  `id_path_param = "project_id"` for `/projects/{project_id}`. The endpoint
+  methods keep their parameter `id`. Contributed by
+  [Dino Hensen](https://github.com/dhensen) in
+  [#10](https://github.com/rjprins/fastapi-restly/pull/10).
+
+### Fixed
+
+- A custom route with `id: IDType`, a `Path(...)` on that parameter, and a
+  path parameter that nothing reads, such as `/by/{name}`, raises an error
+  when the view registers. Before, the view registered, OpenAPI showed a path
+  parameter `id` that the path does not have, and each request answered `422`.
+
 ## [0.14.0] - 2026-11-09
 
 This release adds `SchemaType`, a type that depends on the view,

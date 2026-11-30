@@ -23,6 +23,7 @@ from typing import (
     get_origin,
 )
 
+from fastapi.params import Depends
 from sqlalchemy import inspect as sa_inspect
 
 from ..exc import RestlyConfigurationError
@@ -191,9 +192,22 @@ def _is_id_type(annotation: Any, func: Callable) -> bool:
 
 
 def _is_view_id_param(endpoint: Callable) -> bool:
-    """Whether a route has a parameter ``id`` annotated :data:`IDType`."""
+    """Whether the parameter ``id`` of a route is the view's id parameter: it is
+    annotated :data:`IDType`, and no dependency gives its value."""
     annotation = inspect.get_annotations(endpoint).get("id")
-    return annotation is not None and _is_id_type(annotation, endpoint)
+    parameter = inspect.signature(endpoint).parameters.get("id")
+    if annotation is None or parameter is None or not _is_id_type(annotation, endpoint):
+        return False
+    return not any(
+        isinstance(item, Depends)
+        for item in (parameter.default, *_annotated_metadata(annotation, endpoint))
+    )
+
+
+def _view_id_path_param(view_cls: type) -> str:
+    """The name of the id in the path:
+    :attr:`~fastapi_restly.views.BaseRestView.id_path_param`."""
+    return getattr(view_cls, "id_path_param", "id")
 
 
 #: The view's id type: :attr:`~fastapi_restly.views.BaseRestView.id_type`,

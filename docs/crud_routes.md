@@ -141,15 +141,84 @@ untyped path such as `@fr.get("/{id}")`, and annotate its `id` parameter as
 `int`; see
 [Replace an endpoint method](#replace-endpoint-method).
 
-The item routes use the name `id` in the path. An existing API can use another
-name, such as `{user_id}`. The URLs are the same, but OpenAPI and the clients that
-are generated from it show the name. To keep that name, replace each item endpoint,
-and `put` on a React Admin view, with a path such as `@fr.get("/{user_id:int}")` and
-a parameter `user_id: int`. With the converter, a wrong value still answers `404`.
-
 OpenAPI does not allow two paths that differ only in the names of their
 parameters. So `/{id}` next to `/{user_id}` on one view raises an error when you
-register the view. Use the same name in both paths.
+register the view. Use the same name in both paths, or set
+[`id_path_param`](#id-path-param).
+:::
+
+(id-path-param)=
+### Change the name of the id in the path
+
+The item routes read the id from a path parameter with the name `id`, as in
+`GET /users/{id}`. OpenAPI, and the clients that are generated from it, show
+this name. An existing API often uses another name, such as `{user_id}`. To
+keep that name, set
+{attr}`id_path_param <fastapi_restly.views.BaseRestView.id_path_param>`:
+
+```python
+@fr.include_view(app)
+class UserView(fr.AsyncRestView):
+    prefix = "/users"
+    model = User
+    id_path_param = "user_id"
+```
+
+The item routes are now `GET`, `PATCH` and `DELETE /users/{user_id}`. The
+URLs stay the same, and the endpoint methods keep their parameter `id`.
+
+:::{admonition} Details
+:class: details
+
+FastAPI reads a path parameter by its name. So the new name shows in more
+places than OpenAPI:
+
+- A `422` for the id has `["path", "user_id"]` as its `loc`.
+- A dependency of an item route reads the id with a parameter `user_id`. A
+  dependency that still has a parameter `id` reads the query, so each request
+  answers `422`.
+- A parameter `user_id` of a dependency reads the path, and gets the id.
+  Without the setting, it reads the query.
+- `self.request.path_params` has the key `"user_id"`, and no key `"id"`.
+- `app.url_path_for()` takes the name too, as in
+  `app.url_path_for("get_one", user_id=1)`.
+
+In the methods of the view, the name stays `id`. So an override such as
+`get_one_endpoint(self, id: IDType)` keeps working, and `where_id(self, id)`
+still gets the id.
+
+The setting also renames the id in the `PUT` route of a React Admin view, and
+in each route of your own that has `{id}` in its path and a parameter `id`
+annotated {data}`IDType <fastapi_restly.views.IDType>`:
+
+```python
+from fastapi_restly.views import IDType
+
+
+@fr.include_view(app)
+class UserView(fr.AsyncRestView):
+    prefix = "/users"
+    model = User
+    id_path_param = "user_id"
+
+    @fr.get("/{id}/stats")
+    async def stats(self, id: IDType) -> dict[str, int]:
+        return {"id": id}
+```
+
+OpenAPI shows this route as `GET /users/{user_id}/stats`. Write `{id}` in the
+path of such a route, also when `id_path_param` is set. A route on a base view
+then works for each view that inherits it. A route with `id: int` keeps `{id}`
+in its path. Annotate the parameter as `IDType`, and the path gets the name in
+`id_path_param`.
+
+A route that has `id: IDType` and another parameter with the name `user_id`
+raises an error when you register the view: FastAPI would read both from the
+path.
+
+The prefix of a [nested view](nested_routes.md) can have a parameter of its
+own, such as `{project_id}`. Set `id_path_param` to another name than this
+parameter: a path cannot have one name two times.
 :::
 
 (view-request-steps)=
@@ -307,6 +376,7 @@ whole view:
 | Fixed fields in the responses | [`schema`](#write-or-generate) |
 | Other fields on create or update | [`create_schema`, `update_schema`](#explicit-write-schemas) |
 | The type of `{id}` in the path | [`id_type`](#id-type) |
+| The name of `{id}` in the path | [`id_path_param`](#id-path-param) |
 | Fewer routes | [`delete_endpoint = None`](#leave-out-routes) |
 | Hide rows from every read | [`scope`](#view-scope) |
 | Pages of the list | [`pagination`](#list-pagination) |

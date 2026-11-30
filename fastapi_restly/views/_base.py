@@ -18,6 +18,8 @@ import dataclasses
 import functools
 import inspect
 import itertools
+import keyword
+import re
 import types
 import warnings
 from collections.abc import Iterable, Mapping
@@ -544,6 +546,31 @@ def _check_composite_key(cls: Any) -> None:
             )
 
 
+#: A name that Starlette reads as a path parameter.
+_PATH_PARAMETER_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
+
+
+def _check_id_path_param(cls: Any) -> None:
+    """Refuse an ``id_path_param`` that cannot be the name of a path parameter.
+
+    Starlette reads only ASCII letters, digits and ``_`` as a name: a path with
+    another name gets no parameter, and each request answers 404. FastAPI reads
+    the id as a parameter with this name, and a Python keyword cannot name a
+    parameter."""
+    name = cls.id_path_param
+    if not isinstance(name, str) or _PATH_PARAMETER_NAME.fullmatch(name) is None:
+        raise RestlyConfigurationError(
+            f"{cls.__name__}: id_path_param is {name!r}. A name in a path has "
+            f"only ASCII letters, digits and _, and does not start with a "
+            f'digit. Write a name such as "project_id".'
+        )
+    if keyword.iskeyword(name):
+        raise RestlyConfigurationError(
+            f"{cls.__name__}: id_path_param is {name!r}. A Python keyword "
+            f'cannot be the name of a parameter. Write a name such as "{name}_id".'
+        )
+
+
 def _check_actions(cls: type) -> None:
     """Refuse a view whose ``Action`` does not inherit from the ``Action`` of
     a base class.
@@ -686,6 +713,14 @@ class BaseRestView(
     #: types. Integer paths accept non-negative digits. An unmatched value
     #: falls through to another route or returns 404, instead of 422.
     id_type: ClassVar[type[Any] | None] = None
+    #: The name of the id parameter in the path of the item routes, such as
+    #: ``"project_id"`` for ``/projects/{project_id}``. OpenAPI, and the
+    #: clients that are generated from it, show this name. The parameter of
+    #: the endpoint methods is still ``id``, so an override of
+    #: ``get_one_endpoint(self, id)`` keeps working. In a route of your own,
+    #: write ``{id}`` in the path and ``id: IDType`` as the parameter. The
+    #: view puts this name in place of ``{id}``.
+    id_path_param: ClassVar[str] = "id"
     #: What a list route does with a query key that it does not read.
     #: ``"forbid"`` (the default) rejects the request with 422, so a typo in
     #: a filter key does not return more rows than the client asked for.
@@ -951,7 +986,7 @@ class BaseRestView(
         the view's model, not another table, and it runs no query, so define
         it with ``def``, also on an async view.
         """
-        return _primary_key_criterion(self.model, id)
+        return _primary_key_criterion(self.model, id, type(self).id_path_param)
 
     def not_found(self, id: Any) -> Exception:
         """The exception for an id that names no row: a 404 by default, such
@@ -1396,6 +1431,7 @@ class BaseRestView(
         cls._check_list_response_schema()
         if not _uses_default(cls, "list_params_schema"):
             cls._check_declared_list_params_schema()
+        _check_id_path_param(cls)
 
         # Every route that declares ``list_params`` takes the view's list
         # params: ``GET /`` and any custom list route alike, guarded the same
