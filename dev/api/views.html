@@ -1878,6 +1878,18 @@ falls through to another route or returns 404, instead of 422.</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="fastapi_restly.views.BaseRestView.id_path_param">
+<span class="sig-name descname"><span class="pre">id_path_param</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'id'</span></em><a class="headerlink" href="#fastapi_restly.views.BaseRestView.id_path_param" title="Link to this definition">#</a></dt>
+<dd><p>The name of the id parameter in the path of the item routes, such as
+<code class="docutils literal notranslate"><span class="pre">&quot;project_id&quot;</span></code> for <code class="docutils literal notranslate"><span class="pre">/projects/{project_id}</span></code>. OpenAPI, and the
+clients that are generated from it, show this name. The parameter of
+the endpoint methods is still <code class="docutils literal notranslate"><span class="pre">id</span></code>, so an override of
+<code class="docutils literal notranslate"><span class="pre">get_one_endpoint(self,</span> <span class="pre">id)</span></code> keeps working. In a route of your own,
+write <code class="docutils literal notranslate"><span class="pre">{id}</span></code> in the path and <code class="docutils literal notranslate"><span class="pre">id:</span> <span class="pre">IDType</span></code> as the parameter. The
+view puts this name in place of <code class="docutils literal notranslate"><span class="pre">{id}</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="fastapi_restly.views.BaseRestView.unknown_query_params">
 <span class="sig-name descname"><span class="pre">unknown_query_params</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'forbid'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'ignore'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'forbid'</span></em><a class="headerlink" href="#fastapi_restly.views.BaseRestView.unknown_query_params" title="Link to this definition">#</a></dt>
 <dd><p>What a list route does with a query key that it does not read.
@@ -3027,6 +3039,7 @@ change.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.model"><code class="docutils literal notranslate"><span class="pre">BaseRestView.model</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.scope"><code class="docutils literal notranslate"><span class="pre">BaseRestView.scope</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.id_type"><code class="docutils literal notranslate"><span class="pre">BaseRestView.id_type</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.id_path_param"><code class="docutils literal notranslate"><span class="pre">BaseRestView.id_path_param</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.unknown_query_params"><code class="docutils literal notranslate"><span class="pre">BaseRestView.unknown_query_params</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.pagination"><code class="docutils literal notranslate"><span class="pre">BaseRestView.pagination</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.BaseRestView.include_filters"><code class="docutils literal notranslate"><span class="pre">BaseRestView.include_filters</span></code></a></li>

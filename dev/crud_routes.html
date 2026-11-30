@@ -708,14 +708,74 @@ accept negative integer ids, replace each item endpoint you need with an
 untyped path such as <code class="docutils literal notranslate"><span class="pre">&#64;fr.get(&quot;/{id}&quot;)</span></code>, and annotate its <code class="docutils literal notranslate"><span class="pre">id</span></code> parameter as
 <code class="docutils literal notranslate"><span class="pre">int</span></code>; see
 <a class="reference internal" href="#replace-endpoint-method">Replace an endpoint method</a>.</p>
-<p>The item routes use the name <code class="docutils literal notranslate"><span class="pre">id</span></code> in the path. An existing API can use another
-name, such as <code class="docutils literal notranslate"><span class="pre">{user_id}</span></code>. The URLs are the same, but OpenAPI and the clients that
-are generated from it show the name. To keep that name, replace each item endpoint,
-and <code class="docutils literal notranslate"><span class="pre">put</span></code> on a React Admin view, with a path such as <code class="docutils literal notranslate"><span class="pre">&#64;fr.get(&quot;/{user_id:int}&quot;)</span></code> and
-a parameter <code class="docutils literal notranslate"><span class="pre">user_id:</span> <span class="pre">int</span></code>. With the converter, a wrong value still answers <code class="docutils literal notranslate"><span class="pre">404</span></code>.</p>
 <p>OpenAPI does not allow two paths that differ only in the names of their
 parameters. So <code class="docutils literal notranslate"><span class="pre">/{id}</span></code> next to <code class="docutils literal notranslate"><span class="pre">/{user_id}</span></code> on one view raises an error when you
-register the view. Use the same name in both paths.</p>
+register the view. Use the same name in both paths, or set
+<a class="reference internal" href="#id-path-param"><code class="docutils literal notranslate"><span class="pre">id_path_param</span></code></a>.</p>
+</div>
+</section>
+<section id="change-the-name-of-the-id-in-the-path">
+<span id="id-path-param"></span><h3>Change the name of the id in the path<a class="headerlink" href="#change-the-name-of-the-id-in-the-path" title="Link to this heading">#</a></h3>
+<p>The item routes read the id from a path parameter with the name <code class="docutils literal notranslate"><span class="pre">id</span></code>, as in
+<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/users/{id}</span></code>. OpenAPI, and the clients that are generated from it, show
+this name. An existing API often uses another name, such as <code class="docutils literal notranslate"><span class="pre">{user_id}</span></code>. To
+keep that name, set
+<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.id_path_param" title="fastapi_restly.views.BaseRestView.id_path_param"><code class="xref py py-attr docutils literal notranslate"><span class="pre">id_path_param</span></code></a>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">id_path_param</span> <span class="o">=</span> <span class="s2">"user_id"</span>
+</pre></div>
+</div>
+<p>The item routes are now <code class="docutils literal notranslate"><span class="pre">GET</span></code>, <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> and <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/users/{user_id}</span></code>. The
+URLs stay the same, and the endpoint methods keep their parameter <code class="docutils literal notranslate"><span class="pre">id</span></code>.</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<p>FastAPI reads a path parameter by its name. So the new name shows in more
+places than OpenAPI:</p>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">422</span></code> for the id has <code class="docutils literal notranslate"><span class="pre">[&quot;path&quot;,</span> <span class="pre">&quot;user_id&quot;]</span></code> as its <code class="docutils literal notranslate"><span class="pre">loc</span></code>.</p></li>
+<li><p>A dependency of an item route reads the id with a parameter <code class="docutils literal notranslate"><span class="pre">user_id</span></code>. A
+dependency that still has a parameter <code class="docutils literal notranslate"><span class="pre">id</span></code> reads the query, so each request
+answers <code class="docutils literal notranslate"><span class="pre">422</span></code>.</p></li>
+<li><p>A parameter <code class="docutils literal notranslate"><span class="pre">user_id</span></code> of a dependency reads the path, and gets the id.
+Without the setting, it reads the query.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">self.request.path_params</span></code> has the key <code class="docutils literal notranslate"><span class="pre">&quot;user_id&quot;</span></code>, and no key <code class="docutils literal notranslate"><span class="pre">&quot;id&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">app.url_path_for()</span></code> takes the name too, as in
+<code class="docutils literal notranslate"><span class="pre">app.url_path_for(&quot;get_one&quot;,</span> <span class="pre">user_id=1)</span></code>.</p></li>
+</ul>
+<p>In the methods of the view, the name stays <code class="docutils literal notranslate"><span class="pre">id</span></code>. So an override such as
+<code class="docutils literal notranslate"><span class="pre">get_one_endpoint(self,</span> <span class="pre">id:</span> <span class="pre">IDType)</span></code> keeps working, and <code class="docutils literal notranslate"><span class="pre">where_id(self,</span> <span class="pre">id)</span></code>
+still gets the id.</p>
+<p>The setting also renames the id in the <code class="docutils literal notranslate"><span class="pre">PUT</span></code> route of a React Admin view, and
+in each route of your own that has <code class="docutils literal notranslate"><span class="pre">{id}</span></code> in its path and a parameter <code class="docutils literal notranslate"><span class="pre">id</span></code>
+annotated <a class="reference internal" href="api/views.html#fastapi_restly.views.IDType" title="fastapi_restly.views.IDType"><code class="xref py py-data docutils literal notranslate"><span class="pre">IDType</span></code></a>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">fastapi_restly.views</span><span class="w"> </span><span class="kn">import</span> <span class="n">IDType</span>
+
+
+<span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">id_path_param</span> <span class="o">=</span> <span class="s2">"user_id"</span>
+
+    <span class="nd">@fr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">/stats"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stats</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">IDType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="nb">id</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>OpenAPI shows this route as <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/users/{user_id}/stats</span></code>. Write <code class="docutils literal notranslate"><span class="pre">{id}</span></code> in the
+path of such a route, also when <code class="docutils literal notranslate"><span class="pre">id_path_param</span></code> is set. A route on a base view
+then works for each view that inherits it. A route with <code class="docutils literal notranslate"><span class="pre">id:</span> <span class="pre">int</span></code> keeps <code class="docutils literal notranslate"><span class="pre">{id}</span></code>
+in its path. Annotate the parameter as <code class="docutils literal notranslate"><span class="pre">IDType</span></code>, and the path gets the name in
+<code class="docutils literal notranslate"><span class="pre">id_path_param</span></code>.</p>
+<p>A route that has <code class="docutils literal notranslate"><span class="pre">id:</span> <span class="pre">IDType</span></code> and another parameter with the name <code class="docutils literal notranslate"><span class="pre">user_id</span></code>
+raises an error when you register the view: FastAPI would read both from the
+path.</p>
+<p>The prefix of a <a class="reference internal" href="nested_routes.html"><span class="std std-doc">nested view</span></a> can have a parameter of its
+own, such as <code class="docutils literal notranslate"><span class="pre">{project_id}</span></code>. Set <code class="docutils literal notranslate"><span class="pre">id_path_param</span></code> to another name than this
+parameter: a path cannot have one name two times.</p>
 </div>
 </section>
 </section>
@@ -858,37 +918,40 @@ whole view:</p>
 <tr class="row-even"><td><p>The type of <code class="docutils literal notranslate"><span class="pre">{id}</span></code> in the path</p></td>
 <td><p><a class="reference internal" href="#id-type"><code class="docutils literal notranslate"><span class="pre">id_type</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Fewer routes</p></td>
+<tr class="row-odd"><td><p>The name of <code class="docutils literal notranslate"><span class="pre">{id}</span></code> in the path</p></td>
+<td><p><a class="reference internal" href="#id-path-param"><code class="docutils literal notranslate"><span class="pre">id_path_param</span></code></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Fewer routes</p></td>
 <td><p><a class="reference internal" href="#leave-out-routes"><code class="docutils literal notranslate"><span class="pre">delete_endpoint</span> <span class="pre">=</span> <span class="pre">None</span></code></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Hide rows from every read</p></td>
+<tr class="row-odd"><td><p>Hide rows from every read</p></td>
 <td><p><a class="reference internal" href="scopes.html#view-scope"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">scope</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Pages of the list</p></td>
+<tr class="row-even"><td><p>Pages of the list</p></td>
 <td><p><a class="reference internal" href="filtering.html#list-pagination"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">pagination</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>No pages</p></td>
+<tr class="row-odd"><td><p>No pages</p></td>
 <td><p><a class="reference internal" href="filtering.html#no-pagination"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">pagination</span> <span class="pre">=</span> <span class="pre">None</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Pages with <code class="docutils literal notranslate"><span class="pre">limit</span></code> and <code class="docutils literal notranslate"><span class="pre">offset</span></code></p></td>
+<tr class="row-even"><td><p>Pages with <code class="docutils literal notranslate"><span class="pre">limit</span></code> and <code class="docutils literal notranslate"><span class="pre">offset</span></code></p></td>
 <td><p><a class="reference internal" href="filtering.html#limit-offset-pagination"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fr.OffsetPagination</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Fewer filter or sort keys</p></td>
+<tr class="row-odd"><td><p>Fewer filter or sort keys</p></td>
 <td><p><a class="reference internal" href="filtering.html#choose-list-keys"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">include_filters</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>A filter of your own</p></td>
+<tr class="row-even"><td><p>A filter of your own</p></td>
 <td><p><a class="reference internal" href="filtering.html#own-list-filter"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fr.list_filter</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>A query key that is not a filter</p></td>
+<tr class="row-odd"><td><p>A query key that is not a filter</p></td>
 <td><p><a class="reference internal" href="filtering.html#extra-query-parameters"><span class="std std-ref">A parameter</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Tags or dependencies on every route</p></td>
+<tr class="row-even"><td><p>Tags or dependencies on every route</p></td>
 <td><p><a class="reference internal" href="views.html#share-behaviour-with-base-views"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">tags</span></code>, <code class="docutils literal notranslate"><span class="pre">dependencies</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>One option of one route</p></td>
+<tr class="row-odd"><td><p>One option of one route</p></td>
 <td><p><a class="reference internal" href="#modify-route"><code class="docutils literal notranslate"><span class="pre">fr.modify_route</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Another session for one view</p></td>
+<tr class="row-even"><td><p>Another session for one view</p></td>
 <td><p><a class="reference internal" href="database.html#session-dependency-one-view"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">session</span></code></span></a></p></td>
 </tr>
 </tbody>
@@ -1274,6 +1337,7 @@ views.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-async-or-sync">Choose async or sync</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-default-routes">The default routes</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#change-the-id-type">Change the ID type</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#change-the-name-of-the-id-in-the-path">Change the name of the id in the path</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-crud-route-runs">How a CRUD route runs</a></li>

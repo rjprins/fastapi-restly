@@ -631,7 +631,8 @@ Nest the view when the nested URL is part of your API.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">prefix</span></code> contains <code class="docutils literal notranslate"><span class="pre">{project_id}</span></code>, so every route of the view is under a
 project. Name the path parameter after the parent, as here. The item routes
 already use <code class="docutils literal notranslate"><span class="pre">{id}</span></code>, and FastAPI raises an error for a second <code class="docutils literal notranslate"><span class="pre">{id}</span></code> when you
-register the view.</p></li>
+register the view. To give the id of the task a name too, such as
+<code class="docutils literal notranslate"><span class="pre">{task_id}</span></code>, see <a class="reference internal" href="crud_routes.html#id-path-param"><span class="std std-ref">Change the name of the id in the path</span></a>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">project_from_path</span></code> reads <code class="docutils literal notranslate"><span class="pre">project_id</span></code> from the path. FastAPI checks that it
 is an integer, and OpenAPI lists it on every route. The function returns
 <code class="docutils literal notranslate"><span class="pre">404</span></code> when the project does not exist or when <code class="docutils literal notranslate"><span class="pre">ProjectView</span></code> hides it.</p></li>
