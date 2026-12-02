@@ -17,6 +17,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import sphinx.ext.autodoc as sphinx_autodoc
+import sphinx.ext.autodoc._legacy_class_based._documenters as sphinx_documenters
 import sphinx.util.inspect as sphinx_inspect
 import sphinx.util.typing as sphinx_typing
 from docutils import nodes
@@ -148,6 +149,9 @@ autodoc_default_options = {
     "undoc-members": True,
     "show-inheritance": True,
 }
+# Sphinx 9 has a new autodoc without documenter classes. The API reference
+# below subclasses them, so it uses the old autodoc.
+autodoc_use_legacy_class_based = True
 # Members in the order of the source, or of __all__ in a package module.
 autodoc_member_order = "bysource"
 
@@ -361,8 +365,8 @@ def _restly_object_description(obj, **kwargs):
 sphinx_typing.stringify_annotation = _restly_stringify_annotation
 sphinx_inspect.stringify_annotation = _restly_stringify_annotation
 sphinx_inspect.object_description = _restly_object_description
-sphinx_autodoc.stringify_annotation = _restly_stringify_annotation
-sphinx_autodoc.object_description = _restly_object_description
+sphinx_documenters.stringify_annotation = _restly_stringify_annotation
+sphinx_documenters.object_description = _restly_object_description
 
 
 def _resolve_alias_as_data(app, env, node, contnode):
@@ -654,10 +658,15 @@ def _write_llms_txt(app, exception):
     Path(app.outdir, "llms.txt").write_text(text, encoding="utf-8")
 
 
-def setup(app):
-    app.connect("build-finished", _write_llms_txt)
+def _add_documenters(app, config):
+    # Autodoc registers its own documenters on this event, so these go after.
     app.add_autodocumenter(_ClassDocumenter, override=True)
     app.add_autodocumenter(_ClassSettingDocumenter)
+
+
+def setup(app):
+    app.connect("build-finished", _write_llms_txt)
+    app.connect("config-inited", _add_documenters, priority=900)
     app.connect("autodoc-skip-member", _skip_member)
     app.connect("autodoc-process-signature", _hide_class_signature)
     app.connect("autodoc-process-bases", _public_bases)
