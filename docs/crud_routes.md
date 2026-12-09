@@ -265,7 +265,7 @@ method**:
       - {override}`before_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.after_action_commit>`
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response of the object.
 :::
 
@@ -280,7 +280,7 @@ all five actions: `update_endpoint` calls `handle_update`, which calls
 - The **endpoint method**, `<verb>_endpoint`, is the method that FastAPI
   calls. It owns the HTTP contract: the route decorator, the parameters and
   the `response_model`. It returns the row, and Restly builds the response with
-  {meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`.
+  {meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`.
   To change one option of the route, such as the status code, use
   {func}`fr.modify_route <fastapi_restly.views.modify_route>`. Replace the method
   only when the change needs code. See
@@ -465,8 +465,8 @@ with a body, write the method.
 `fr.modify_route` changes how a route is served, not what it sends. So
 `response_model` and the other `response_model_*` arguments raise an error.
 A route of the view builds its response with
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`
-or {meth}`to_list_response <fastapi_restly.views.BaseRestView.to_list_response>`.
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`
+or {meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>`.
 Another response model would skip that step, and the fields that it hides would
 go out. To change the response of the view, set `response_schema` or
 `list_response_schema`. To send another schema from one route, write the method,
@@ -661,7 +661,7 @@ class DeleteReturnsObjectMixin:
     @fr.delete("/{id}", status_code=200)
     async def delete_endpoint(self, id: IDType) -> ViewResponse:
         obj = await self.get_one(id)
-        response = self.to_single_response(obj)
+        response = await self.to_single_response(obj)
         await self.handle_delete(id)
         return response
 

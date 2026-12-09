@@ -306,17 +306,25 @@ def _list_setting(cls: type, name: str) -> Any:
 
 
 #: The list methods that an async view awaits, and a sync view calls.
-_LIST_METHODS = ("apply_list_params", "apply_filters")
+#: The methods that an async view awaits and a sync view calls.
+_AWAITED_METHODS = (
+    "apply_list_params",
+    "apply_filters",
+    "to_single_response",
+    "to_list_response",
+)
 
 
-def _check_list_methods(cls: type, *, is_async: bool) -> None:
-    """Reject a list method of the wrong kind when the class is defined.
+def _check_method_kinds(cls: type, *, is_async: bool) -> None:
+    """Reject a list method or a response method of the wrong kind when the
+    class is defined.
 
-    An async view awaits :meth:`apply_list_params` and :meth:`apply_filters`,
-    so a plain ``def`` fails there on the first request, and a sync view
-    would get a coroutine instead of a statement. A sync view also calls its
-    filter methods without await. A filter method that is overridden
-    without ``@fr.list_filter`` fails here too.
+    An async view awaits :meth:`apply_list_params`, :meth:`apply_filters`,
+    ``to_single_response`` and ``to_list_response``, so a plain ``def``
+    fails there on the first request, and a sync view would get a coroutine
+    instead of a statement or a response. A sync view also calls its filter
+    methods without await. A filter method that is overridden without
+    ``@fr.list_filter`` fails here too.
     """
     filter_methods = _list_filter_methods(cls)
     if not is_async:
@@ -327,7 +335,7 @@ def _check_list_methods(cls: type, *, is_async: bool) -> None:
                     "def', but a sync view calls it without await. Write "
                     f"'def {name}', or use fr.AsyncRestView."
                 )
-    for name in _LIST_METHODS:
+    for name in _AWAITED_METHODS:
         method = getattr(cls, name, None)
         if method is None or inspect.iscoroutinefunction(method) == is_async:
             continue

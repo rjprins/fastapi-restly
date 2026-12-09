@@ -552,7 +552,7 @@ async def test_a_nested_row_shows_the_new_related_row_after_a_foreign_key_change
         assert line.product.name == "p1"
         async with enter(view.write_action("swap", obj=order)):
             line.product_id = 2
-        response = view.to_single_response(order).model_dump()
+        response = (await call(view.to_single_response(order))).model_dump()
     assert response["lines"] == [
         {"id": 1, "product_id": 2, "product": {"id": 2, "name": "p2"}}
     ]

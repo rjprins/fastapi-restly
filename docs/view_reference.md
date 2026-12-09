@@ -147,9 +147,10 @@ cannot override them: a view class that defines one fails when Python creates
 the class.
 
 On `AsyncRestView`, the handlers, the loads, the business methods,
-`apply_list_params`, `apply_filters`, `count`, `authorize` and the
-transaction hooks are `async def`. The response methods, `snapshot`,
-`select`, `where_id` and `get_loader_options` are plain `def`. `not_found`
+`apply_list_params`, `apply_filters`, `count`, `authorize`, the
+transaction hooks, `to_single_response` and `to_list_response` are
+`async def`. `snapshot`, `select`, `where_id` and `get_loader_options` are
+plain `def`. `not_found`
 may be either. The two brackets are entered with `async with`. Argument
 names are identical between variants.
 
@@ -184,8 +185,8 @@ names are identical between variants.
 | Override point | {meth}`after_action_commit <fastapi_restly.views.RestView.after_action_commit>` | `(action, new, old=None)` | `None` | Post-commit side effect (email, webhook, cache invalidation). `old` enables dirty detection. An exception here fails the request but cannot undo the write; see [When `after_action_commit` raises](#after-action-commit-raises). |
 | Override point | {meth}`snapshot <fastapi_restly.views.BaseRestView.snapshot>` | `(obj)` | `dict[str, Any]` | Frozen capture of an object's already-loaded column values, taken after `authorize` and before the mutation, passed as `old` to the commit hooks. |
 | Override point | {meth}`get_loader_options <fastapi_restly.views.BaseRestView.get_loader_options>` | `()` | `list[Any]` | The loader options of every read: by default a `selectinload(...)` for each relationship the response schema names. `select()` applies them, and so does the reload after the save of a write. Override to load a relationship the response schema does not name, or a `query_expression` with `with_expression(...)`. See [Return related objects in a response](#relationship-loading). |
-| Override point | {meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>` | `(obj)` | instance of `response_schema` | Validate and serialize one ORM object with Restly's alias/reference/write-only handling. Override for custom projections or an intentional `model_construct()` fast path. |
-| Override point | {meth}`to_list_response <fastapi_restly.views.BaseRestView.to_list_response>` | `(list_result)` | envelope model instance | Build the list response body: an instance of `list_response_schema`. The page comes from `list_result.list_params`. To change the shape, set `list_response_schema` or the pagination's `envelope`. A shape that Restly cannot fill needs `get_many_endpoint` replaced. |
+| Override point | {meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>` | `(obj)` | instance of `response_schema` | Validate and serialize one ORM object with Restly's alias/reference/write-only handling. Override for custom projections or an intentional `model_construct()` fast path. |
+| Override point | {meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>` | `(list_result)` | envelope model instance | Build the list response body: an instance of `list_response_schema`. The page comes from `list_result.list_params`. To change the shape, set `list_response_schema` or the pagination's `envelope`. A shape that Restly cannot fill needs `get_many_endpoint` replaced. |
 
 The `scope` argument of the handlers, the loads and `select` has the type
 `fr.views.ReadScope`: `None` resolves the view's scope, a clause replaces it,

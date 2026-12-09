@@ -12,7 +12,7 @@ import inspect
 import itertools
 import re
 import warnings
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from enum import Enum
 from typing import (
     Any,
@@ -30,6 +30,7 @@ from uuid import UUID
 import fastapi
 import pydantic
 from fastapi import Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.datastructures import Default
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm.state import InstanceState
@@ -641,14 +642,14 @@ def _with_view_response(
 
     A route that declares the view's response answers through the view's
     response step, also when it returns the row: a row goes through
-    :meth:`~BaseRestView.to_single_response`, each row of a list, or of another
+    ``to_single_response``, each row of a list, or of another
     iterable such as the result of ``session.scalars()``, too, and a
-    ``ListResult`` through :meth:`~BaseRestView.to_list_response`. Anything else, such as
+    ``ListResult`` through ``to_list_response``. Anything else, such as
     ``None`` or a response object that the route built itself, goes out as
     it is.
 
     A route that declares no response does the same for a row of the view's
-    model and for a ``ListResult``, see :func:`_with_view_responses`.
+    model and for a ``ListResult``, see :func:`_view_response_steps`.
     """
     kind, response_model = _view_response_kind(view_cls, endpoint)
     function = inspect.unwrap(endpoint)
@@ -662,35 +663,65 @@ def _with_view_response(
     signature = inspect.signature(endpoint)
     self_name = next(iter(signature.parameters))
 
-    def respond(view: Any, result: Any) -> Any:
+    route_name = f"{view_cls.__name__}.{getattr(function, '__name__', 'route')}"
+
+    def respond(view: Any, result: Any) -> _Steps:
+        if inspect.iscoroutine(result):
+            result.close()
+            raise TypeError(
+                f"{route_name} returned a coroutine, not a value. On an async "
+                "view, to_single_response and to_list_response are 'async "
+                "def': write 'return await self.to_single_response(obj)'."
+            )
         if kind == "undeclared":
-            return _with_view_responses(view, result)
+            return (yield from _view_response_steps(view, result))
         if kind == "single" and _is_row(result):
-            return view._single_response(result)
+            return (yield ("single", result))
         if kind == "many" and _is_rows(result):
             rows = list(result)
-            if all(_is_row(row) for row in rows):
-                return [view._single_response(row) for row in rows]
-            # the iterable is used up: send the items that it gave
-            return rows
+            if not all(_is_row(row) for row in rows):
+                # the iterable is used up: send the items that it gave
+                return rows
+            responses = []
+            for row in rows:
+                responses.append((yield ("single", row)))
+            return responses
         if kind == "list" and isinstance(result, ListResult):
-            return view.to_list_response(result)
+            return (yield ("list", result))
         return result
 
     # A decorator without async around an async endpoint returns a coroutine.
-    if inspect.iscoroutinefunction(endpoint) or inspect.iscoroutinefunction(function):
+    awaits = inspect.iscoroutinefunction(endpoint) or inspect.iscoroutinefunction(
+        function
+    )
+    if getattr(view_cls, "_fr_async_view", False):
+        # An async view awaits its response methods, so the wrapper is async.
+        # A sync endpoint still runs in a thread, as FastAPI would run it.
+
+        @functools.wraps(endpoint)
+        async def wrapped(*args: Any, **kwargs: Any) -> Any:
+            if awaits:
+                result = await endpoint(*args, **kwargs)
+            else:
+                result = await run_in_threadpool(endpoint, *args, **kwargs)
+            view = args[0] if args else kwargs[self_name]
+            return await _run_steps_async(view, respond(view, result))
+
+    elif awaits:
 
         @functools.wraps(endpoint)
         async def wrapped(*args: Any, **kwargs: Any) -> Any:
             result = await endpoint(*args, **kwargs)
-            return respond(args[0] if args else kwargs[self_name], result)
+            view = args[0] if args else kwargs[self_name]
+            return _run_steps(view, respond(view, result))
 
     else:
 
         @functools.wraps(endpoint)
         def wrapped(*args: Any, **kwargs: Any) -> Any:
             result = endpoint(*args, **kwargs)
-            return respond(args[0] if args else kwargs[self_name], result)
+            view = args[0] if args else kwargs[self_name]
+            return _run_steps(view, respond(view, result))
 
     _keep_annotations(wrapped, endpoint)
     # FastAPI reads string annotations in the module of the function it
@@ -709,7 +740,49 @@ def _with_view_response(
     return wrapped, route_kwargs
 
 
-def _with_view_responses(view: Any, value: Any, in_dict: bool = False) -> Any:
+#: The steps of a response, as a generator: each step that it yields asks the
+#: view for ``("single", row)`` or ``("list", list_result)``, and gets back
+#: what ``to_single_response`` or ``to_list_response`` returned. The logic is
+#: written once, and :func:`_run_steps` or :func:`_run_steps_async` answers the
+#: steps with the sync or the async methods of the view.
+_Steps = Generator[tuple[str, Any], Any, Any]
+
+
+def _run_steps(view: Any, steps: _Steps) -> Any:
+    """The value of ``steps``, with the response methods of a sync view."""
+    answer = None
+    while True:
+        try:
+            kind, value = steps.send(answer)
+        except StopIteration as done:
+            return done.value
+        if kind == "single":
+            answer = view._single_response(value)
+        else:
+            answer = view.to_list_response(value)
+
+
+async def _run_steps_async(view: Any, steps: _Steps) -> Any:
+    """The value of ``steps``, with the response methods of an async view."""
+    answer = None
+    while True:
+        try:
+            kind, value = steps.send(answer)
+        except StopIteration as done:
+            return done.value
+        if kind == "single":
+            answer = await view._single_response(value)
+        else:
+            answer = await view.to_list_response(value)
+
+
+def _with_view_responses(view: Any, value: Any) -> Any:
+    """``value`` with the responses of a sync view in place of its rows; see
+    :func:`_view_response_steps`."""
+    return _run_steps(view, _view_response_steps(view, value))
+
+
+def _view_response_steps(view: Any, value: Any, in_dict: bool = False) -> _Steps:
     """``value`` with the view's response in place of a row of the view's model and
     a ``ListResult``.
 
@@ -722,17 +795,22 @@ def _with_view_responses(view: Any, value: Any, in_dict: bool = False) -> Any:
     items if ``to_list_response`` returns one, as on a react-admin view.
     """
     if isinstance(value, view.model):
-        return view._single_response(value)
+        return (yield ("single", value))
     if isinstance(value, ListResult):
-        response = view.to_list_response(value)
-        if in_dict and isinstance(response, Response):
-            return [view._single_response(row) for row in value.objects]
-        return response
+        response = yield ("list", value)
+        if not (in_dict and isinstance(response, Response)):
+            return response
+        items = []
+        for row in value.objects:
+            items.append((yield ("single", row)))
+        return items
     if _is_list_of_rows(view, value):
-        return [
-            view._single_response(item) if isinstance(item, view.model) else item
-            for item in value
-        ]
+        items = []
+        for item in value:
+            if isinstance(item, view.model):
+                item = yield ("single", item)
+            items.append(item)
+        return items
     if (
         not in_dict
         and isinstance(value, dict)
@@ -741,10 +819,10 @@ def _with_view_responses(view: Any, value: Any, in_dict: bool = False) -> Any:
             for item in itertools.islice(value.values(), _DICT_VALUES_TO_CHECK)
         )
     ):
-        return {
-            key: _with_view_responses(view, item, in_dict=True)
-            for key, item in value.items()
-        }
+        responses = {}
+        for key, item in value.items():
+            responses[key] = yield from _view_response_steps(view, item, in_dict=True)
+        return responses
     return value
 
 

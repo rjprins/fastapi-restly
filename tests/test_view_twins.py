@@ -58,6 +58,27 @@ _KNOWN = (
         ],
     ),
     (
+        "the async signature of to_single_response does not fit on one line",
+        [
+            "async def to_single_response(",
+            "self, obj: ModelT | ResponseSchemaT",
+            ") -> ResponseSchemaT:",
+        ],
+        [
+            "def to_single_response(self, obj: ModelT | ResponseSchemaT) -> ResponseSchemaT:"
+        ],
+    ),
+    (
+        "to_single_response of the async view must be awaited",
+        ["Async: call it with ``await``, and override it with ``async def``."],
+        [],
+    ),
+    (
+        "to_list_response of the async view must be awaited",
+        ["Async, as :meth:`to_single_response` is: call it with ``await``."],
+        [],
+    ),
+    (
         "not_found may be async on an async view",
         ["if inspect.isawaitable(error):", "error = await error"],
         [],

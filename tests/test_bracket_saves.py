@@ -212,7 +212,7 @@ def test_several_updates_through_handlers_in_one_commit(client):
     async def move_all(self, request: Move):
         async with self.shared_write_action_commit():
             members = [await self.handle_update(i, request) for i in (1, 2)]
-        return [self.to_single_response(m).model_dump() for m in members]
+        return [(await self.to_single_response(m)).model_dump() for m in members]
 
     assert _move_view(client, move_all) == ["b", "b"]
 

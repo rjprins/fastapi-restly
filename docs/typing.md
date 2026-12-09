@@ -91,7 +91,7 @@ in this order:
 | Parameter | What it types | Default |
 |---|---|---|
 | the model | the objects that the methods load, build and return | `Any` |
-| the response type | the return value of {meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>` | `BaseSchema` |
+| the response type | the return value of {meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>` | `BaseSchema` |
 | the create schema | `data` in {meth}`create <fastapi_restly.views.RestView.create>` | `pydantic.BaseModel` |
 | the update schema | `data` in {meth}`update <fastapi_restly.views.RestView.update>` | `pydantic.BaseModel` |
 | the id type | `id` in {meth}`get_one <fastapi_restly.views.RestView.get_one>` and the handlers | `int` |

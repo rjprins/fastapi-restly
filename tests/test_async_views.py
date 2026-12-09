@@ -392,7 +392,7 @@ def test_async_rest_view_crud_and_pagination():
             assert first.item_name == "Keyboard"
             assert second.item_name == "Mouse"
 
-            paginated = view.to_list_response(
+            paginated = await view.to_list_response(
                 await view.get_many_endpoint({"page": "1", "page_size": "10"})
             )
             assert paginated.total_count == 2
@@ -441,9 +441,9 @@ def test_async_rest_view_dispatches_to_handle_overrides():
             call_log.append("apply_list_params")
             return await super().apply_list_params(stmt, list_params)
 
-        def to_list_response(self, list_result):
+        async def to_list_response(self, list_result):
             call_log.append("to_list_response")
-            return super().to_list_response(list_result)
+            return await super().to_list_response(list_result)
 
         def where_id(self, id):
             call_log.append("where_id")
@@ -471,7 +471,7 @@ def test_async_rest_view_dispatches_to_handle_overrides():
             view.session = session
 
             created = await view.create_endpoint(WidgetSchema(id=0, name="alpha"))
-            view.to_list_response(await view.get_many_endpoint({}))
+            await view.to_list_response(await view.get_many_endpoint({}))
             await view.get_one_endpoint(created.id)
             await view.update_endpoint(
                 created.id, WidgetSchema(id=created.id, name="beta")

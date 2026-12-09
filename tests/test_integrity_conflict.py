@@ -67,7 +67,7 @@ def test_custom_route_write_action_conflict_is_409(client):
             tag = await self.get_one(id)
             async with self.write_action("rename", obj=tag):
                 tag.name = name
-            return self.to_single_response(tag)
+            return await self.to_single_response(tag)
 
     create_tables()
     client.post("/tags", json={"name": "a"})
@@ -298,7 +298,7 @@ def test_a_conflict_in_a_hook_before_the_commit_is_409(client, hook):
             tag = await self.get_one(id)
             async with self.write_action("rename", obj=tag):
                 tag.name = name
-            return self.to_single_response(tag)
+            return await self.to_single_response(tag)
 
     create_tables()
     client.post("/tags", json={"name": "taken"})

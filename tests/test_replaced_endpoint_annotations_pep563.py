@@ -76,7 +76,9 @@ def test_string_annotation_on_replaced_endpoint_is_kept(request, asynchronous):
 
             @fr.patch("/{id}")
             async def update_endpoint(self, id: int, schema_obj: ProductReplace):
-                return self.to_single_response(await self.handle_update(id, schema_obj))
+                return await self.to_single_response(
+                    await self.handle_update(id, schema_obj)
+                )
 
         else:
 

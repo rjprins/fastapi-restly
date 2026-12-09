@@ -129,7 +129,7 @@ class ProductView(fr.AsyncRestView):
     @fr.delete("/{id}", status_code=200)
     async def delete_endpoint(self, id: IDType) -> ViewResponse:
         obj = await self.get_one(id)               # load through the scope, or 404
-        response = self.to_single_response(obj)    # the row as GET /{id} sends it
+        response = await self.to_single_response(obj)  # the row as GET /{id} sends it
         await self.handle_delete(id)               # authorize, delete, commit
         return response
 ```

@@ -42,6 +42,13 @@ marked "Silent" gives no error when you miss it.
    through the scope. A test that counts statements counts one more. A test
    that creates a hidden row through `POST` needs another way to create it,
    such as a session.
+6. On an `fr.AsyncRestView`, `to_single_response` and `to_list_response` are
+   `async def`. Write an override with `async def`, and call
+   `await super().to_single_response(obj)` in it. A plain `def` override fails
+   when Python creates the class. A route that calls these methods writes
+   `await self.to_single_response(obj)`. Without `await`, the request fails
+   with a `TypeError` that names the route. A sync `fr.RestView` does not
+   change.
 
 ### Added
 
@@ -57,6 +64,9 @@ marked "Silent" gives no error when you miss it.
 
 ### Changed
 
+- On an async view, `to_single_response` and `to_list_response` are
+  `async def`, so an override can await, for example to read a value from
+  the database.
 - On an update, Restly does not check a `MustExist` id that the row already
   has. So a client that sends a whole row back, as react-admin does, can save
   a row whose foreign key names a row that a scope hides by now.

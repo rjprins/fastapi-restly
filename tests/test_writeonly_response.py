@@ -41,7 +41,7 @@ def _build(client):
             # Return a FULL schema instance with the WriteOnly field populated --
             # the path that used to leak via the isinstance short-circuit. This
             # custom route has no response_model, so only layer (a) protects it.
-            return self.to_single_response(
+            return await self.to_single_response(
                 UserSchema(id=id, name="bob", password="secret")
             )
 
@@ -116,7 +116,9 @@ def test_schema_instance_path_does_not_rerun_validators(client):
 
         @fr.get("/echo")
         async def echo(self):
-            return self.to_single_response(AcctSchema(id=1, name="x", token="secret"))
+            return await self.to_single_response(
+                AcctSchema(id=1, name="x", token="secret")
+            )
 
     create_tables()
 
@@ -199,7 +201,7 @@ def test_writeonly_keys_in_a_dict_do_not_go_out_as_extra_fields(client):
         model = Vault
         schema = VaultSchema
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             return {"id": obj.id, "name": obj.name, "password": obj.password}
 
     create_tables()

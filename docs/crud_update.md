@@ -29,7 +29,7 @@ each route: the endpoint method, the handler and the business method. For
       - {override}`before_action_commit("update", new=obj, old=old) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("update", new=obj, old=old) <fastapi_restly.views.RestView.after_action_commit>`
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response.
 :::
 

@@ -600,7 +600,7 @@ async def attach(self, request: AttachRequest):
     return task_label
 ```
 
-{meth}`self.to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+{meth}`self.to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
 returns the response schema of the view, not this route's class. Use it only
 when the route returns the view's own response schema.
 :::
@@ -677,7 +677,7 @@ to build the related objects yourself.
 
 Some code needs a relationship that is not part of the response: a
 `@property`, an `after_action_commit` hook, a value in
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`,
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`,
 or a custom read that would otherwise run one query per row. Override
 {meth}`get_loader_options() <fastapi_restly.views.BaseRestView.get_loader_options>`
 and add to its result:

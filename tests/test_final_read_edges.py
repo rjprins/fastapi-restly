@@ -484,7 +484,7 @@ def test_not_found_gets_none_for_an_expression(flavor):
         class BookViewBase(flavor.base):  # type: ignore[no-redef]
             @fr.get("/by-title/{title}")
             async def by_title(self, title: str) -> Any:
-                return self.to_single_response(
+                return await self.to_single_response(
                     await self.handle_get_one(Book.title == title)
                 )
 
@@ -772,8 +772,7 @@ def test_to_single_response_reads_a_relationship_from_the_loader_options(flavor)
         shelf_id: int | None = None
         on_open_shelf: fr.ReadOnly[bool] = False
 
-    @fr.include_view(flavor.client.app)
-    class BookView(flavor.base):
+    class BookBase(flavor.base):
         prefix = "/books"
         model = Book
         schema = BookSchema
@@ -781,11 +780,23 @@ def test_to_single_response_reads_a_relationship_from_the_loader_options(flavor)
         def get_loader_options(self) -> list[Any]:
             return [*super().get_loader_options(), selectinload(Book.shelf)]
 
-        def to_single_response(self, obj: Any) -> Any:
-            response = super().to_single_response(obj)
-            is_open = obj.shelf is not None and obj.shelf.name == "open"
-            return response.model_copy(update={"on_open_shelf": is_open})
+    def on_open_shelf(response: Any, obj: Any) -> Any:
+        is_open = obj.shelf is not None and obj.shelf.name == "open"
+        return response.model_copy(update={"on_open_shelf": is_open})
 
+    if flavor.name == "sync":
+
+        class BookView(BookBase):
+            def to_single_response(self, obj: Any) -> Any:
+                return on_open_shelf(super().to_single_response(obj), obj)
+
+    else:
+
+        class BookView(BookBase):  # type: ignore[no-redef]
+            async def to_single_response(self, obj: Any) -> Any:
+                return on_open_shelf(await super().to_single_response(obj), obj)
+
+    fr.include_view(flavor.client.app, BookView)
     flavor.create_tables()
     flavor.run(sa.insert(Shelf).values(id=1, name="open"))
     flavor.run(sa.insert(Shelf).values(id=2, name="closed"))

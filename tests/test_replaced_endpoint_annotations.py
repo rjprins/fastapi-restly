@@ -102,7 +102,9 @@ def test_replaced_update_endpoint_keeps_explicit_id_and_schema_obj(env):
 
             @fr.patch("/{id}")
             async def update_endpoint(self, id: PositiveId, schema_obj: ProductReplace):
-                return self.to_single_response(await self.handle_update(id, schema_obj))
+                return await self.to_single_response(
+                    await self.handle_update(id, schema_obj)
+                )
 
         else:
 
@@ -144,7 +146,9 @@ def test_replaced_create_endpoint_keeps_explicit_schema_obj(env):
 
             @fr.post("/", status_code=201)
             async def create_endpoint(self, schema_obj: ProductCreateStrict):
-                return self.to_single_response(await self.handle_create(schema_obj))
+                return await self.to_single_response(
+                    await self.handle_create(schema_obj)
+                )
 
         else:
 
@@ -172,7 +176,7 @@ def test_replaced_get_one_endpoint_keeps_explicit_id(env):
 
             @fr.get("/{id}")
             async def get_one_endpoint(self, id: PositiveId):
-                return self.to_single_response(await self.handle_get_one(id))
+                return await self.to_single_response(await self.handle_get_one(id))
 
         else:
 
@@ -204,7 +208,7 @@ def test_explicit_annotation_with_unhashable_metadata_is_kept(env):
 
             @fr.get("/{id}")
             async def get_one_endpoint(self, id: UnhashableId):
-                return self.to_single_response(await self.handle_get_one(id))
+                return await self.to_single_response(await self.handle_get_one(id))
 
         else:
 
@@ -333,7 +337,7 @@ def test_replaced_endpoint_without_annotations_gets_no_schema_types(env):
 
             @fr.get("/{id}")
             async def get_one_endpoint(self, id: Any):
-                return self.to_single_response(await self.handle_get_one(int(id)))
+                return await self.to_single_response(await self.handle_get_one(int(id)))
 
         else:
 
@@ -360,7 +364,7 @@ def test_replaced_endpoint_keeps_explicit_return_annotation(env):
 
             @fr.get("/{id}")
             async def get_one_endpoint(self, id: Any) -> ProductName:
-                return self.to_single_response(await self.handle_get_one(id))
+                return await self.to_single_response(await self.handle_get_one(id))
 
         else:
 
@@ -484,7 +488,9 @@ def test_replaced_react_admin_put_keeps_explicit_schema_obj(env):
 
             @fr.put("/{id}")
             async def put(self, id: int, schema_obj: ProductReplace):
-                return self.to_single_response(await self.handle_update(id, schema_obj))
+                return await self.to_single_response(
+                    await self.handle_update(id, schema_obj)
+                )
 
         else:
 
@@ -543,7 +549,7 @@ def test_explicit_list_params_annotation_takes_the_view_list_params(env):
             @fr.get("/search")
             async def search(self, list_params: dict[str, str]):
                 result = await self.handle_get_many(list_params)
-                return self.to_list_response(result)
+                return await self.to_list_response(result)
 
         else:
 

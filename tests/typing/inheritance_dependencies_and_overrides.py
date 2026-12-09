@@ -67,21 +67,21 @@ class CustomProjectView(
     @fr.get("/")
     async def get_many_endpoint(self, list_params: Any) -> list[ProjectSchema]:
         result = await self.handle_get_many(list_params)
-        return [self.to_single_response(obj) for obj in result.objects]
+        return [await self.to_single_response(obj) for obj in result.objects]
 
     @fr.get("/{id}")
     async def get_one_endpoint(self, id: int) -> ProjectSchema:
-        return self.to_single_response(await self.handle_get_one(id))
+        return await self.to_single_response(await self.handle_get_one(id))
 
     @fr.post("/")
     async def create_endpoint(self, schema_obj: ProjectSchema) -> ProjectSchema:
-        return self.to_single_response(await self.handle_create(schema_obj))
+        return await self.to_single_response(await self.handle_create(schema_obj))
 
     @fr.patch("/{id}")
     async def update_endpoint(
         self, id: int, schema_obj: ProjectSchema
     ) -> ProjectSchema:
-        return self.to_single_response(await self.handle_update(id, schema_obj))
+        return await self.to_single_response(await self.handle_update(id, schema_obj))
 
     @fr.delete("/{id}")
     async def delete_endpoint(self, id: int) -> Response:

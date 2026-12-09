@@ -282,7 +282,7 @@ def test_replaced_endpoint_on_a_uuid_model_accepts_a_uuid(flavor):
 
             @fr.get("/{id}")
             async def get_one_endpoint(self, id: UUID):
-                return self.to_single_response(await self.handle_get_one(id))
+                return await self.to_single_response(await self.handle_get_one(id))
 
         else:
 

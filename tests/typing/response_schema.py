@@ -44,12 +44,12 @@ class AccountView(fr.AsyncRestView[Account, AccountResponse]):
     @fr.get("/first", response_model=AccountResponse)
     async def first(self) -> AccountResponse:
         account = await self.get_one(1)
-        return self.to_single_response(account)
+        return await self.to_single_response(account)
 
     @fr.get("/inactive", response_model=AccountListResponse)
     async def inactive(self, list_params: Any) -> Any:
         result = await self.handle_get_many(list_params)
-        return self.to_list_response(result)
+        return await self.to_list_response(result)
 
 
 class Note(fr.IDMixin, Base):

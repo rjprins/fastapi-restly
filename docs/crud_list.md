@@ -24,9 +24,9 @@ route. For `GET /`, these steps run:
           The filters, the sort and the page.
         - {override}`count(stmt) <fastapi_restly.views.RestView.count>`
           The total, on a paginated view.
-    - {override}`to_list_response(result) <fastapi_restly.views.BaseRestView.to_list_response>`
+    - {override}`to_list_response(result) <fastapi_restly.views.RestView.to_list_response>`
       The list response.
-      - {override}`to_single_response(row) <fastapi_restly.views.BaseRestView.to_single_response>`
+      - {override}`to_single_response(row) <fastapi_restly.views.RestView.to_single_response>`
         The response of each row.
 :::
 

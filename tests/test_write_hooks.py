@@ -172,7 +172,7 @@ async def test_an_update_that_returns_another_row(env):
         assert after[2] is new_row and new_row.id == 3
         assert after[3]["id"] == 1 and after[3]["current"] is True
         assert old_row.current is False
-        assert view.to_single_response(new_row).owner.name == "o2"
+        assert (await call(view.to_single_response(new_row))).owner.name == "o2"
 
 
 async def test_a_detached_row_as_obj_is_written(env):
@@ -367,7 +367,10 @@ async def test_children_added_through_a_relationship_in_update(env):
     async with enter(session):
         view = view_type(request=None, session=session)
         box = await call(view.handle_update(1, view.update_schema(name="b2")))
-        assert [i.label for i in view.to_single_response(box).items] == ["old", "new"]
+        assert [i.label for i in (await call(view.to_single_response(box))).items] == [
+            "old",
+            "new",
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -595,7 +598,7 @@ async def test_two_views_of_one_model_in_a_shared_commit(env):
             async with enter(b.write_action("move", obj=other)):
                 other.name = "y"
                 doc.owner_id = 2
-        assert a.to_single_response(doc).owner.name == "o2"
+        assert (await call(a.to_single_response(doc))).owner.name == "o2"
 
 
 async def test_two_updates_of_one_row_in_a_shared_commit(env):
@@ -627,7 +630,7 @@ async def test_a_block_after_a_handler_in_a_shared_commit_reloads_its_row(env):
             doc = await call(view.handle_update(1, view.update_schema(name="x")))
             async with enter(view.write_action("move", obj=None)):
                 doc.owner_id = 2
-        assert view.to_single_response(doc).owner.name == "o2"
+        assert (await call(view.to_single_response(doc))).owner.name == "o2"
 
 
 async def test_a_refusal_before_the_change_keeps_the_outer_block(env):

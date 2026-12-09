@@ -22,7 +22,7 @@ route. For `GET /{id}`, these steps run:
           The error when no row matches: a 404 by default.
       - {override}`authorize("get_one", obj=obj) <fastapi_restly.views.RestView.authorize>`
         A refusal is a 403.
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response.
 :::
 

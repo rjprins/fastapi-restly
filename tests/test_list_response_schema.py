@@ -200,8 +200,8 @@ def test_a_list_response_from_an_own_to_single_response_fills_the_items(client, 
         schema = ItemSchema
         list_response_schema = NumberedEnvelope[ItemSummary]
 
-        def to_single_response(self, obj):
-            response = super().to_single_response(obj)
+        async def to_single_response(self, obj):
+            response = await super().to_single_response(obj)
             return response.model_copy(update={"name": response.name.upper()})
 
     fr.include_view(client.app, ItemView)
@@ -439,7 +439,9 @@ def test_a_replaced_endpoint_can_use_any_class(client, Item):
         @fr.get("/")
         async def get_many_endpoint(self, list_params) -> ViewListResponse:
             result = await self.handle_get_many(list_params)
-            return Rows(rows=[self.to_single_response(row) for row in result.objects])
+            return Rows(
+                rows=[await self.to_single_response(row) for row in result.objects]
+            )
 
     fr.include_view(client.app, ItemView)
     _fill(client)
@@ -479,8 +481,8 @@ def test_an_own_to_list_response_can_use_any_class(client, Item):
         schema = ItemSchema
         list_response_schema = Rows
 
-        def to_list_response(self, list_result: ListResult):
-            rows = [self.to_single_response(row) for row in list_result.objects]
+        async def to_list_response(self, list_result: ListResult):
+            rows = [await self.to_single_response(row) for row in list_result.objects]
             return Rows(rows=rows)
 
     fr.include_view(client.app, ItemView)
@@ -816,7 +818,7 @@ def test_a_function_that_returns_nothing_raises_also_with_an_override(client, It
         schema = ItemSchema
         list_response_schema = SchemaType(lambda view: None)
 
-        def to_list_response(self, list_result):
+        async def to_list_response(self, list_result):
             return []
 
     with pytest.raises(RestlyConfigurationError, match="None"):
@@ -929,13 +931,22 @@ def test_react_admin_writes_only_the_public_fields_of_an_override(react_admin, I
         name: str
         note: fr.WriteOnly[str]
 
-    class ItemView(base):
+    class ItemBase(base):
         prefix = "/items"
         model = Item
         schema = Secret
 
-        def to_single_response(self, obj):
-            return Secret(id=obj.id, name=obj.name, note=obj.note)
+    if base is fr.AsyncReactAdminView:
+
+        class ItemView(ItemBase):
+            async def to_single_response(self, obj):
+                return Secret(id=obj.id, name=obj.name, note=obj.note)
+
+    else:
+
+        class ItemView(ItemBase):  # type: ignore[no-redef]
+            def to_single_response(self, obj):
+                return Secret(id=obj.id, name=obj.name, note=obj.note)
 
     fr.include_view(client.app, ItemView)
     create()

@@ -34,7 +34,6 @@ from typing import (
     Iterable,
     Literal,
     Sequence,
-    cast,
     final,
     get_args,
     get_origin,
@@ -170,7 +169,7 @@ class ListResult(Generic[ModelT]):
 
     ``total_count`` is ``None`` for a list without pagination, which does not
     run the count query. ``list_params`` holds the list params that
-    ``get_many`` received, so :meth:`BaseRestView.to_list_response` can read
+    ``get_many`` received, so :meth:`RestView.to_list_response <fastapi_restly.views.RestView.to_list_response>` can read
     the page from them.
     """
 
@@ -182,7 +181,7 @@ class ListResult(Generic[ModelT]):
     #: sends ``None`` as ``0``.
     total_count: int | None = None
     #: The list params that ``get_many`` received. Pass on the list params
-    #: that you received: :meth:`BaseRestView.to_list_response` reads the
+    #: that you received: :meth:`RestView.to_list_response <fastapi_restly.views.RestView.to_list_response>` reads the
     #: values of the page from them, and without them it reports the first
     #: page on every page.
     list_params: Any = None
@@ -1200,36 +1199,13 @@ class BaseRestView(
                 )
         return record.own_filter_values(list_params) if record else []
 
-    def to_single_response(self, obj: ModelT | ResponseSchemaT) -> ResponseSchemaT:
-        """Serialize one ORM object to the view's :attr:`response_schema`.
-
-        By default the response schema is the main schema without its
-        WriteOnly fields, named like ``UserResponse``. An override may return
-        an instance of another model, such as :attr:`schema`. Only the fields
-        of the response schema go out. Restly copies the values of an instance
-        of a subclass of the response schema, and of :attr:`schema` when
-        Restly derived the response schema, without validating them again. It
-        validates any other model into the response schema from its
-        attributes.
-
-        The view loads only the relationships that the response schema names.
-        An override that builds :attr:`schema` from the ORM object also reads
-        the relationships of its WriteOnly fields. On an async view that fails
-        with ``MissingGreenlet``: add them in
-        :meth:`get_loader_options`, or build the response schema
-        instead.
-
-        The ORM path below validates through the response schema, so a view's
-        main schema that declares a WriteOnly field the ORM object doesn't carry
-        (e.g. ``password`` backed by a ``password_hash`` column) doesn't fail
-        response validation. It validates in lax mode, also for a strict
-        class, so a strict ``float`` field reads the text ``"NaN"`` that a
-        JSON column stores.
-        """
+    def _build_single_response(self, obj: Any) -> Any:
+        """The work of the default ``to_single_response``, the same in a sync
+        view and an async view."""
         response_schema = type(self).response_schema
         response = _as_response(response_schema, obj)
         if isinstance(response, response_schema):
-            return cast(ResponseSchemaT, response)
+            return response
 
         # Build a payload of raw attribute values keyed by schema field name;
         # re-validating it below serializes each field through its own type. The
@@ -1247,37 +1223,20 @@ class BaseRestView(
         # Lax mode, also for a strict class, as a PydanticJSON column reads
         # its document: a JSON column holds the text "NaN" for a float.
         adapter = _response_adapter(response_schema)
-        return cast(
-            ResponseSchemaT,
-            adapter.validate_python(
-                payload, by_alias=False, by_name=True, strict=False
-            ),
+        return adapter.validate_python(
+            payload, by_alias=False, by_name=True, strict=False
         )
 
-    def _single_response(self, obj: Any) -> pydantic.BaseModel:
-        """One object as an instance of the response schema. An override of
-        :meth:`to_single_response` may return an instance of another model."""
-        return _as_response(type(self).response_schema, self.to_single_response(obj))
+    def _as_view_response(self, value: Any) -> pydantic.BaseModel:
+        """``value`` as an instance of the response schema. An override of
+        ``to_single_response`` may return an instance of another model."""
+        return _as_response(type(self).response_schema, value)
 
-    def to_list_response(self, list_result: ListResult[ModelT]) -> Any:
-        """Build the list response body: an instance of
-        :attr:`list_response_schema`.
-
-        By default this class is the ``envelope`` of the view's
-        :attr:`pagination`: a :class:`NumberedEnvelope` (``data`` plus
-        ``total_count`` / ``page`` / ``page_size`` / ``total_pages``), an
-        :class:`OffsetEnvelope` (``data`` plus ``total_count`` / ``limit`` /
-        ``offset``), or an :class:`Envelope` (``data`` only) for a view
-        without pagination. To
-        change the shape, set :attr:`list_response_schema` or the pagination's
-        ``envelope``. A list type, such as ``list[UserSummary]``, gives a list
-        without the page values. For a ``Content-Range`` header, see
-        :class:`AsyncReactAdminView`: it overrides this method and sets
-        :attr:`list_response_schema` to match.
-
-        The values of the page come from ``list_result.list_params``.
-        """
-        data = [self._single_response(obj) for obj in list_result.objects]
+    def _build_list_response(
+        self, list_result: ListResult[Any], data: list[pydantic.BaseModel]
+    ) -> Any:
+        """The work of the default ``to_list_response`` once its rows are
+        responses, the same in a sync view and an async view."""
         pagination = _settings_of(self.pagination)
         envelope = type(self).list_response_schema
         if not _is_pydantic_class(envelope):
@@ -1589,7 +1548,10 @@ class _DeclaredListParams:
         settings = _settings_of(pagination)
         if not settings._has_pages:
             return
-        if self.cls.to_list_response is not BaseRestView.to_list_response:
+        # Restly's to_list_response, which fills the page fields
+        if not getattr(
+            getattr(self.cls, "to_list_response", None), "_fr_default", False
+        ):
             return
         keys = {key for key, _, _ in _list_params_fields(list_params)}
         missing = [name for name in settings._query_params() if name not in keys]

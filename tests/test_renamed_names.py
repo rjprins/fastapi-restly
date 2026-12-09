@@ -304,11 +304,11 @@ def test_a_removed_module_name_names_the_replacement(lookup, says):
 
 def test_the_new_names_define_a_view():
     class NewView(fr.AsyncRestView):
-        def to_list_response(self, list_result):
-            return super().to_list_response(list_result)
+        async def to_list_response(self, list_result):
+            return await super().to_list_response(list_result)
 
-        def to_single_response(self, obj):
-            return super().to_single_response(obj)
+        async def to_single_response(self, obj):
+            return await super().to_single_response(obj)
 
         async def apply_list_params(self, stmt, list_params):
             return await super().apply_list_params(stmt, list_params)

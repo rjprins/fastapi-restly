@@ -157,8 +157,8 @@ def test_a_route_that_says_it_has_no_model(client, User, declared):
 
 def test_an_override_of_the_response_step_applies(client, User):
     class View(_user_view(User)):
-        def to_single_response(self, obj):
-            response = super().to_single_response(obj)
+        async def to_single_response(self, obj):
+            response = await super().to_single_response(obj)
             response.name = response.name.upper()
             return response
 

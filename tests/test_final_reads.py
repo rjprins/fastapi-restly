@@ -232,7 +232,7 @@ def test_where_id_serves_every_item_route(client):
 
         @fr.get("/by-title/{title}")
         async def by_title(self, title: str) -> Any:
-            return self.to_single_response(
+            return await self.to_single_response(
                 await self.handle_get_one(Book.title == title)
             )
 
@@ -428,7 +428,7 @@ def test_select_has_the_scope_and_the_loads_of_the_reads(client):
             stmt = self.select().where(Book.shelf_id.is_not(None))
             # the shelf is loaded: serializing it needs no IO on async
             books = (await self.session.scalars(stmt)).all()
-            return [self.to_single_response(book) for book in books]
+            return [await self.to_single_response(book) for book in books]
 
         @fr.get("/all-titles")
         async def all_titles(self) -> list[str]:
@@ -537,8 +537,8 @@ def test_a_computed_value_loads_with_the_rows_and_after_a_write(client):
         model = Shelf
         schema = CountedShelfSchema
 
-        def to_single_response(self, obj: Any) -> Any:
-            response = super().to_single_response(obj)
+        async def to_single_response(self, obj: Any) -> Any:
+            response = await super().to_single_response(obj)
             return response.model_copy(update={"mine": obj.name.startswith("my")})
 
     @fr.include_view(client.app)
@@ -582,8 +582,8 @@ def _marked_book_view(client: RestlyTestClient, Book: Any, BookSchema: Any) -> A
         model = Book
         schema = BookSchema
 
-        def to_single_response(self, obj: Any) -> Any:
-            response = super().to_single_response(obj)
+        async def to_single_response(self, obj: Any) -> Any:
+            response = await super().to_single_response(obj)
             return response.model_copy(update={"title": obj.title.upper()})
 
     return BookView

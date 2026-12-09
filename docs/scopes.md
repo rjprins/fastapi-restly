@@ -158,7 +158,7 @@ relationship to one row, such as `owner`, works in the same way. Its field is
   covers relationship loads and, with `include_aliases=True`, the joins of a
   filter or a sort. [Multi-Tenancy](#tenant-row-scoping) shows this pattern.
 - For the response alone, filter the embedded rows in
-  {meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`.
+  {meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`.
   This does not change a filter or a sort through the relationship.
 :::
 

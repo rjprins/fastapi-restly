@@ -229,7 +229,10 @@ def _check_list_params(cls: type) -> None:
 def _check_list_response(cls: Any) -> None:
     """The view sends a JSON array. A view that replaces the endpoint or
     :meth:`to_list_response` can send anything else."""
-    if cls.to_list_response is not _ReactAdminMixin.to_list_response:
+    if cls.to_list_response not in (
+        ReactAdminView.to_list_response,
+        AsyncReactAdminView.to_list_response,
+    ):
         return
     endpoint = cls.get_many_endpoint
     if endpoint is None or not endpoint.__module__.startswith("fastapi_restly."):
@@ -407,19 +410,18 @@ class _ReactAdminMixin:
             view.sort_nulls,
         )
 
-    def to_list_response(self, list_result: ListResult[Any]) -> fastapi.Response:
-        """Build the react-admin list response: a JSON array with a
-        ``Content-Range`` header."""
+    def _react_admin_list_response(
+        self, list_result: ListResult[Any], items: list[Any]
+    ) -> fastapi.Response:
+        """The react-admin list response, from what ``to_single_response``
+        returned for each row: a JSON array with a ``Content-Range``
+        header."""
         # The items of the list response read the fields that they name from
         # what to_single_response returns, by field name and in lax mode, as the
         # other responses do.
         adapter = type(self)._list_adapter
         rows = adapter.validate_python(
-            [cast(Any, self).to_single_response(obj) for obj in list_result.objects],
-            from_attributes=True,
-            by_alias=False,
-            by_name=True,
-            strict=False,
+            items, from_attributes=True, by_alias=False, by_name=True, strict=False
         )
         params = self._react_admin_list_params(list_result.list_params)
         start, _ = self._react_admin_range(params)
@@ -487,6 +489,13 @@ class AsyncReactAdminView(_ReactAdminMixin, AsyncRestView):
         the range."""
         return self._react_admin_filters(stmt, list_params)
 
+    async def to_list_response(self, list_result: ListResult[Any]) -> fastapi.Response:
+        """Build the react-admin list response: a JSON array with a
+        ``Content-Range`` header. It awaits ``to_single_response`` for
+        each row."""
+        items = [await self.to_single_response(obj) for obj in list_result.objects]
+        return self._react_admin_list_response(list_result, items)
+
     @put("/{id}")
     async def put(self, id: IDType, data: ViewUpdate) -> ViewResponse:
         """``PUT /{id}`` endpoint method, for react-admin's ``update``. It
@@ -525,6 +534,13 @@ class ReactAdminView(_ReactAdminMixin, RestView):
         """Apply the react-admin ``filter`` to ``stmt``, without the sort and
         the range."""
         return self._react_admin_filters(stmt, list_params)
+
+    def to_list_response(self, list_result: ListResult[Any]) -> fastapi.Response:
+        """Build the react-admin list response: a JSON array with a
+        ``Content-Range`` header. It calls ``to_single_response`` for
+        each row."""
+        items = [self.to_single_response(obj) for obj in list_result.objects]
+        return self._react_admin_list_response(list_result, items)
 
     @put("/{id}")
     def put(self, id: IDType, data: ViewUpdate) -> ViewResponse:

@@ -435,7 +435,7 @@ The views use the parsed values where they apply them: in
 (`sort` and `range`), in
 {meth}`apply_filters <fastapi_restly.views.RestView.apply_filters>`
 (`filter`) and in
-{meth}`to_list_response <fastapi_restly.views.BaseRestView.to_list_response>`
+{meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>`
 (a plain array body and `Content-Range`). An override of these methods gets
 the same values: `sort` as `("name", "DESC")`, `range` as `(0, 24)` and
 `filter` as a dict. These views do not use the list params that Restly

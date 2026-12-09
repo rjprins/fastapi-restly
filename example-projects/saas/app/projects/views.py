@@ -84,14 +84,14 @@ class ProjectView(TrashView[Project]):
     class Action(TrashView.Action):
         ARCHIVE = "archive"
 
-    def to_single_response(self, obj: Any) -> Any:
+    async def to_single_response(self, obj: Any) -> Any:
         """The response, with ``can_edit`` for the caller.
 
         Every response of the view passes here: ``GET``, the list items, the
         writes and the custom routes below. The task counts need no code
         here: they load with the project.
         """
-        response = super().to_single_response(obj)
+        response = await super().to_single_response(obj)
         return response.model_copy(update={"can_edit": self._can_edit(obj)})
 
     def _can_edit(self, project: Project) -> bool:

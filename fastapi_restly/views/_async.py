@@ -34,7 +34,7 @@ from ._lifecycle import (
     _require_result,
     async_write_action,
 )
-from ._list_params import _apply_own_filters, _check_list_methods
+from ._list_params import _apply_own_filters, _check_method_kinds
 from ._reads import _count_statement
 from ._schema_types import (
     IDType,
@@ -87,7 +87,7 @@ class AsyncRestView(
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        _check_list_methods(cls, is_async=True)
+        _check_method_kinds(cls, is_async=True)
 
     # ====================================================================
     # Endpoint methods (HTTP contract)
@@ -613,6 +613,68 @@ class AsyncRestView(
         estimated counts on huge tables.
         """
         return int(await self.session.scalar(_count_statement(stmt)) or 0)
+
+    # ====================================================================
+    # Response seams
+    # ====================================================================
+
+    async def to_single_response(
+        self, obj: ModelT | ResponseSchemaT
+    ) -> ResponseSchemaT:
+        """Serialize one ORM object to the view's
+        :attr:`~fastapi_restly.views.BaseRestView.response_schema`.
+
+        Async: call it with ``await``, and override it with ``async def``.
+        By default the response schema is the main schema without its
+        WriteOnly fields, named like ``UserResponse``. An override may return
+        an instance of another model, such as
+        :attr:`~fastapi_restly.views.BaseRestView.schema`. Only the fields of
+        the response schema go out. Restly copies the values of an instance of
+        a subclass of the response schema, and of the main schema when Restly
+        derived the response schema, without validating them again. It
+        validates any other model into the response schema from its
+        attributes.
+
+        The view loads only the relationships that the response schema names.
+        An override that builds the main schema from the ORM object also
+        reads the relationships of its WriteOnly fields. On an async view that
+        fails with ``MissingGreenlet``: add them in
+        :meth:`~fastapi_restly.views.BaseRestView.get_loader_options`, or
+        build the response schema instead.
+
+        It validates in lax mode, also for a strict class, so a strict
+        ``float`` field reads the text ``"NaN"`` that a JSON column stores.
+        """
+        return cast(ResponseSchemaT, self._build_single_response(obj))
+
+    async def to_list_response(self, list_result: ListResult[ModelT]) -> Any:
+        """Build the list response body: an instance of
+        :attr:`~fastapi_restly.views.BaseRestView.list_response_schema`.
+
+        Async, as :meth:`to_single_response` is: call it with ``await``.
+        It calls :meth:`to_single_response` for each row. By default the class
+        is the ``envelope`` of the view's
+        :attr:`~fastapi_restly.views.BaseRestView.pagination`: a
+        :class:`~fastapi_restly.views.NumberedEnvelope` (``data`` plus
+        ``total_count`` / ``page`` / ``page_size`` / ``total_pages``), an
+        :class:`~fastapi_restly.views.OffsetEnvelope` (``data`` plus
+        ``total_count`` / ``limit`` / ``offset``), or an
+        :class:`~fastapi_restly.views.Envelope` (``data`` only) for a view without
+        pagination. To change the shape, set ``list_response_schema`` or the
+        pagination's ``envelope``. A list type, such as
+        ``list[UserSummary]``, gives a list without the page values. For a
+        ``Content-Range`` header, see
+        :class:`~fastapi_restly.views.ReactAdminView`.
+
+        The values of the page come from ``list_result.list_params``.
+        """
+        data = [await self._single_response(obj) for obj in list_result.objects]
+        return self._build_list_response(list_result, data)
+
+    to_list_response._fr_default = True  # type: ignore[attr-defined]
+
+    async def _single_response(self, obj: Any) -> Any:
+        return self._as_view_response(await self.to_single_response(obj))
 
     # ====================================================================
     # Request-logic seams (authorize + transaction hooks)

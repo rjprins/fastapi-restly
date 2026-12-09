@@ -1,3 +1,4 @@
+import asyncio
 import enum
 from datetime import date, datetime, time, timedelta
 from typing import Any, Optional, get_args
@@ -136,7 +137,7 @@ def test_idref_fields_serialize_as_scalars_through_to_single_response():
     task = ToResponseTask(title="Write tests", owner_id=5)
     task.id = 1
 
-    payload = TaskView().to_single_response(task).model_dump(mode="json")
+    payload = asyncio.run(TaskView().to_single_response(task)).model_dump(mode="json")
 
     assert payload["owner_id"] == 5
     assert isinstance(payload["owner_id"], int)
@@ -164,7 +165,7 @@ def test_idref_fields_serialize_cleanly_through_fastapi_response_model(client):
         async def make(self):
             task = ResponseModelTask(title="Write tests", owner_id=5)
             task.id = 1
-            return self.to_single_response(task)
+            return await self.to_single_response(task)
 
     response = client.post("/idref-response/make")
 

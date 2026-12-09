@@ -114,7 +114,7 @@ def custom_list_client(request):
             @fr.get("/custom")
             async def custom(self, list_params, trace: str | None = None):
                 result = await self.handle_get_many(list_params)
-                return self.to_list_response(result)
+                return await self.to_list_response(result)
 
         else:
 
@@ -1151,9 +1151,9 @@ def test_react_admin_list_runs_the_handler_load_and_response_seams(client):
             events.append(("count", None))
             return (await super().count(stmt)) + 10
 
-        def to_list_response(self, list_result):
+        async def to_list_response(self, list_result):
             events.append(("to_list_response", None))
-            return super().to_list_response(list_result)
+            return await super().to_list_response(list_result)
 
     create_tables()
     client.post("/seam-items/", json={"name": "a"})
@@ -1236,17 +1236,30 @@ def test_react_admin_list_response_is_changed_in_to_list_response(flavor, reques
 
     base = fr.AsyncReactAdminView if asynchronous else fr.ReactAdminView
 
-    @fr.include_view(client.app)
-    class CountedItemView(base):
+    class CountedItemBase(base):
         prefix = "/counted-items"
         model = CountedItem
         schema = CountedItemSchema
 
-        def to_list_response(self, list_result):
-            response = super().to_list_response(list_result)
-            response.headers["X-Total-Count"] = str(list_result.total_count)
-            return response
+    def with_total_count(response, list_result):
+        response.headers["X-Total-Count"] = str(list_result.total_count)
+        return response
 
+    if asynchronous:
+
+        class CountedItemView(CountedItemBase):
+            async def to_list_response(self, list_result):
+                response = await super().to_list_response(list_result)
+                return with_total_count(response, list_result)
+
+    else:
+
+        class CountedItemView(CountedItemBase):  # type: ignore[no-redef]
+            def to_list_response(self, list_result):
+                response = super().to_list_response(list_result)
+                return with_total_count(response, list_result)
+
+    fr.include_view(client.app, CountedItemView)
     if asynchronous:
         create_tables()
     else:

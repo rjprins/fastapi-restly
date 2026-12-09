@@ -934,9 +934,9 @@ converter of the id type, as the item routes do: here `/{id:int}`; see
 
 The routes return the list result and the row. Because they declare the
 view's response, Restly passes these through
-{meth}`to_list_response <fastapi_restly.views.BaseRestView.to_list_response>`
+{meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>`
 and
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`,
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`,
 as for the CRUD routes; see
 [The response of a custom route](#custom-route-response).
 
@@ -1056,7 +1056,7 @@ class ApiView(fr.AsyncRestView):
     @fr.get("/{id}")
     async def get_one_endpoint(self, id: IDType) -> Single:
         obj = await self.handle_get_one(id)
-        return {self.single_key: self.to_single_response(obj)}
+        return {self.single_key: await self.to_single_response(obj)}
 ```
 
 :::{admonition} Details

@@ -7,6 +7,7 @@ schema nests it or a custom route names it. When two different classes get
 the same name, Restly warns.
 """
 
+import asyncio
 import re
 import types
 
@@ -129,7 +130,7 @@ def test_the_response_class_is_built_without_write_only_fields_too():
 
     note = Note(text="hello")
     note.id = 1
-    response = NoteView().to_single_response(note)
+    response = asyncio.run(NoteView().to_single_response(note))
 
     assert type(response).__name__ == "NoteResponse"
     assert isinstance(response, NoteSchema)
@@ -196,7 +197,7 @@ def test_a_schema_instance_from_an_endpoint_goes_out_as_the_response(client):
 
 
 def test_schema_instances_from_to_single_response_fill_the_list(client):
-    def to_single_response(self, obj):
+    async def to_single_response(self, obj):
         return _Member(id=obj.id, name=obj.name.upper(), password="secret")
 
     _member_app(client, {"to_single_response": to_single_response})
@@ -236,7 +237,7 @@ def test_a_schema_instance_goes_out_without_a_second_validation(client):
         model = Priced
         schema = _Priced
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             return _Priced(id=obj.id, fullName=obj.full_name, price=3)
 
     create_tables()

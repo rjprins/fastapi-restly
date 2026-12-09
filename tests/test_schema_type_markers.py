@@ -183,7 +183,7 @@ def test_list_markers_follow_the_pagination_of_the_view(env):
             @fr.get("/plain", response_model=list[ViewResponse])
             async def plain(self, list_params):
                 result = await self.handle_get_many(list_params)
-                return [self.to_single_response(obj) for obj in result.objects]
+                return [await self.to_single_response(obj) for obj in result.objects]
 
         else:
 
@@ -253,7 +253,7 @@ def test_markers_work_inside_other_types(env):
             async def maybe(
                 self, id: Annotated[IDType, Path(ge=1)]
             ) -> ViewResponse | None:
-                return self.to_single_response(await self.handle_get_one(id))
+                return await self.to_single_response(await self.handle_get_one(id))
 
         else:
 

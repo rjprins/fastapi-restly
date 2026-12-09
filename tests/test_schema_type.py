@@ -210,7 +210,7 @@ def test_a_function_in_a_route_gets_the_view(client, Lamp):
         @fr.get("/{id}/wrapped")
         async def wrapped(self, id: IDType) -> Single:
             row = await self.handle_get_one(id)
-            return {"data": self.to_single_response(row)}
+            return {"data": await self.to_single_response(row)}
 
     class LampView(ApiView):
         prefix = "/lamps"
@@ -981,12 +981,12 @@ def test_endpoints_replaced_on_a_base_view_give_each_view_its_types(client, Lamp
         @fr.get("/{id}")
         async def get_one_endpoint(self, id: IDType) -> Data[ViewResponse]:
             obj = await self.handle_get_one(id)
-            return {"data": self.to_single_response(obj)}
+            return {"data": await self.to_single_response(obj)}
 
         @fr.post("/")
         async def create_endpoint(self, data: ViewCreate) -> Data[ViewResponse]:
             obj = await self.handle_create(data)
-            return {"data": self.to_single_response(obj)}
+            return {"data": await self.to_single_response(obj)}
 
     class LampView(ApiView):
         prefix = "/lamps"
@@ -1022,7 +1022,7 @@ def test_a_delete_that_sends_the_row_shows_it_in_the_spec(client, Lamp):
         @fr.delete("/{id}", status_code=200)
         async def delete_endpoint(self, id: int) -> ViewResponse:
             obj = await self.get_one(id)
-            response = self.to_single_response(obj)
+            response = await self.to_single_response(obj)
             await self.handle_delete(id)
             return response
 
@@ -1067,7 +1067,7 @@ def test_each_view_gets_its_own_keys(client, Lamp):
         @fr.get("/{id}")
         async def get_one_endpoint(self, id: IDType) -> Single:
             obj = await self.handle_get_one(id)
-            return {self.single_key: self.to_single_response(obj)}
+            return {self.single_key: await self.to_single_response(obj)}
 
     class LampView(ApiView):
         prefix = "/lamps"
@@ -1154,9 +1154,9 @@ def test_a_function_that_allows_none_uses_the_response_step(client, Lamp):
         model = Lamp
         schema = LampSchema
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             calls.append(obj)
-            return super().to_single_response(obj)
+            return await super().to_single_response(obj)
 
         @fr.get("/{id}/maybe")
         async def maybe(
@@ -1218,9 +1218,9 @@ def test_a_type_alias_of_a_marker(client, Lamp):
         model = Lamp
         schema = LampSchema
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             calls.append(obj)
-            return super().to_single_response(obj)
+            return await super().to_single_response(obj)
 
         @fr.get("/{id}/aliased")
         async def aliased(self, id: Key) -> Resp:
@@ -1437,8 +1437,8 @@ def test_a_decorator_without_async_around_an_async_endpoint(client, Lamp):
         model = Lamp
         schema = LampSchema
 
-        def to_single_response(self, obj):
-            response = super().to_single_response(obj)
+        async def to_single_response(self, obj):
+            response = await super().to_single_response(obj)
             response.name = response.name.upper()
             return response
 
@@ -1469,8 +1469,8 @@ def test_a_row_of_another_model_uses_the_response_step(client, Lamp):
         model = Lamp
         schema = LampSchema
 
-        def to_single_response(self, obj):
-            response = super().to_single_response(obj)
+        async def to_single_response(self, obj):
+            response = await super().to_single_response(obj)
             response.name = response.name.upper()
             return response
 
@@ -1497,7 +1497,7 @@ def test_a_list_of_rows_uses_the_response_class_of_an_override(client, Lamp):
         response_schema = Aliased
         schema = Aliased
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             return Wide(id=obj.id, name=obj.name)
 
         @fr.get("/{id}/one")

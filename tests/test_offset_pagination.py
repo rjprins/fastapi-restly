@@ -1408,7 +1408,7 @@ def test_list_params_from_code_use_the_names_of_the_view(lists, params, settings
     if lists.view_base is fr.AsyncRestView:
 
         async def own(self) -> ViewListResponse:
-            return self.to_list_response(await self.handle_get_many(params))
+            return await self.to_list_response(await self.handle_get_many(params))
 
     else:
 

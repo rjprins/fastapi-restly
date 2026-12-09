@@ -1,3 +1,5 @@
+import asyncio
+
 import pydantic
 from sqlalchemy.orm import Mapped
 
@@ -37,7 +39,7 @@ def test_to_single_response_runs_response_field_validators_and_serializers():
     )
     user.id = 1
 
-    schema_obj = ResponseUserView().to_single_response(user)
+    schema_obj = asyncio.run(ResponseUserView().to_single_response(user))
 
     assert isinstance(schema_obj, ResponseUserSchema)
     assert schema_obj.email == "ada@example.com"
@@ -98,7 +100,7 @@ def test_to_single_response_with_a_narrowed_model_validate():
     gadget = NarrowGadget(display_name="Widget")
     gadget.id = 1
 
-    schema_obj = NarrowGadgetView().to_single_response(gadget)
+    schema_obj = asyncio.run(NarrowGadgetView().to_single_response(gadget))
 
     assert isinstance(schema_obj, NarrowGadgetSchema)
     assert schema_obj.model_dump(by_alias=True) == {"id": 1, "displayName": "Widget"}

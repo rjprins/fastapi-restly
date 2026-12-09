@@ -150,14 +150,14 @@ def test_a_custom_route_that_names_the_classes_shows_one_type_per_resource():
         @fr.get("/archived", response_model=TaskListResponse)
         async def archived(self, list_params):
             result = await self.handle_get_many(list_params, where=Task.archived)
-            return self.to_list_response(result)
+            return await self.to_list_response(result)
 
         @fr.post("/{id}/archive", response_model=TaskResponse)
         async def archive(self, id: int):
             task = await self.get_one(id)
             async with self.write_action("archive", obj=task):
                 task.archived = True
-            return self.to_single_response(task)
+            return await self.to_single_response(task)
 
     assert _ref(app, "/tasks/archived", "get") == "TaskListResponse"
     assert _ref(app, "/tasks", "get") == "TaskListResponse"
@@ -193,7 +193,7 @@ def test_the_wrong_pagination_gives_a_second_class_and_a_warning():
         @fr.get("/empty", response_model=ShelfListResponse)
         async def empty(self, list_params):
             result = await self.handle_get_many(list_params)
-            return self.to_list_response(result)
+            return await self.to_list_response(result)
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RestlyDuplicateSchemaNameWarning)
@@ -491,7 +491,7 @@ def test_an_instance_of_the_schema_goes_out_through_the_view_s_response_class(
         schema = BirdSchema
         response_schema = BirdResponse
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             return BirdSchema.model_validate(obj, from_attributes=True)
 
     create_tables()
@@ -533,7 +533,7 @@ def test_an_instance_of_a_subclass_goes_out_without_its_other_fields(client, bas
         schema = EelSchema
         response_schema = EelResponse
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             return EelSchema.model_validate(obj, from_attributes=True)
 
     create_tables()
@@ -605,7 +605,7 @@ def test_an_instance_of_another_model_goes_out_through_the_response_class(client
         model = Fish
         schema = FishSchema
 
-        def to_single_response(self, obj):
+        async def to_single_response(self, obj):
             return FishWithSecret.model_validate(obj, from_attributes=True)
 
     create_tables()
