@@ -639,6 +639,10 @@ class ArticleSchema(fr.IDSchema):
     comments: fr.ReadOnly[list[CommentSchema]]
 ```
 
+Restly loads these rows through the relationship, so the
+[scope](#default-scope) of `Comment` does not apply to them. See
+[Rows that a scope does not reach](#scope-not-reached).
+
 :::{admonition} Details
 :class: details
 

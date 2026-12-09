@@ -102,15 +102,65 @@ A rule that depends on a related table uses `EXISTS`, with `.any()` or
 defined.
 :::
 
+(scope-not-reached)=
 ### Rows that a scope does not reach
 
 A scope covers reads *of* its model and references *to* it. It does not
 reach through relationships. A response that embeds a related model, such as
 the comments of an item, loads those rows through the relationship, without
-their scope. A filter or sort on a relationship field, such as
-`?items.name=x`, also joins the related table without its scope. Where
-embedded rows must be filtered, shape the view's main schema, or override
-{meth}`get_loader_options <fastapi_restly.views.BaseRestView.get_loader_options>`.
+the scope of the related model. So if `Comment` has a `default_scope` that
+hides deleted comments, and the schema of the item view embeds the comments,
+`GET /items/1` still shows the deleted comments of item 1. A filter or a sort
+on a field of a related model, such as `?owner.name=x`, also joins the
+related table without its scope. A foreign key column, such as `owner_id`,
+shows its id even when the scope hides that row.
+
+So embed a related model only when every caller of the view may see all of
+its rows. Otherwise, show the id of the related row, or leave the field out.
+The client then reads the related rows from their own view, and that view
+applies their scope: `GET /comments?item_id=1`. This filter exists only when
+the comment schema shows `item_id`.
+
+When the rule is the same for every caller, as soft delete is, put the clause
+into the condition of the relationship as well. The rule is still written
+once, in the clause. Here `CommentClauses` is built as `ItemClauses` above,
+with `default_scope = visible`:
+
+```python
+class Item(Base):
+    ...
+    comments: Mapped[list["Comment"]] = relationship(
+        primaryjoin=lambda: sa.and_(
+            Item.id == Comment.item_id, CommentClauses.visible
+        ),
+        viewonly=True,
+    )
+```
+
+Now every read through `Item.comments` leaves out the deleted comments, in
+the embedded list and in a list of ids such as `list[fr.IDRef[Comment]]`. A
+relationship to one row, such as `owner`, works in the same way. Its field is
+`null` when its row is hidden, and a filter or a sort through it, such as
+`?owner.name=x`, does not find the hidden row.
+
+:::{admonition} Details
+:class: details
+
+- `viewonly=True` makes SQLAlchemy read through the relationship, and never
+  write through it. A cascade, such as a delete of the item that deletes all
+  of its comments, then needs a second relationship without the condition:
+  `all_comments: Mapped[list["Comment"]] = relationship(cascade="all, delete-orphan")`.
+- Only a clause without a context member can go into a relationship. A clause
+  that reads `Current.user_id`, for example, makes the load fail. A rule that
+  depends on the caller, such as "only its owner sees a private comment",
+  goes in a session rule: a `do_orm_execute` listener with
+  {func}`with_loader_criteria <sqlalchemy.orm.with_loader_criteria>`. It also
+  covers relationship loads and, with `include_aliases=True`, the joins of a
+  filter or a sort. [Multi-Tenancy](#tenant-row-scoping) shows this pattern.
+- For the response alone, filter the embedded rows in
+  {meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`.
+  This does not change a filter or a sort through the relationship.
+:::
 
 For the same reason, a model does not follow the scope of a related model.
 To make it follow, give the model its own `default_scope` that names the
