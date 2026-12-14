@@ -401,7 +401,8 @@ def test_an_async_where_id_is_refused_at_class_creation():
     Shelf, Book = _shelves_and_books()
 
     with pytest.raises(
-        fr.exc.RestlyConfigurationError, match="BookView.where_id is async"
+        fr.exc.RestlyConfigurationError,
+        match="BookView.where_id is 'async def', but Restly calls it without await",
     ):
 
         class BookView(fr.AsyncRestView):

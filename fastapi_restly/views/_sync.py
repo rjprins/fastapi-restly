@@ -33,7 +33,7 @@ from ._lifecycle import (
     _shared_write_action_commit,
     sync_write_action,
 )
-from ._list_params import _apply_own_filters, _check_method_kinds
+from ._list_params import _apply_own_filters, _check_filter_methods
 from ._reads import _count_statement
 from ._schema_types import (
     IDType,
@@ -85,7 +85,7 @@ class RestView(
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        _check_method_kinds(cls, is_async=False)
+        _check_filter_methods(cls, is_async=False)
 
     # ====================================================================
     # Endpoint methods (HTTP contract)

@@ -1,11 +1,13 @@
 """Checks of the settings and the method names of a view class.
 
 They refuse a name that Restly renamed or removed, a final handler that a
-view overrides, a load hook that the loads cannot call, a list setting with
-a bad value, and a route with the name of a setting. ``_owner`` and
+view overrides, a method that is ``async def`` where Restly needs ``def`` or
+the other way, a load hook that the loads cannot call, a list setting with a
+bad value, and a route with the name of a setting. ``_owner`` and
 ``_set_by`` find the class that sets a setting, for the messages.
 """
 
+import functools
 import inspect
 import sys
 from collections.abc import Mapping
@@ -159,23 +161,16 @@ _WRITE_VERBS = ("create", "update", "delete")
 
 
 def _check_load_hooks(cls: type) -> None:
-    """Refuse a load hook that the loads cannot call.
-
-    ``where_id`` builds SQL, so it is never ``async``. ``not_found`` may be
-    ``async`` on an async view, which awaits it, but not on a sync one.
-    """
-    is_async = getattr(cls, "_fr_async_view", False)
+    """Refuse a load hook that the loads cannot call: a value, such as a
+    text, in place of the method."""
     for klass in cls.__mro__:
         if klass.__module__.startswith("fastapi_restly."):
             continue
         origin = _origin(cls, klass)
         for name in _LOAD_HOOKS:
-            if name not in vars(klass):
-                continue
             # through the descriptor: a classmethod or a staticmethod is
             # callable once it is looked up
-            hook = getattr(klass, name)
-            if not callable(hook):
+            if name in vars(klass) and not callable(getattr(klass, name)):
                 raise RestlyConfigurationError(
                     f"{cls.__name__}.{name}{origin} is a "
                     f"{type(vars(klass)[name]).__name__}, but the loads call "
@@ -183,17 +178,79 @@ def _check_load_hooks(cls: type) -> None:
                     f"Define {name} as a method, or use another name for the "
                     "value."
                 )
-            if inspect.iscoroutinefunction(hook) and (
-                name == "where_id" or not is_async
-            ):
-                raise RestlyConfigurationError(
-                    f"{cls.__name__}.{name}{origin} is async, but "
-                    + (
-                        "where_id builds SQL, so it runs no query. Define it with def."
-                        if name == "where_id"
-                        else "a sync view cannot await it. Define it with def."
-                    )
-                )
+
+
+def _check_method_kinds(cls: type) -> None:
+    """Refuse a method that is ``async def`` where Restly calls it without
+    await, or a plain ``def`` where Restly awaits it.
+
+    Without this check an ``async def authorize`` on a sync view refuses
+    nothing: Restly gets a coroutine, and the body never runs. The check
+    compares each method of the view with the method of Restly that it
+    replaces. Endpoint methods and other routes may have either kind, because
+    FastAPI calls them, and so may ``not_found`` on an async view.
+    """
+    is_async = getattr(cls, "_fr_async_view", False)
+    restly_view = next(
+        klass for klass in cls.__mro__ if klass.__module__.startswith("fastapi_restly.")
+    )
+    for name, awaited in _method_kinds(restly_view).items():
+        method = getattr(cls, name)
+        if (
+            not callable(method)
+            or hasattr(method, "_api_route_args")
+            or _is_async(method) == awaited
+            or (is_async and name == "not_found")
+        ):
+            continue
+        label = f"{cls.__name__}.{name}{_set_by(cls, name)}"
+        if awaited:
+            raise RestlyConfigurationError(
+                f"{label} must be 'async def' on an async view, which awaits "
+                f"it. Write 'async def {name}', and 'await super().{name}(...)'."
+            )
+        if is_async or not _async_view_awaits(name):
+            raise RestlyConfigurationError(
+                f"{label} is 'async def', but Restly calls it without await, "
+                f"also on an async view. Write 'def {name}'."
+            )
+        raise RestlyConfigurationError(
+            f"{label} is 'async def', but a sync view calls it without await. "
+            f"Write 'def {name}', or use fr.AsyncRestView."
+        )
+
+
+@functools.cache
+def _method_kinds(restly_view: type) -> dict[str, bool]:
+    """The public methods of a view class of Restly, without its routes, and
+    whether each is ``async def``."""
+    return {
+        name: _is_async(getattr(restly_view, name))
+        for klass in restly_view.__mro__
+        for name, value in vars(klass).items()
+        if not name.startswith("_")
+        and inspect.isfunction(getattr(value, "__func__", value))
+        and not hasattr(getattr(restly_view, name), "_api_route_args")
+    }
+
+
+def _is_async(method: Any) -> bool:
+    """Whether a call of ``method`` gives a coroutine. A decorator made with
+    ``functools.wraps`` has the kind of the method that it wraps."""
+    return any(
+        inspect.iscoroutinefunction(function)
+        for function in (
+            method,
+            inspect.unwrap(method),
+            getattr(method, "__call__", None),
+        )
+    )
+
+
+def _async_view_awaits(name: str) -> bool:
+    from ._async import AsyncRestView
+
+    return name == "not_found" or _method_kinds(AsyncRestView).get(name, False)
 
 
 def _final_handler_message(view_name: str, name: str, origin: str) -> str:

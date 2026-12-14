@@ -151,8 +151,9 @@ On `AsyncRestView`, the handlers, the loads, the business methods,
 transaction hooks, `to_single_response` and `to_list_response` are
 `async def`. `snapshot`, `select`, `where_id` and `get_loader_options` are
 plain `def`. `not_found`
-may be either. The two brackets are entered with `async with`. Argument
-names are identical between variants.
+may be either. An override must have the same kind, or the view class fails
+when Python creates it. The two brackets are entered with `async with`.
+Argument names are identical between variants.
 
 | Kind | Method | Signature | Return | Purpose |
 |---|---|---|---|---|

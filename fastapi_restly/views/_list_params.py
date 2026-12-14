@@ -305,52 +305,24 @@ def _list_setting(cls: type, name: str) -> Any:
     return _check_key_setting(label, value)
 
 
-#: The list methods that an async view awaits, and a sync view calls.
-#: The methods that an async view awaits and a sync view calls.
-_AWAITED_METHODS = (
-    "apply_list_params",
-    "apply_filters",
-    "to_single_response",
-    "to_list_response",
-)
+def _check_filter_methods(cls: type, *, is_async: bool) -> None:
+    """Reject a filter method of the wrong kind when the class is defined.
 
-
-def _check_method_kinds(cls: type, *, is_async: bool) -> None:
-    """Reject a list method or a response method of the wrong kind when the
-    class is defined.
-
-    An async view awaits :meth:`apply_list_params`, :meth:`apply_filters`,
-    ``to_single_response`` and ``to_list_response``, so a plain ``def``
-    fails there on the first request, and a sync view would get a coroutine
-    instead of a statement or a response. A sync view also calls its filter
-    methods without await. A filter method that is overridden without
-    ``@fr.list_filter`` fails here too.
+    A sync view calls its filter methods without await. An async view takes
+    both kinds. A filter method that is overridden without
+    ``@fr.list_filter`` fails here too. ``_check_method_kinds`` checks the
+    methods of Restly, such as :meth:`apply_filters`.
     """
     filter_methods = _list_filter_methods(cls)
-    if not is_async:
-        for name, method in filter_methods.items():
-            if inspect.iscoroutinefunction(method):
-                raise RestlyConfigurationError(
-                    f"{cls.__name__}.{name}{_set_by(cls, name)} is 'async "
-                    "def', but a sync view calls it without await. Write "
-                    f"'def {name}', or use fr.AsyncRestView."
-                )
-    for name in _AWAITED_METHODS:
-        method = getattr(cls, name, None)
-        if method is None or inspect.iscoroutinefunction(method) == is_async:
-            continue
-        origin = _set_by(cls, name)
-        if is_async:
+    if is_async:
+        return
+    for name, method in filter_methods.items():
+        if inspect.iscoroutinefunction(method):
             raise RestlyConfigurationError(
-                f"{cls.__name__}.{name}{origin} must be 'async def' on an "
-                f"async view, which awaits it. Write 'async def {name}', and "
-                f"'await super().{name}(...)'."
+                f"{cls.__name__}.{name}{_set_by(cls, name)} is 'async "
+                "def', but a sync view calls it without await. Write "
+                f"'def {name}', or use fr.AsyncRestView."
             )
-        raise RestlyConfigurationError(
-            f"{cls.__name__}.{name}{origin} is 'async def', but a sync view "
-            f"calls it without await. Write 'def {name}', or use "
-            "fr.AsyncRestView."
-        )
 
 
 def _how_set(cls: type, name: str) -> str:
