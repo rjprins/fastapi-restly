@@ -348,7 +348,8 @@ def _foreign_key_target(model: type[Any], name: str) -> type[Any] | None:
             "table with that name is defined yet. A generated schema checks a "
             "foreign key against the model of its table. Import that model "
             "first: before the view registers, or before you call "
-            "derive_schema."
+            "derive_schema. For a table without a model, write the schema "
+            "yourself."
         ) from None
     table = referred.table
     if list(table.primary_key.columns) != [referred]:

@@ -452,8 +452,10 @@ class _ReactAdminMixin:
         # yet.
         _reject_list_settings(cls)
         _check_list_params(cls)
-        _check_list_response(cls)
         cast(Any, super()).before_include_view()
+        # after Restly's own checks: it reads the list response schema, which
+        # a view without a schema does not have
+        _check_list_response(cls)
 
 
 # ---------------------------------------------------------------------------

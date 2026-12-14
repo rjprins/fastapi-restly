@@ -1340,8 +1340,16 @@ what it is built from changes. A subclass that declares a new `schema` gets a ne
 `list_response_schema`. A subclass that declares a new `response_schema` gets new
 `list_params_schema` and `list_response_schema`. A function counts as a new
 class here. A view with `fr.schemas.ALL_COLUMNS` builds its main schema from
-`model`, so there a new `model` counts as a new `schema`. A class that Restly generates for the subclass is not a change of
-its own, so it does not replace a class that the base declares.
+`model`, so there a new `model` counts as a new `schema`. A class that Restly
+generates for the subclass is not a change of its own, so it does not replace
+a class that the base declares.
+
+:::{warning}
+Set `schema = fr.schemas.ALL_COLUMNS` on the class that sets `model`. On a
+subclass of that view, it is a new `schema`. So it replaces a
+`response_schema` that the base view declares with one that has every column,
+also a column that the base view hides.
+:::
 
 The list params are also built from `pagination`, the list settings such as
 `include_filters` and `sort_query_param`, and the filter methods. A subclass

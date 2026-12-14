@@ -88,7 +88,61 @@ def test_a_view_without_a_schema_fails_when_it_registers(api):
     for column in ("id", "email", "hashed_password", "is_admin", "logins"):
         assert column in columns.split(", ")
     # what the model or the server sets is not in the list of writes
-    assert message.endswith("A client can write: email, hashed_password, is_admin.")
+    assert message.endswith("a client can write: email, hashed_password, is_admin.")
+
+
+def test_the_error_names_the_class_that_sets_the_model(api):
+    """On a subclass, ``ALL_COLUMNS`` would replace the narrow response schema
+    of the base view. On the class that sets ``model``, that schema stays."""
+
+    class Account(fr.IDMixin, SharedBase):
+        email: Mapped[str]
+        hashed_password: Mapped[str]
+
+    class AccountPublic(fr.IDSchema):
+        email: str
+
+    class AccountBase(api.view_base):
+        model = Account
+        response_schema = AccountPublic
+
+    class AccountView(AccountBase):
+        prefix = "/accounts"
+
+    with pytest.raises(RestlyConfigurationError) as caught:
+        fr.include_view(FastAPI(), AccountView)
+
+    message = str(caught.value)
+    assert (
+        "set `schema = fr.schemas.ALL_COLUMNS` on AccountBase, which sets the model,"
+    ) in message
+    # the view has its own response schema, so a client reads no other column
+    assert "can read" not in message
+    assert message.endswith("a client can write: email, hashed_password.")
+
+    class FixedBase(api.view_base):
+        model = Account
+        schema = fr.schemas.ALL_COLUMNS
+        response_schema = AccountPublic
+
+    class FixedView(FixedBase):
+        prefix = "/accounts"
+
+    fr.include_view(FastAPI(), FixedView)
+    assert FixedView.response_schema is AccountPublic
+
+
+@pytest.mark.parametrize("base", [fr.ReactAdminView, fr.AsyncReactAdminView])
+def test_a_react_admin_view_without_a_schema_fails_in_the_same_way(base):
+    class Note(fr.IDMixin, SharedBase):
+        text: Mapped[str]
+
+    class NoteView(base):
+        prefix = "/notes"
+        model = Note
+
+    with pytest.raises(RestlyConfigurationError, match="NoteView has no schema"):
+        fr.include_view(FastAPI(), NoteView)
 
 
 def test_reading_the_schema_of_a_view_without_one_gives_the_same_error():

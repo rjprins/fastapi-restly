@@ -228,8 +228,15 @@ ALL_COLUMNS: Any = SchemaType(_all_columns)
 
 def _missing_schema_message(view: Any) -> str:
     """The error for a view with a model and no main schema. It lists the
-    columns that :data:`ALL_COLUMNS` would give to a client."""
+    columns that :data:`ALL_COLUMNS` would give to a client.
+
+    It names the class that sets ``model`` as the place for ``ALL_COLUMNS``. On
+    a subclass, ``ALL_COLUMNS`` is a new schema, so it would replace a narrow
+    ``response_schema`` of the base view with one that has every column.
+    """
     model = view.model
+    owner = _owner(view, "model")
+    place = "" if owner is view else f" on {owner.__name__}, which sets the model"
     roles = ("response_schema", "create_schema", "update_schema")
     if not any(_uses_default(view, role) for role in roles):
         # the view sets the schema of each role, so `schema` only names the
@@ -240,8 +247,8 @@ def _missing_schema_message(view: Any) -> str:
         )
     message = (
         f"{view.__name__} has no schema. Set `schema` to a Pydantic class with "
-        "the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`, "
-        f"and Restly generates the class from {model.__name__}."
+        "the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`"
+        f"{place}, and Restly generates the class from {model.__name__}."
     )
     try:
         generated = derive_schema(model)
@@ -250,12 +257,15 @@ def _missing_schema_message(view: Any) -> str:
         return message
     fields = list(generated.model_fields)
     writable = [name for name in fields if not is_readonly_field(generated, name)]
-    message += (
-        " With ALL_COLUMNS, a client can read these columns, and filter and "
-        f"sort on them: {', '.join(fields)}."
-    )
-    if writable:
-        message += f" A client can write: {', '.join(writable)}."
+    if _uses_default(view, "response_schema"):
+        message += (
+            " With ALL_COLUMNS, a client can read these columns, and filter and "
+            f"sort on them: {', '.join(fields)}."
+        )
+    if writable and any(
+        _uses_default(view, role) for role in ("create_schema", "update_schema")
+    ):
+        message += f" With ALL_COLUMNS, a client can write: {', '.join(writable)}."
     return message
 
 
