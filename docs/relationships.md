@@ -145,10 +145,12 @@ field and the id:
 - One query checks all the ids of one model. Restly checks only the fields
   that the client sent, and it skips a `null` value. In one write, Restly
   does not look up the same row twice.
-- On an update, Restly does not check a `MustExist` id that the row already
-  has. So a client that sends a whole row back, as react-admin does, can
-  save it, also when a scope hides the referenced row by now. An id that
-  the row does not have yet is checked.
+- On an update, through `PATCH`, `PUT` or `handle_update`, Restly does not
+  check a `MustExist` id that the row already has. So a client that sends a
+  whole row back, as react-admin does, can save it, also when a scope hides
+  the referenced row by now. Restly always checks an id that the row does
+  not have yet, an id in a `WriteOnly` field, an `IDRef`, an `IDSchema`, and
+  the data of a `write_action`.
 - The check does not autoflush, so it never writes an object that your code
   is still building. So it also does not find a row that your code added
   and did not flush yet. Call `flush()` first for such a row.

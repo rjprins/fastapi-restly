@@ -852,15 +852,18 @@ def _collect_model_references(
         here = f"{path}.{public_name}" if path else public_name
         marker = _ref_exists_marker(field_info)
         listed = _listed_ref_exists_marker(field_info) if marker is None else None
+        # no response shows a WriteOnly id, so a client that sends it did not
+        # get it from the row, and a skipped check would confirm a guess
+        row = None if _is_writeonly(field_info) else stored
         if marker is not None:
-            if not _keeps_stored_id(stored, name, value):
+            if not _keeps_stored_id(row, name, value):
                 references.append(_BodyReference(here, marker.model, value, row=False))
         elif listed is not None:
             references.extend(
                 _BodyReference(here, listed.model, item, row=False, listed=True)
                 for item in value
                 if item is not None
-                and not _keeps_stored_id(stored, name, item, listed=True)
+                and not _keeps_stored_id(row, name, item, listed=True)
             )
         else:
             _collect_value_references(value, here, references, seen)
@@ -1267,9 +1270,10 @@ def _ref_exists_fields(
         if value is None:
             continue
         label = _client_name(field_name, field_info)
+        row = None if _is_writeonly(field_info) else stored
         marker = _ref_exists_marker(field_info)
         if marker is not None:
-            if not _keeps_stored_id(stored, field_name, value):
+            if not _keeps_stored_id(row, field_name, value):
                 by_target.setdefault(marker.model, []).append((label, value, False))
             continue
         listed = _listed_ref_exists_marker(field_info)
@@ -1278,7 +1282,7 @@ def _ref_exists_fields(
                 (label, item, True)
                 for item in value
                 if item is not None
-                and not _keeps_stored_id(stored, field_name, item, listed=True)
+                and not _keeps_stored_id(row, field_name, item, listed=True)
             )
     return by_target
 

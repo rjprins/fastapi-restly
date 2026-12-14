@@ -16,7 +16,7 @@ from typing import get_args
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from sqlalchemy import JSON, ForeignKey, Uuid, event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import (
@@ -37,6 +37,7 @@ from fastapi_restly.schemas._base import (
     create_model_without_read_only_fields,
     is_reference_annotation,
 )
+from fastapi_restly.testing import RestlyTestClient
 
 from ._models import SharedBase
 from .conftest import create_tables
@@ -572,3 +573,88 @@ def test_mustexist_with_read_only_relationship_keeps_foreign_key(sync_db):
         session.flush()
 
         assert book.writer_id == writer.id
+
+
+@pytest.mark.parametrize("base", [fr.RestView, fr.AsyncRestView])
+def test_write_action_checks_an_id_that_the_row_of_the_action_has(base, request):
+    """The data of a ``write_action`` can be for another row than its ``obj``:
+    here the data of a follow-up of a ticket. So Restly checks each id, also
+    one that the ticket has in a field with the same name. An update of the
+    ticket itself may still send that id back."""
+
+    class Agent(fr.IDMixin, SharedBase):
+        active: Mapped[bool]
+
+    class AgentClauses(fr.ClauseNamespace):
+        model = Agent
+        default_scope = fr.where_clause(Agent.active.is_(True))
+
+    class Ticket(fr.IDMixin, SharedBase):
+        title: Mapped[str]
+        agent_id: Mapped[int] = mapped_column(ForeignKey(Agent.id))
+        backup_id: Mapped[int] = mapped_column(ForeignKey(Agent.id))
+
+    class TicketSchema(fr.IDSchema):
+        title: str
+        agent_id: fr.MustExist[int, Agent]
+        backup_id: fr.WriteOnly[fr.MustExist[int, Agent]]
+
+    class FollowUp(fr.BaseSchema):
+        agent_id: fr.MustExist[int, Agent]
+
+    class Action(fr.Action):
+        FOLLOW_UP = "follow_up"
+
+    attributes = {
+        "prefix": "/tickets",
+        "model": Ticket,
+        "schema": TicketSchema,
+        "Action": Action,
+    }
+    if base is fr.RestView:
+        engine, _ = request.getfixturevalue("sync_db")
+
+        @fr.post("/{id}/follow-ups")
+        def follow_up(self, id: int, data: FollowUp) -> None:
+            ticket = self.get_one(id)
+            with self.write_action(Action.FOLLOW_UP, obj=ticket, data=data):
+                pass
+
+    else:
+        request.getfixturevalue("restly_client")
+        engine = None
+
+        @fr.post("/{id}/follow-ups")
+        async def follow_up(self, id: int, data: FollowUp) -> None:
+            ticket = await self.get_one(id)
+            async with self.write_action(Action.FOLLOW_UP, obj=ticket, data=data):
+                pass
+
+    app = FastAPI()
+    fr.include_view(app)(
+        type("TicketView", (base,), {**attributes, "follow_up": follow_up})
+    )
+
+    @fr.include_view(app)
+    class AgentView(base):
+        prefix = "/agents"
+        model = Agent
+        schema = fr.schemas.ALL_COLUMNS
+        scope = fr.clauses.UNSCOPED
+
+    if engine is None:
+        create_tables()
+    else:
+        SharedBase.metadata.create_all(engine)
+    client = RestlyTestClient(app)
+    client.post("/agents/", json={"active": True})
+    client.post("/tickets/", json={"title": "a", "agent_id": 1, "backup_id": 1})
+    client.patch("/agents/1", json={"active": False})
+
+    answer = client.post(
+        "/tickets/1/follow-ups", json={"agent_id": 1}, assert_status_code=404
+    )
+    assert answer.json() == {"detail": "Id not found for agent_id: 1"}
+    client.patch("/tickets/1", json={"title": "b", "agent_id": 1})
+    # no response shows a WriteOnly id, so the check runs for it
+    client.patch("/tickets/1", json={"backup_id": 1}, assert_status_code=404)
