@@ -20,7 +20,7 @@ from typing_extensions import TypeAliasType
 
 import fastapi_restly as fr
 from fastapi_restly.testing._client import RestlyTestClient
-from fastapi_restly.views._include import _with_view_responses
+from fastapi_restly.views._include import _run_steps, _view_response_steps
 
 from ._models import SharedBase
 from .conftest import create_tables
@@ -414,7 +414,7 @@ def test_a_payload_without_rows_stays_the_same_object(User, payload):
     class View:
         model = User
 
-    assert _with_view_responses(View(), payload) is payload
+    assert _run_steps(View(), _view_response_steps(View(), payload)) is payload
 
 
 def test_a_list_result_in_a_dict_on_a_react_admin_view_sends_the_items(client, User):

@@ -658,21 +658,21 @@ def _with_view_response(
     )
     if kind is None or (kind == "undeclared" and streams):
         return endpoint, route_kwargs
+    if streams:
+        # FastAPI does not filter the items here, so a WriteOnly column of a
+        # row would go out.
+        raise RestlyConfigurationError(
+            f"{view_cls.__name__}.{getattr(function, '__name__', 'route')} yields "
+            "its rows, so its response is a stream. Declare the type of one item "
+            "in the return annotation: 'AsyncIterable[ViewResponse]', or "
+            "'Iterable[ViewResponse]' for a plain 'def'. Remove response_model."
+        )
     if response_model is not None:
         route_kwargs = {**route_kwargs, "response_model": response_model}
     signature = inspect.signature(endpoint)
     self_name = next(iter(signature.parameters))
 
-    route_name = f"{view_cls.__name__}.{getattr(function, '__name__', 'route')}"
-
     def respond(view: Any, result: Any) -> _Steps:
-        if inspect.iscoroutine(result):
-            result.close()
-            raise TypeError(
-                f"{route_name} returned a coroutine, not a value. On an async "
-                "view, to_single_response and to_list_response are 'async "
-                "def': write 'return await self.to_single_response(obj)'."
-            )
         if kind == "undeclared":
             return (yield from _view_response_steps(view, result))
         if kind == "single" and _is_row(result):
@@ -774,12 +774,6 @@ async def _run_steps_async(view: Any, steps: _Steps) -> Any:
             answer = await view._single_response(value)
         else:
             answer = await view.to_list_response(value)
-
-
-def _with_view_responses(view: Any, value: Any) -> Any:
-    """``value`` with the responses of a sync view in place of its rows; see
-    :func:`_view_response_steps`."""
-    return _run_steps(view, _view_response_steps(view, value))
 
 
 def _view_response_steps(view: Any, value: Any, in_dict: bool = False) -> _Steps:

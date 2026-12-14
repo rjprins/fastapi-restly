@@ -1254,6 +1254,27 @@ class BaseRestView(
             envelope, pagination._page_info(data, list_result.total_count or 0, values)
         )
 
+    # RestView and AsyncRestView have the documented form of these methods.
+    # These are for a view class that subclasses BaseRestView directly.
+
+    def to_single_response(self, obj: Any) -> Any:
+        """One object as the response schema; see
+        :meth:`RestView.to_single_response
+        <fastapi_restly.views.RestView.to_single_response>`."""
+        return self._build_single_response(obj)
+
+    def to_list_response(self, list_result: ListResult[Any]) -> Any:
+        """The list response; see
+        :meth:`RestView.to_list_response
+        <fastapi_restly.views.RestView.to_list_response>`."""
+        data = [self._single_response(obj) for obj in list_result.objects]
+        return self._build_list_response(list_result, data)
+
+    to_list_response._fr_default = True  # type: ignore[attr-defined]
+
+    def _single_response(self, obj: Any) -> Any:
+        return self._as_view_response(self.to_single_response(obj))
+
     def snapshot(self, obj: Any) -> dict[str, Any]:
         """The column values that are loaded on ``obj``, passed as ``old`` to
         ``before_action_commit`` and ``after_action_commit`` to compare old

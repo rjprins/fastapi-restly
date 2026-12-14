@@ -4,11 +4,15 @@ async view, and plain ``def`` on a sync view.
 An override on an async view can await, for example to read from the
 database. Restly awaits it on every route: the CRUD routes, a custom route
 that returns a row or a ``ListResult``, and the list of a react-admin view.
+``test_method_kinds.py`` checks that an override has the right kind.
 """
 
+import asyncio
+from collections.abc import Iterable
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import func, select
 from sqlalchemy.orm import Mapped
 
@@ -122,7 +126,9 @@ def test_a_sync_route_on_an_async_view_gets_the_response_step(client):
     assert client.get("/notes/plain/3").json() == {"id": 3, "text": "built", "total": 7}
 
 
-def test_a_route_without_await_gets_an_error_that_names_it(client):
+def test_a_sync_route_on_an_async_view_runs_in_a_thread(client):
+    """As FastAPI runs a plain ``def`` route, so it does not block the event
+    loop: no loop runs in its thread."""
     Note, NoteSchema = _note_model()
 
     @fr.include_view(client.app)
@@ -131,47 +137,67 @@ def test_a_route_without_await_gets_an_error_that_names_it(client):
         model = Note
         schema = NoteSchema
 
-        @fr.get("/forgot/{id}")
-        async def forgot(self, id: int) -> ViewResponse:
-            return self.to_single_response(await self.get_one(id))  # type: ignore[return-value]
+        @fr.get("/plain")
+        def plain(self) -> ViewResponse:
+            with pytest.raises(RuntimeError, match="no running event loop"):
+                asyncio.get_running_loop()
+            note = Note(text="a")
+            note.id = 1
+            return note
 
-    create_tables()
-    client.post("/notes/", json={"text": "a"})
-
-    with pytest.raises(TypeError, match=r"NoteView\.forgot returned a coroutine"):
-        client.get("/notes/forgot/1")
+    assert client.get("/notes/plain").json()["text"] == "a"
 
 
-@pytest.mark.parametrize("name", ["to_single_response", "to_list_response"])
-def test_a_plain_def_override_on_an_async_view_fails(name):
+def test_a_view_that_subclasses_base_rest_view_has_the_sync_methods(client):
     Note, NoteSchema = _note_model()
 
-    def method(self, value):
-        return value
+    @fr.include_view(client.app)
+    class NoteView(fr.views.BaseRestView):
+        prefix = "/notes"
+        model = Note
+        schema = NoteSchema
 
-    with pytest.raises(
-        RestlyConfigurationError,
-        match=f"must be 'async def {name}'|must be 'async def' on an async view",
-    ):
-        type(
-            "NoteView",
-            (fr.AsyncRestView,),
-            {"prefix": "/notes", "model": Note, "schema": NoteSchema, name: method},
-        )
+        def _note(self):
+            note = Note(text="a")
+            note.id = 1
+            return note
+
+        @fr.get("/one")
+        async def one(self) -> ViewResponse:
+            return self._note()
+
+        @fr.get("/called")
+        def called(self) -> ViewResponse:
+            return self.to_single_response(self._note())
+
+        @fr.get("/list")
+        def list_route(self) -> ViewListResponse:
+            return fr.views.ListResult([self._note()], 1, None)
+
+    note = {"id": 1, "text": "a", "total": 0}
+    assert client.get("/notes/one").json() == note
+    assert client.get("/notes/called").json() == note
+    assert client.get("/notes/list").json()["data"] == [note]
 
 
-@pytest.mark.parametrize("name", ["to_single_response", "to_list_response"])
-def test_an_async_override_on_a_sync_view_fails(name):
+@pytest.mark.parametrize("base", [fr.RestView, fr.AsyncRestView])
+@pytest.mark.parametrize("declared", ["annotation", "response_model"])
+def test_a_route_that_yields_rows_cannot_declare_one_response(base, declared):
+    """FastAPI does not filter the items of such a route, so a ``WriteOnly``
+    column would go out."""
     Note, NoteSchema = _note_model()
+    in_decorator = declared == "response_model"
 
-    async def method(self, value):
-        return value
+    class NoteView(base):
+        prefix = "/notes"
+        model = Note
+        schema = NoteSchema
+
+        @fr.get("/all", **({"response_model": ViewResponse} if in_decorator else {}))
+        def all(self) -> Iterable[Any] if in_decorator else list[ViewResponse]:
+            yield Note(text="a")
 
     with pytest.raises(
-        RestlyConfigurationError, match="a sync view calls it without await"
+        RestlyConfigurationError, match=r"NoteView\.all yields its rows"
     ):
-        type(
-            "NoteView",
-            (fr.RestView,),
-            {"prefix": "/notes", "model": Note, "schema": NoteSchema, name: method},
-        )
+        fr.include_view(FastAPI(), NoteView)

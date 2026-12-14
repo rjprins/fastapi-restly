@@ -399,8 +399,10 @@ attributes of the object and validates them with Pydantic. It runs for each
 row that a route returns, and for each item of a list.
 
 On an {class}`fr.AsyncRestView <fastapi_restly.views.AsyncRestView>`, it is
-`async def`, so an override can await. Override it with `async def`, and a
-route that calls it writes `await self.to_single_response(obj)`. On a
+`async def`, so an override can await, for example to read a value from the
+database. In a list, that query runs once for each row. Override it with
+`async def`. A route that calls it is also `async def`, and writes
+`await self.to_single_response(obj)`. On a
 {class}`fr.RestView <fastapi_restly.views.RestView>`, it is a plain `def`. The
 same holds for
 {meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>`.
