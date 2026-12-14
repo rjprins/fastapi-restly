@@ -14,8 +14,11 @@ marked "Silent" gives no error when you miss it.
 
 1. A view with a model must set `schema`. Add
    `schema = fr.schemas.ALL_COLUMNS` to a view without one, and Restly
-   generates the schema from the model, as before. The error for a view
-   without a schema lists the columns that a client can then read and write.
+   generates the schema from the model, as before. Add it to the class that
+   sets `model`, also when that is a base view. On a subclass, it replaces a
+   `response_schema` that the base view sets, and the response then shows
+   every column. The error for a view without a schema names the class, and
+   lists the columns that a client can then read and write.
    For a model with a column that a client must not see or set, such as a
    password hash or a role, write a schema class.
 2. A view with `fr.schemas.ALL_COLUMNS` fails when it registers, if a foreign
@@ -37,7 +40,13 @@ marked "Silent" gives no error when you miss it.
    that sets `archived` on a view that hides archived rows. For a route that
    moves a row out of the scope on purpose, pass a scope to the handler:
    `handle_update(id, data, scope=...)`, or `scope=fr.clauses.UNSCOPED`. A
-   delete and a `write_action` block are not checked.
+   delete and a `write_action` block are not checked. The check also reads
+   the values of the scope, such as `Current.user_id`, so bind them on the
+   write routes too: without a value, the request fails with `LookupError`. A
+   route without a caller, such as a sign-up, passes
+   `scope=fr.clauses.UNSCOPED`. The check runs before `before_action_commit`.
+   So add a row that the scope reads, such as the first member of a project,
+   in `create`.
 5. Silent: a create or an update runs one more `SELECT`, of the primary key
    through the scope. A test that counts statements counts one more. A test
    that creates a hidden row through `POST` needs another way to create it,
@@ -46,9 +55,19 @@ marked "Silent" gives no error when you miss it.
    `async def`. Write an override with `async def`, and call
    `await super().to_single_response(obj)` in it. A plain `def` override fails
    when Python creates the class. A route that calls these methods writes
-   `await self.to_single_response(obj)`. Without `await`, the request fails
-   with a `TypeError` that names the route. A sync `fr.RestView` does not
-   change.
+   `await self.to_single_response(obj)`, so a plain `def` route that calls one
+   becomes `async def`. Without `await`, the request fails, and Python warns
+   that the coroutine was never awaited. A sync `fr.RestView` does not change.
+7. A method of a view, or of a mixin of a view, must be `async def` where
+   Restly awaits the method that it replaces, and a plain `def` where it does
+   not. Another kind now fails when Python creates the class, and the error
+   says what to write. Before, an `async def authorize` on an `fr.RestView`
+   refused nothing, and an `async def delete` there deleted nothing. The
+   methods of your routes may have either kind.
+8. A route that yields its rows fails when the view registers if it declares
+   the response with `response_model=ViewResponse` or as
+   `list[ViewResponse]`. Declare `-> AsyncIterable[ViewResponse]`, or
+   `-> Iterable[ViewResponse]` for a plain `def`.
 
 ### Added
 
@@ -70,6 +89,9 @@ marked "Silent" gives no error when you miss it.
 - On an update, Restly does not check a `MustExist` id that the row already
   has. So a client that sends a whole row back, as react-admin does, can save
   a row whose foreign key names a row that a scope hides by now.
+- Every method that Restly calls must have the right kind, `async def` or
+  `def`. Before, Restly checked this only for `apply_list_params`,
+  `apply_filters`, `where_id` and `not_found`.
 
 ### Fixed
 
@@ -88,6 +110,10 @@ marked "Silent" gives no error when you miss it.
 - A generated schema checks a foreign key. Before, with a tenant rule on the
   session, a client could create a row under a parent of another tenant, or
   move a row there.
+- On a sync `fr.RestView`, an `async def authorize` refused no request, and
+  Python only wrote a warning to the log. Now the view class fails.
+- A route that yields rows and has `response_model=ViewResponse` sent the
+  `WriteOnly` columns too. Now the view does not register.
 - A create or an update cannot put a row outside the scope of its view.
   Before, a client could create a document for another owner, or give one
   away.

@@ -137,18 +137,31 @@ class Item(Base):
     )
 ```
 
-Now every read through `Item.comments` leaves out the deleted comments, in
-the embedded list and in a list of ids such as `list[fr.IDRef[Comment]]`. A
-relationship to one row, such as `owner`, works in the same way. Its field is
-`null` when its row is hidden, and a filter or a sort through it, such as
-`?owner.name=x`, does not find the hidden row.
+Now every read through `Item.comments` leaves out the deleted comments. With
+`viewonly=True`, SQLAlchemy never writes through the relationship. So mark
+the field as `ReadOnly` in the schema, also when it is a list of ids:
+
+```python
+class ItemSchema(fr.IDSchema):
+    ...
+    comments: fr.ReadOnly[list[fr.IDRef[Comment]]]
+```
+
+Without `ReadOnly`, a client can send the list, and gets a `200`, but Restly
+saves no change to it.
+
+A relationship to one row, such as `owner`, works in the same way. Its field
+is `null` when its row is hidden, and a filter or a sort through it, such as
+`?owner.name=x`, does not find the hidden row. To let a client change the
+owner, add the foreign key column to the schema:
+`owner_id: fr.MustExist[int, User]`.
 
 :::{admonition} Details
 :class: details
 
-- `viewonly=True` makes SQLAlchemy read through the relationship, and never
-  write through it. A cascade, such as a delete of the item that deletes all
-  of its comments, then needs a second relationship without the condition:
+- A cascade, such as a delete of the item that deletes all of its comments,
+  does not work through a `viewonly` relationship. It needs a second
+  relationship without the condition:
   `all_comments: Mapped[list["Comment"]] = relationship(cascade="all, delete-orphan")`.
 - Only a clause without a context member can go into a relationship. A clause
   that reads `Current.user_id`, for example, makes the load fail. A rule that
@@ -504,9 +517,16 @@ and bring it back.
 - A restore route or an archive route with `write_action` can move a row out
   of the scope, as in [Read other rows on one route](#per-read-scope).
 - A change that `before_action_commit` makes to the row comes after the
-  check.
-- `scope=fr.clauses.UNSCOPED` on `handle_create` lets a view create a row
-  that its own scope hides, such as a comment that waits for approval:
+  check. A new row that the scope reads must exist before the check. For
+  example, the scope shows the projects that the caller is a member of. Then
+  add the first member in `create`, not in `before_action_commit`.
+- The check reads the values of the scope, such as `Current.user_id`. So bind
+  them on the write routes too. Without a value, the request fails with
+  `LookupError`.
+- `scope=fr.clauses.UNSCOPED` on `handle_create` lets a route create a row
+  that the scope of the view hides, such as a comment that waits for
+  approval. It also serves a route without a caller, such as a sign-up on a
+  view that shows each user only their own account:
   `await self.handle_create(data, scope=fr.clauses.UNSCOPED)`.
 - `scope=` on `handle_delete` only changes the load. A route that removes a
   row from the trash passes the trash:
@@ -533,6 +553,12 @@ whole group reads a cookbook, and only the household that owns it may change
 it. `Current` has a `group_id` and a `household_id`:
 
 ```python
+class CookbookSchema(fr.IDSchema):
+    title: str
+    group_id: fr.ReadOnly[int]
+    household_id: fr.ReadOnly[int]
+
+
 @fr.include_view(app)
 class CookbookView(fr.AsyncRestView):
     prefix = "/cookbooks"
@@ -547,12 +573,18 @@ class CookbookView(fr.AsyncRestView):
             raise fr.exc.Forbidden("Only its household can change a cookbook")
 ```
 
+`authorize` sees the row before the change. So the two owner columns are
+`ReadOnly`, and the server sets them with a column default; see
+[Stamp the fields the server owns](#server-stamped-fields). If a client could
+send `household_id`, a household could give its cookbook to another
+household, or create one for another household.
+
 :::{admonition} Details
 :class: details
 
-`authorize` sees the row before the change. So with a writable
-`household_id`, a household could give its cookbook to another household.
-To check the row after the change too, pass a scope to the write handler:
+When a client must send `household_id`, check the row after the change too.
+Pass a scope to the write handlers. This is the `PATCH`; `create_endpoint`
+passes the same scope to `handle_create`:
 
 ```python
 in_group = fr.where_clause(Cookbook.group_id == Current.group_id)

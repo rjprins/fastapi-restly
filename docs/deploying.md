@@ -357,7 +357,11 @@ Access works differently: the rules for what a client may see or change are
 just as strict for an internal API as for a public one. A client reads and
 changes only the columns of the view's [schema](#write-or-generate) and the
 rows of its [scope](scopes.md). A create or an update
-[cannot put a row outside that scope](#write-scope-check).
+[cannot put a row outside that scope](#write-scope-check). Two things are
+outside this rule, so check them yourself. A row that a response embeds
+[does not follow the scope of its model](#scope-not-reached). And Restly does
+not check the rows that your own code writes, such as in a `write_action`
+block, against the scope.
 
 Restly does not limit how many requests a client sends. Put rate limits,
 timeouts and a maximum body size in the proxy in front of the app, and a
