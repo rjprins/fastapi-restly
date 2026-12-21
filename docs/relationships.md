@@ -149,8 +149,9 @@ field and the id:
   check a `MustExist` id that the row already has. So a client that sends a
   whole row back, as react-admin does, can save it, also when a scope hides
   the referenced row by now. Restly always checks an id that the row does
-  not have yet, an id in a `WriteOnly` field, an `IDRef`, an `IDSchema`, and
-  the data of a `write_action`.
+  not have yet, an id in a field that the response of the view does not
+  show, such as a `WriteOnly` field, an `IDRef`, an `IDSchema`, and the data
+  of a `write_action`.
 - The check does not autoflush, so it never writes an object that your code
   is still building. So it also does not find a row that your code added
   and did not flush yet. Call `flush()` first for such a row.

@@ -661,11 +661,17 @@ def _with_view_response(
     if streams:
         # FastAPI does not filter the items here, so a WriteOnly column of a
         # row would go out.
+        remove = (
+            ", and remove response_model" if "response_model" in route_kwargs else ""
+        )
         raise RestlyConfigurationError(
             f"{view_cls.__name__}.{getattr(function, '__name__', 'route')} yields "
             "its rows, so its response is a stream. Declare the type of one item "
             "in the return annotation: 'AsyncIterable[ViewResponse]', or "
-            "'Iterable[ViewResponse]' for a plain 'def'. Remove response_model."
+            f"'Iterable[ViewResponse]' for a plain 'def'{remove}. FastAPI "
+            "filters the items of a stream only from version 0.141 on: an older "
+            "FastAPI sends every attribute of the row, also a WriteOnly column. "
+            "There, return a list in place of a stream."
         )
     if response_model is not None:
         route_kwargs = {**route_kwargs, "response_model": response_model}

@@ -58,16 +58,21 @@ marked "Silent" gives no error when you miss it.
    `await self.to_single_response(obj)`, so a plain `def` route that calls one
    becomes `async def`. Without `await`, the request fails, and Python warns
    that the coroutine was never awaited. A sync `fr.RestView` does not change.
-7. A method of a view, or of a mixin of a view, must be `async def` where
-   Restly awaits the method that it replaces, and a plain `def` where it does
-   not. Another kind now fails when Python creates the class, and the error
+7. A method of an `fr.RestView` or an `fr.AsyncRestView`, or of a mixin of
+   one, must be `async def` where Restly awaits the method that it replaces,
+   and a plain `def` where it does not. Another kind now fails when Python creates the class, and the error
    says what to write. Before, an `async def authorize` on an `fr.RestView`
    refused nothing, and an `async def delete` there deleted nothing. The
-   methods of your routes may have either kind.
+   methods of your routes may have either kind. A mixin that a sync and an
+   async view share, and that overrides such a method, now needs two
+   versions: one for each kind of view.
 8. A route that yields its rows fails when the view registers if it declares
    the response with `response_model=ViewResponse` or as
    `list[ViewResponse]`. Declare `-> AsyncIterable[ViewResponse]`, or
-   `-> Iterable[ViewResponse]` for a plain `def`.
+   `-> Iterable[ViewResponse]` for a plain `def`. FastAPI filters the items
+   of a stream only from version 0.141 on. An older FastAPI sends every
+   attribute of the row, also a `WriteOnly` column, so there, return a list
+   in place of a stream.
 
 ### Added
 
@@ -88,9 +93,10 @@ marked "Silent" gives no error when you miss it.
   the database.
 - On an update, Restly does not check a `MustExist` id that the row already
   has. So a client that sends a whole row back, as react-admin does, can save
-  a row whose foreign key names a row that a scope hides by now.
-- Every method that Restly calls must have the right kind, `async def` or
-  `def`. Before, Restly checked this only for `apply_list_params`,
+  a row whose foreign key names a row that a scope hides by now. This holds
+  only for a field that the response of the view shows.
+- Every method of an `fr.RestView` or an `fr.AsyncRestView` that Restly
+  calls must have the right kind, `async def` or `def`. Before, Restly checked this only for `apply_list_params`,
   `apply_filters`, `where_id` and `not_found`.
 
 ### Fixed

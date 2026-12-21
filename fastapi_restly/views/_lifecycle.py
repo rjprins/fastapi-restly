@@ -544,6 +544,16 @@ async def _async_bracket(
         yield bracket
 
 
+def _shown_fields(host: Any) -> frozenset[str]:
+    """The fields of a row that the response of the view ``host`` shows.
+
+    An update skips the check of a ``MustExist`` id that the row already has
+    only in these fields. In another field, the skip would confirm an id that
+    the client cannot read.
+    """
+    return frozenset(type(host).response_schema.model_fields)
+
+
 @contextlib.asynccontextmanager
 async def _async_joined_bracket(
     host: AsyncWriteHost,
@@ -561,7 +571,9 @@ async def _async_joined_bracket(
     # only an update sends data for the row itself: the data of a
     # write_action can be for another row or another model
     stored = row if read_back is not None else None
-    checked = await _async_check_body_references(session, data, stored)
+    checked = await _async_check_body_references(
+        session, data, stored, _shown_fields(host)
+    )
     old = host.snapshot(row) if row is not None else None
     if not owner.change_began:
         await session.run_sync(owner.begin_savepoint)
@@ -627,7 +639,7 @@ def _joined_bracket(
     # only an update sends data for the row itself: the data of a
     # write_action can be for another row or another model
     stored = row if read_back is not None else None
-    checked = _check_body_references(session, data, stored)
+    checked = _check_body_references(session, data, stored, _shown_fields(host))
     old = host.snapshot(row) if row is not None else None
     owner.begin_savepoint(session)
     bracket = _Bracket(obj)

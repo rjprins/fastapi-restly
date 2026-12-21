@@ -199,5 +199,7 @@ def test_a_route_that_yields_rows_cannot_declare_one_response(base, declared):
 
     with pytest.raises(
         RestlyConfigurationError, match=r"NoteView\.all yields its rows"
-    ):
+    ) as raised:
         fr.include_view(FastAPI(), NoteView)
+    # the text names response_model only for a route that sets it
+    assert ("remove response_model" in str(raised.value)) == in_decorator

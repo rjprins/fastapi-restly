@@ -8,7 +8,7 @@ import sys
 import types
 import typing
 import weakref
-from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Mapping
 from collections.abc import Sequence as _AbcSequence
 from collections.abc import Set as _AbcSet
 from datetime import datetime
@@ -783,6 +783,22 @@ def _stored_value(stored: Any, name: str) -> Any:
     return getattr(state, "dict", {}).get(name, _NO_ROW)
 
 
+def _compared_row(
+    stored: Any, name: str, field_info: FieldInfo, shown: Collection[str] | None
+) -> Any:
+    """The row ``stored`` when an update may skip the ``MustExist`` field
+    ``name``, else ``None``.
+
+    The skip confirms an id that the row has. So a field that the client
+    cannot read is always checked: a ``WriteOnly`` field, and with ``shown``,
+    the names of the fields that the response shows, a field that is not in
+    it.
+    """
+    if _is_writeonly(field_info) or (shown is not None and name not in shown):
+        return None
+    return stored
+
+
 def _keeps_stored_id(stored: Any, name: str, id_: Any, listed: bool = False) -> bool:
     """Whether the ``MustExist`` field ``name`` of an update names an id that
     the row ``stored`` already has there: its value, or for a list of ids one
@@ -798,7 +814,9 @@ def _keeps_stored_id(stored: Any, name: str, id_: Any, listed: bool = False) -> 
     return value is not _NO_ROW and value == id_
 
 
-def _body_references(data: Any, stored: Any = None) -> list[_BodyReference]:
+def _body_references(
+    data: Any, stored: Any = None, shown: Collection[str] | None = None
+) -> list[_BodyReference]:
     """Every reference in ``data``, in the order of the fields.
 
     ``data`` is a schema object, or a list, tuple or dict of them. The walk
@@ -806,12 +824,12 @@ def _body_references(data: Any, stored: Any = None) -> list[_BodyReference]:
     an order line is found too. It reads only the fields that were set, and
     skips ``None``. With ``stored``, the row that an update changes, it also
     skips a ``MustExist`` id of ``data`` that the row already has; see
-    :func:`_keeps_stored_id`.
+    :func:`_keeps_stored_id` and, for ``shown``, :func:`_compared_row`.
     """
     references: list[_BodyReference] = []
     seen: set[int] = set()
     if isinstance(data, pydantic.BaseModel):
-        _collect_model_references(data, "", references, seen, stored)
+        _collect_model_references(data, "", references, seen, stored, shown)
     elif isinstance(data, (list, tuple)):
         for index, item in enumerate(data):
             _collect_value_references(item, f"[{index}]", references, seen)
@@ -832,6 +850,7 @@ def _collect_model_references(
     references: list[_BodyReference],
     seen: set[int],
     stored: Any = None,
+    shown: Collection[str] | None = None,
 ) -> None:
     if id(obj) in seen:
         return
@@ -852,9 +871,7 @@ def _collect_model_references(
         here = f"{path}.{public_name}" if path else public_name
         marker = _ref_exists_marker(field_info)
         listed = _listed_ref_exists_marker(field_info) if marker is None else None
-        # no response shows a WriteOnly id, so a client that sends it did not
-        # get it from the row, and a skipped check would confirm a guess
-        row = None if _is_writeonly(field_info) else stored
+        row = _compared_row(stored, name, field_info, shown)
         if marker is not None:
             if not _keeps_stored_id(row, name, value):
                 references.append(_BodyReference(here, marker.model, value, row=False))
@@ -988,7 +1005,10 @@ def _raise_for_missing_references(
 
 
 def _check_body_references(
-    session: SA_Session, data: Any, stored: Any = None
+    session: SA_Session,
+    data: Any,
+    stored: Any = None,
+    shown: Collection[str] | None = None,
 ) -> dict[tuple[type[Any], Any], Any]:
     """Check every reference in ``data``, and return what was found as
     ``{(model, id): row}``.
@@ -996,9 +1016,10 @@ def _check_body_references(
     One query per referenced model (in chunks for a long list). A reference
     to a row that the model's ``default_scope`` or the session hides is a
     miss, and raises ``NotFound`` (404) with the field and the id. ``stored``
-    is the row that an update changes; see :func:`_body_references`.
+    is the row that an update changes, and ``shown`` the fields that its
+    response shows; see :func:`_body_references`.
     """
-    references = _body_references(data, stored)
+    references = _body_references(data, stored, shown)
     found: dict[tuple[type[Any], Any], Any] = {}
     # the query must not write an object that the code is still building
     with session.no_autoflush:
@@ -1012,10 +1033,13 @@ def _check_body_references(
 
 
 async def _async_check_body_references(
-    session: SA_AsyncSession, data: Any, stored: Any = None
+    session: SA_AsyncSession,
+    data: Any,
+    stored: Any = None,
+    shown: Collection[str] | None = None,
 ) -> dict[tuple[type[Any], Any], Any]:
     """Async twin of :func:`_check_body_references`."""
-    references = _body_references(data, stored)
+    references = _body_references(data, stored, shown)
     found: dict[tuple[type[Any], Any], Any] = {}
     with session.no_autoflush:
         for model, (ids, rows) in _reference_lookups(references).items():
@@ -1270,7 +1294,7 @@ def _ref_exists_fields(
         if value is None:
             continue
         label = _client_name(field_name, field_info)
-        row = None if _is_writeonly(field_info) else stored
+        row = _compared_row(stored, field_name, field_info, None)
         marker = _ref_exists_marker(field_info)
         if marker is not None:
             if not _keeps_stored_id(row, field_name, value):

@@ -658,3 +658,69 @@ def test_write_action_checks_an_id_that_the_row_of_the_action_has(base, request)
     client.patch("/tickets/1", json={"title": "b", "agent_id": 1})
     # no response shows a WriteOnly id, so the check runs for it
     client.patch("/tickets/1", json={"backup_id": 1}, assert_status_code=404)
+
+
+@pytest.mark.parametrize("base", [fr.RestView, fr.AsyncRestView])
+def test_update_checks_an_id_that_the_response_does_not_show(base, request):
+    """An update skips the check of an id that the row already has only in a
+    field that the response shows. Else a client could learn the hidden id:
+    the stored one would answer 200, any other 404."""
+
+    class Agent(fr.IDMixin, SharedBase):
+        active: Mapped[bool]
+
+    class AgentClauses(fr.ClauseNamespace):
+        model = Agent
+        default_scope = fr.where_clause(Agent.active.is_(True))
+
+    class Ticket(fr.IDMixin, SharedBase):
+        title: Mapped[str]
+        agent_id: Mapped[int] = mapped_column(ForeignKey(Agent.id))
+        backup_id: Mapped[int] = mapped_column(ForeignKey(Agent.id))
+
+    class TicketSchema(fr.IDSchema):
+        title: str
+        agent_id: fr.MustExist[int, Agent]
+        backup_id: fr.MustExist[int, Agent]
+
+    class TicketPublic(fr.IDSchema):
+        title: str
+        agent_id: int
+
+    if base is fr.RestView:
+        engine, _ = request.getfixturevalue("sync_db")
+    else:
+        request.getfixturevalue("restly_client")
+        engine = None
+
+    app = FastAPI()
+
+    @fr.include_view(app)
+    class TicketView(base):
+        prefix = "/tickets"
+        model = Ticket
+        schema = TicketSchema
+        response_schema = TicketPublic
+
+    @fr.include_view(app)
+    class AgentView(base):
+        prefix = "/agents"
+        model = Agent
+        schema = fr.schemas.ALL_COLUMNS
+        scope = fr.clauses.UNSCOPED
+
+    if engine is None:
+        create_tables()
+    else:
+        SharedBase.metadata.create_all(engine)
+    client = RestlyTestClient(app)
+    client.post("/agents/", json={"active": True})
+    client.post("/agents/", json={"active": True})
+    client.post("/tickets/", json={"title": "a", "agent_id": 1, "backup_id": 1})
+    client.patch("/agents/1", json={"active": False})
+    client.patch("/agents/2", json={"active": False})
+
+    client.patch("/tickets/1", json={"backup_id": 1}, assert_status_code=404)
+    client.patch("/tickets/1", json={"backup_id": 2}, assert_status_code=404)
+    # the response shows agent_id, so the client may send it back
+    client.patch("/tickets/1", json={"title": "b", "agent_id": 1})
