@@ -13,6 +13,14 @@ reference types, and schema generation from SQLAlchemy models.
    :doc:`/schemas` describes schema bases, field markers, and
    aliases in prose.
 
+.. py:data:: fastapi_restly.schemas.ALL_COLUMNS
+
+   The value of ``schema`` for a view whose main schema Restly generates from
+   the model, with one field for each column:
+   ``schema = fr.schemas.ALL_COLUMNS``. A client can then read each column,
+   and write each column that :func:`derive_schema` does not mark
+   ``ReadOnly``. See :ref:`write-or-generate`.
+
 .. py:data:: fastapi_restly.schemas.ReadOnly
 
    Marks a field as excluded from generated create and update schemas.
@@ -27,4 +35,4 @@ reference types, and schema generation from SQLAlchemy models.
    :members:
    :undoc-members:
    :show-inheritance:
-   :exclude-members: readonly_marker, writeonly_marker, getattrs, rebase_with_model_config, set_schema_title, SQLAlchemyModel, get_read_only_fields, get_write_only_fields, create_model_with_optional_fields, create_model_without_read_only_fields, _async_resolve_ids_to_sqlalchemy_objects, convert_sqlalchemy_type_to_pydantic, get_model_fields, get_relationship_target_model, get_sqlalchemy_field_type, is_relationship_field
+   :exclude-members: ALL_COLUMNS, readonly_marker, writeonly_marker, getattrs, rebase_with_model_config, set_schema_title, SQLAlchemyModel, get_read_only_fields, get_write_only_fields, create_model_with_optional_fields, create_model_without_read_only_fields, _async_resolve_ids_to_sqlalchemy_objects, convert_sqlalchemy_type_to_pydantic, get_model_fields, get_relationship_target_model, get_sqlalchemy_field_type, is_relationship_field

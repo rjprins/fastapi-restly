@@ -588,7 +588,7 @@ class also takes a <a class="reference internal" href="api/views.html#fastapi_re
 <tbody>
 <tr class="row-even"><td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ClassVar[type[pydantic.BaseModel]]</span></code></p></td>
-<td><p>The view’s main schema. Restly derives the response, create and update schemas from it. If omitted, generated from <code class="docutils literal notranslate"><span class="pre">model</span></code>, such as <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code> for the model <code class="docutils literal notranslate"><span class="pre">User</span></code>.</p></td>
+<td><p>The view’s main schema. Restly derives the response, create and update schemas from it. A view must set it. With <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>, Restly generates it from <code class="docutils literal notranslate"><span class="pre">model</span></code>, such as <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code> for the model <code class="docutils literal notranslate"><span class="pre">User</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ClassVar[type[pydantic.BaseModel]]</span></code></p></td>
@@ -656,7 +656,7 @@ class also takes a <a class="reference internal" href="api/views.html#fastapi_re
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.scope" title="fastapi_restly.views.BaseRestView.scope"><code class="xref py py-attr docutils literal notranslate"><span class="pre">scope</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ClassVar[WhereClause</span> <span class="pre">|</span> <span class="pre">None]</span></code></p></td>
-<td><p>The clause every read applies, shared by <code class="docutils literal notranslate"><span class="pre">get_many</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, and <code class="docutils literal notranslate"><span class="pre">get_one</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> falls back to the model’s declared <code class="docutils literal notranslate"><span class="pre">default_scope</span></code>; <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads unscoped. See <a class="reference internal" href="scopes.html"><span class="std std-doc">Scopes</span></a>.</p></td>
+<td><p>The clause every read applies, shared by <code class="docutils literal notranslate"><span class="pre">get_many</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, and <code class="docutils literal notranslate"><span class="pre">get_one</span></code>. A create or an update cannot put a row outside it. <code class="docutils literal notranslate"><span class="pre">None</span></code> falls back to the model’s declared <code class="docutils literal notranslate"><span class="pre">default_scope</span></code>; <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads unscoped. See <a class="reference internal" href="scopes.html"><span class="std std-doc">Scopes</span></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.unknown_query_params" title="fastapi_restly.views.BaseRestView.unknown_query_params"><code class="xref py py-attr docutils literal notranslate"><span class="pre">unknown_query_params</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ClassVar[Literal[&quot;forbid&quot;,</span> <span class="pre">&quot;ignore&quot;]]</span></code></p></td>
@@ -825,11 +825,13 @@ attribute) and cross-cutting <strong>override points</strong> (<code class="docu
 cannot override them: a view class that defines one fails when Python creates
 the class.</p>
 <p>On <code class="docutils literal notranslate"><span class="pre">AsyncRestView</span></code>, the handlers, the loads, the business methods,
-<code class="docutils literal notranslate"><span class="pre">apply_list_params</span></code>, <code class="docutils literal notranslate"><span class="pre">apply_filters</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">authorize</span></code> and the
-transaction hooks are <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>. The response methods, <code class="docutils literal notranslate"><span class="pre">snapshot</span></code>,
-<code class="docutils literal notranslate"><span class="pre">select</span></code>, <code class="docutils literal notranslate"><span class="pre">where_id</span></code> and <code class="docutils literal notranslate"><span class="pre">get_loader_options</span></code> are plain <code class="docutils literal notranslate"><span class="pre">def</span></code>. <code class="docutils literal notranslate"><span class="pre">not_found</span></code>
-may be either. The two brackets are entered with <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">with</span></code>. Argument
-names are identical between variants.</p>
+<code class="docutils literal notranslate"><span class="pre">apply_list_params</span></code>, <code class="docutils literal notranslate"><span class="pre">apply_filters</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">authorize</span></code>, the
+transaction hooks, <code class="docutils literal notranslate"><span class="pre">to_single_response</span></code> and <code class="docutils literal notranslate"><span class="pre">to_list_response</span></code> are
+<code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>. <code class="docutils literal notranslate"><span class="pre">snapshot</span></code>, <code class="docutils literal notranslate"><span class="pre">select</span></code>, <code class="docutils literal notranslate"><span class="pre">where_id</span></code> and <code class="docutils literal notranslate"><span class="pre">get_loader_options</span></code> are
+plain <code class="docutils literal notranslate"><span class="pre">def</span></code>. <code class="docutils literal notranslate"><span class="pre">not_found</span></code>
+may be either. An override must have the same kind, or the view class fails
+when Python creates it. The two brackets are entered with <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">with</span></code>.
+Argument names are identical between variants.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Kind</p></th>
@@ -884,21 +886,21 @@ names are identical between variants.</p>
 </tr>
 <tr class="row-odd"><td><p>Handler</p></td>
 <td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_create" title="fastapi_restly.views.RestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create</span></code></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(data)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(data,</span> <span class="pre">*,</span> <span class="pre">scope=None)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Model</span></code></p></td>
-<td><p>Authorize, check the references, run <code class="docutils literal notranslate"><span class="pre">create</span></code>, then save what it returns and run the commit bracket. Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit</span></code>, return after the save but before the commit and the after-hook. You cannot override it.</p></td>
+<td><p>Authorize, check the references, run <code class="docutils literal notranslate"><span class="pre">create</span></code>, then save what it returns and run the commit bracket. After the save, <a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">check the scope</span></a>; <code class="docutils literal notranslate"><span class="pre">scope=</span></code> replaces the view scope for that check. Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit</span></code>, return after the save but before the commit and the after-hook. You cannot override it.</p></td>
 </tr>
 <tr class="row-even"><td><p>Handler</p></td>
 <td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_update" title="fastapi_restly.views.RestView.handle_update"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_update</span></code></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">data)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">data,</span> <span class="pre">*,</span> <span class="pre">scope=None)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Model</span></code></p></td>
-<td><p>Load, authorize, check the references, snapshot, run <code class="docutils literal notranslate"><span class="pre">update</span></code>, then save what it returns and run the commit bracket. <code class="docutils literal notranslate"><span class="pre">id</span></code> also takes a predicate, so an update by natural key runs the same bracket. Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit</span></code>, return after the save but before the commit and the after-hook. You cannot override it.</p></td>
+<td><p>Load, authorize, check the references, snapshot, run <code class="docutils literal notranslate"><span class="pre">update</span></code>, then save what it returns and run the commit bracket. After the save, <a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">check the scope</span></a>; <code class="docutils literal notranslate"><span class="pre">scope=</span></code> replaces the view scope for the load and for that check. <code class="docutils literal notranslate"><span class="pre">id</span></code> also takes a predicate, so an update by natural key runs the same bracket. Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit</span></code>, return after the save but before the commit and the after-hook. You cannot override it.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Handler</p></td>
 <td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_delete" title="fastapi_restly.views.RestView.handle_delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_delete</span></code></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(id)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">*,</span> <span class="pre">scope=None)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
-<td><p>Load, authorize, snapshot, run <code class="docutils literal notranslate"><span class="pre">delete</span></code>, then flush and run the commit bracket. <code class="docutils literal notranslate"><span class="pre">id</span></code> also takes a predicate. Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit</span></code>, return after the flush but before the commit and the after-hook. You cannot override it.</p></td>
+<td><p>Load, authorize, snapshot, run <code class="docutils literal notranslate"><span class="pre">delete</span></code>, then flush and run the commit bracket. <code class="docutils literal notranslate"><span class="pre">scope=</span></code> replaces the view scope for the load. <code class="docutils literal notranslate"><span class="pre">id</span></code> also takes a predicate. Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit</span></code>, return after the flush but before the commit and the after-hook. You cannot override it.</p></td>
 </tr>
 <tr class="row-even"><td><p>Custom-action bracket</p></td>
 <td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.write_action" title="fastapi_restly.views.RestView.write_action"><code class="xref py py-meth docutils literal notranslate"><span class="pre">write_action</span></code></a></p></td>
@@ -1015,13 +1017,13 @@ names are identical between variants.</p>
 <td><p>The loader options of every read: by default a <code class="docutils literal notranslate"><span class="pre">selectinload(...)</span></code> for each relationship the response schema names. <code class="docutils literal notranslate"><span class="pre">select()</span></code> applies them, and so does the reload after the save of a write. Override to load a relationship the response schema does not name, or a <code class="docutils literal notranslate"><span class="pre">query_expression</span></code> with <code class="docutils literal notranslate"><span class="pre">with_expression(...)</span></code>. See <a class="reference internal" href="relationships.html#relationship-loading"><span class="std std-ref">Return related objects in a response</span></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Override point</p></td>
-<td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a></p></td>
+<td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(obj)</span></code></p></td>
 <td><p>instance of <code class="docutils literal notranslate"><span class="pre">response_schema</span></code></p></td>
 <td><p>Validate and serialize one ORM object with Restly’s alias/reference/write-only handling. Override for custom projections or an intentional <code class="docutils literal notranslate"><span class="pre">model_construct()</span></code> fast path.</p></td>
 </tr>
 <tr class="row-even"><td><p>Override point</p></td>
-<td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_list_response" title="fastapi_restly.views.BaseRestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a></p></td>
+<td><p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(list_result)</span></code></p></td>
 <td><p>envelope model instance</p></td>
 <td><p>Build the list response body: an instance of <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code>. The page comes from <code class="docutils literal notranslate"><span class="pre">list_result.list_params</span></code>. To change the shape, set <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code> or the pagination’s <code class="docutils literal notranslate"><span class="pre">envelope</span></code>. A shape that Restly cannot fill needs <code class="docutils literal notranslate"><span class="pre">get_many_endpoint</span></code> replaced.</p></td>
@@ -1029,7 +1031,7 @@ names are identical between variants.</p>
 </tbody>
 </table>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">scope</span></code> argument of the loads and of <code class="docutils literal notranslate"><span class="pre">select</span></code> has the type
+<p>The <code class="docutils literal notranslate"><span class="pre">scope</span></code> argument of the handlers, the loads and <code class="docutils literal notranslate"><span class="pre">select</span></code> has the type
 <code class="docutils literal notranslate"><span class="pre">fr.views.ReadScope</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> resolves the view’s scope, a clause replaces it,
 and <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads unscoped.</p>
 </section>

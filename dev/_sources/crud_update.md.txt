@@ -24,10 +24,12 @@ each route: the endpoint method, the handler and the business method. For
       - {override}`update(obj, data) <fastapi_restly.views.RestView.update>`
         The business method: it changes the row.
       - Save: flush, and refresh the row.
+      - Read the row again through the [scope](#write-scope-check). A row
+        that the scope hides is a 403, and the write is undone.
       - {override}`before_action_commit("update", new=obj, old=old) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("update", new=obj, old=old) <fastapi_restly.views.RestView.after_action_commit>`
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response.
 :::
 
@@ -47,6 +49,7 @@ code than an override, and they also hold for the other routes.
 | The fields a client can send | [`fr.ReadOnly`](#readonly-and-writeonly) or [an update schema](#explicit-write-schemas) |
 | Check one value | [A validator](#validation) |
 | The rows a client can update | [`scope`](#view-scope) |
+| Keep an updated row in the scope | [`scope`](#write-scope-check) |
 | Who may update | [`authorize`](#authorize-gate) |
 | How the route finds the row | [`where_id`](#natural-key-route) |
 | A value that every write sets | [`onupdate` on the column](#write-path-values) |
@@ -74,6 +77,7 @@ from fastapi import HTTPException
 class EventView(fr.AsyncRestView):
     prefix = "/events"
     model = Event
+    schema = fr.schemas.ALL_COLUMNS
 
     async def update(self, obj, data):
         if obj.locked:
@@ -164,6 +168,7 @@ class ProductReplace(fr.BaseSchema):
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.put("/{id}")
     async def update_endpoint(self, id: IDType, data: ProductReplace) -> ViewResponse:
@@ -210,6 +215,7 @@ class UpdateMeRequest(fr.BaseSchema):
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = UserSchema
 
     @fr.patch("/me")
     async def update_me(self, data: UpdateMeRequest) -> ViewResponse:
@@ -223,7 +229,9 @@ class UserView(fr.AsyncRestView):
 `UpdateMeRequest` has only the fields `name` and `email`, so these routes
 cannot change other fields. The scope, `authorize`, your `update` and the
 commit run as on `PATCH /users/{id}`. `Current.user_id()` is the id of
-the caller; see [Request Context](context.md).
+the caller; see [Request Context](context.md). The handler also takes
+`scope=`, for a route that loads or saves a row outside the scope of the
+view; see [Keep a write inside the scope](#write-scope-check).
 
 A change that is more than new values for some fields, such as publishing a
 post, is an action of its own; see

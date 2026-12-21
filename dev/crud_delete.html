@@ -602,6 +602,7 @@ to delete an invoice that is paid:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">InvoiceView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/invoices"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Invoice</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">paid</span><span class="p">:</span>
@@ -657,11 +658,12 @@ and the commit still run. This view answers <code class="docutils literal notran
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="nd">@fr</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">"</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">delete_endpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">IDType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViewResponse</span><span class="p">:</span>
         <span class="n">obj</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>               <span class="c1"># load through the scope, or 404</span>
-        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>    <span class="c1"># the row as GET /{id} sends it</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># the row as GET /{id} sends it</span>
         <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">handle_delete</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>               <span class="c1"># authorize, delete, commit</span>
         <span class="k">return</span> <span class="n">response</span>
 </pre></div>
@@ -685,7 +687,9 @@ that picks the row:</p>
 </pre></div>
 </div>
 <p>The scope, <code class="docutils literal notranslate"><span class="pre">authorize</span></code>, your <code class="docutils literal notranslate"><span class="pre">delete</span></code> and the commit run as on
-<code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/users/{id}</span></code>. <code class="docutils literal notranslate"><span class="pre">fr.delete</span></code> answers <code class="docutils literal notranslate"><span class="pre">204</span></code>, as the default route does.</p>
+<code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/users/{id}</span></code>. <code class="docutils literal notranslate"><span class="pre">fr.delete</span></code> answers <code class="docutils literal notranslate"><span class="pre">204</span></code>, as the default route does.
+The handler also takes <code class="docutils literal notranslate"><span class="pre">scope=</span></code>, for a route that deletes a row that the
+scope of the view hides, such as a row in the trash.</p>
 </section>
 </section>
 

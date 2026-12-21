@@ -601,6 +601,7 @@ start:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncReactAdminView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>On the frontend, point <code class="docutils literal notranslate"><span class="pre">ra-data-simple-rest</span></code> at your API:</p>
@@ -712,6 +713,7 @@ rest on:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncReactAdminView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">apply_filters</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stmt</span><span class="p">,</span> <span class="n">list_params</span><span class="p">):</span>
         <span class="n">filters</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">list_params</span><span class="o">.</span><span class="n">filter</span> <span class="ow">or</span> <span class="p">{})</span>
@@ -800,6 +802,7 @@ requires the complete record, while <code class="docutils literal notranslate"><
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncReactAdminView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="nd">@fr</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="n">ProductReplace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViewResponse</span><span class="p">:</span>
@@ -890,6 +893,7 @@ of 50 for other views. To choose another value, set it in the view’s
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncReactAdminView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
     <span class="n">pagination</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">NumberedPagination</span><span class="p">(</span><span class="n">default_page_size</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -911,6 +915,7 @@ numbers. If another client needs a unit, override
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncReactAdminView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get_react_admin_range_unit</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"products"</span>
@@ -932,11 +937,13 @@ inherit from it, as
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">ReactAdminBase</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
 <span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CustomerView</span><span class="p">(</span><span class="n">ReactAdminBase</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/customers"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Customer</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 </section>
@@ -960,7 +967,7 @@ shows the three keys with the shape of their JSON, and an unknown key gets
 (<code class="docutils literal notranslate"><span class="pre">sort</span></code> and <code class="docutils literal notranslate"><span class="pre">range</span></code>), in
 <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.apply_filters" title="fastapi_restly.views.RestView.apply_filters"><code class="xref py py-meth docutils literal notranslate"><span class="pre">apply_filters</span></code></a>
 (<code class="docutils literal notranslate"><span class="pre">filter</span></code>) and in
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_list_response" title="fastapi_restly.views.BaseRestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a>
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a>
 (a plain array body and <code class="docutils literal notranslate"><span class="pre">Content-Range</span></code>). An override of these methods gets
 the same values: <code class="docutils literal notranslate"><span class="pre">sort</span></code> as <code class="docutils literal notranslate"><span class="pre">(&quot;name&quot;,</span> <span class="pre">&quot;DESC&quot;)</span></code>, <code class="docutils literal notranslate"><span class="pre">range</span></code> as <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">24)</span></code> and
 <code class="docutils literal notranslate"><span class="pre">filter</span></code> as a dict. These views do not use the list params that Restly

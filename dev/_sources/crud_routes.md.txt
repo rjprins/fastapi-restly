@@ -2,15 +2,19 @@
 
 {class}`AsyncRestView <fastapi_restly.views.AsyncRestView>` and
 {class}`RestView <fastapi_restly.views.RestView>` give one SQLAlchemy model
-five CRUD routes. A subclass sets the URL prefix and the model, and it can
-also set the schemas. {func}`include_view()
-<fastapi_restly.views.include_view>` registers the routes:
+five CRUD routes. A subclass sets the URL prefix, the model and the main
+schema. Here the schema is
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`: Restly
+generates it from the model, with a field for each column.
+{func}`include_view() <fastapi_restly.views.include_view>` registers the
+routes:
 
 ```python
 @fr.include_view(app)
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 `UserView` now serves requests to list, create, get, update and delete users
@@ -102,6 +106,7 @@ from sqlalchemy import ColumnElement
 class RecipeView(fr.AsyncRestView):
     prefix = "/recipes"
     model = Recipe
+    schema = fr.schemas.ALL_COLUMNS
     id_type = str
 
     def where_id(self, id: str) -> ColumnElement[bool]:
@@ -161,6 +166,7 @@ keep that name, set
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
     id_path_param = "user_id"
 ```
 
@@ -199,6 +205,7 @@ from fastapi_restly.views import IDType
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
     id_path_param = "user_id"
 
     @fr.get("/{id}/stats")
@@ -253,10 +260,12 @@ method**:
         relationships that the response shows, and any value that you add
         there. So the hooks and the response see the saved rows. Rows of other
         models are written, but not refreshed.
+      - Read the row again through the [scope](#write-scope-check). A row
+        that the scope hides is a 403, and the write is undone.
       - {override}`before_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.after_action_commit>`
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response of the object.
 :::
 
@@ -271,7 +280,7 @@ all five actions: `update_endpoint` calls `handle_update`, which calls
 - The **endpoint method**, `<verb>_endpoint`, is the method that FastAPI
   calls. It owns the HTTP contract: the route decorator, the parameters and
   the `response_model`. It returns the row, and Restly builds the response with
-  {meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`.
+  {meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`.
   To change one option of the route, such as the status code, use
   {func}`fr.modify_route <fastapi_restly.views.modify_route>`. Replace the method
   only when the change needs code. See
@@ -341,21 +350,23 @@ the old one. A business method that you call yourself, outside a handler or a
 (crud-model-and-schemas)=
 ## Set the model and the schemas
 
-A CRUD view sets two class attributes:
+A CRUD view sets three class attributes:
 
 - {attr}`prefix <fastapi_restly.views.View.prefix>`: the URL prefix of every
   route of the view.
 - {attr}`model <fastapi_restly.views.BaseRestView.model>`: the SQLAlchemy
   mapped class that the routes read and write.
+- {attr}`schema <fastapi_restly.views.BaseRestView.schema>`: the main schema,
+  a Pydantic class with the fields of the resource.
 
 Normal models built on SQLAlchemy's `DeclarativeBase` work. Restly's model
 defaults, {class}`fr.ModelDefaults <fastapi_restly.models.ModelDefaults>`, are
 optional; see [Models](models.md).
 
-If the view does not declare {attr}`schema
-<fastapi_restly.views.BaseRestView.schema>`, Restly generates the view's main
-schema from `model` when you register the view. From the main schema, it
-derives the create, update and response schemas:
+You write the main schema, or you set
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`, and
+Restly generates it from `model` when you register the view. From the main
+schema, Restly derives the create, update and response schemas:
 {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>`,
 {attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` and
 {attr}`response_schema <fastapi_restly.views.BaseRestView.response_schema>`.
@@ -454,8 +465,8 @@ with a body, write the method.
 `fr.modify_route` changes how a route is served, not what it sends. So
 `response_model` and the other `response_model_*` arguments raise an error.
 A route of the view builds its response with
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`
-or {meth}`to_list_response <fastapi_restly.views.BaseRestView.to_list_response>`.
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`
+or {meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>`.
 Another response model would skip that step, and the fields that it hides would
 go out. To change the response of the view, set `response_schema` or
 `list_response_schema`. To send another schema from one route, write the method,
@@ -518,6 +529,7 @@ To leave out a route that the view inherits, set its method to `None`:
 class UserView(fr.AsyncRestView):
     prefix = "/users"
     model = User
+    schema = fr.schemas.ALL_COLUMNS
     update_endpoint = None
     delete_endpoint = None
 ```
@@ -538,6 +550,7 @@ class ReadOnlyView(fr.AsyncRestView):
 class ProductView(ReadOnlyView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 `ProductView` only serves `GET /products` and `GET /products/{id}`.
@@ -551,6 +564,7 @@ it twice. Then the copy does not inherit the custom routes of `TagView`:
 ```python
 class TagBase(fr.AsyncRestView):
     model = Tag
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(app)
@@ -647,7 +661,7 @@ class DeleteReturnsObjectMixin:
     @fr.delete("/{id}", status_code=200)
     async def delete_endpoint(self, id: IDType) -> ViewResponse:
         obj = await self.get_one(id)
-        response = self.to_single_response(obj)
+        response = await self.to_single_response(obj)
         await self.handle_delete(id)
         return response
 
@@ -656,6 +670,7 @@ class DeleteReturnsObjectMixin:
 class ProductView(DeleteReturnsObjectMixin, fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 `IDType` and `ViewResponse` give each view that uses the mixin its own id

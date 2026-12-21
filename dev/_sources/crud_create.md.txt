@@ -20,10 +20,12 @@ each route: the endpoint method, the handler and the business method. For
       - {override}`create(data) <fastapi_restly.views.RestView.create>`
         The business method: it builds the object.
       - Save: add the object to the session, flush, and refresh it.
+      - Read the row again through the [scope](#write-scope-check). A row
+        that the scope hides is a 403, and the write is undone.
       - {override}`before_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.before_action_commit>`
       - Commit.
       - {override}`after_action_commit("create", new=obj, old=None) <fastapi_restly.views.RestView.after_action_commit>`
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response, with status 201.
 :::
 
@@ -42,6 +44,7 @@ code than an override, and they also hold for the other routes.
 |---|---|
 | The fields a client can send | [`fr.ReadOnly`](#readonly-and-writeonly) or [a create schema](#explicit-write-schemas) |
 | Check one value | [A validator](#validation) |
+| Keep a new row in the scope | [`scope`](#write-scope-check) |
 | Who may create | [`authorize`](#authorize-gate) |
 | A value that every write sets | [A column default](#write-path-values) |
 | What the create does | [`create`](#create-method) |
@@ -229,6 +232,7 @@ from fastapi_restly.views import ViewCreate, ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.post("/")
     async def create_endpoint(self, data: ViewCreate, response: Response) -> ViewResponse:
@@ -271,7 +275,9 @@ class UserView(fr.AsyncRestView):
 
 `authorize`, your `create` and the commit run as on `POST /users`. So with
 the `create` from [Change what the create does](#create-method), both routes
-store a hash of the password.
+store a hash of the password. The handler also takes `scope=`, for a route
+that creates a row that the scope of the view hides; see
+[Keep a write inside the scope](#write-scope-check).
 
 To create several rows in one action, such as an order with its lines, see
 [Add a custom action route](#custom-action-route).

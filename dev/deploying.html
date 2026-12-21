@@ -837,7 +837,14 @@ once. A dotted key joins another table, so dotted keys are off until the view
 turns them on. If you find a request that has no such limit, please report it
 as a bug.</p>
 <p>Access works differently: the rules for what a client may see or change are
-just as strict for an internal API as for a public one.</p>
+just as strict for an internal API as for a public one. A client reads and
+changes only the columns of the view’s <a class="reference internal" href="schemas.html#write-or-generate"><span class="std std-ref">schema</span></a> and the
+rows of its <a class="reference internal" href="scopes.html"><span class="std std-doc">scope</span></a>. A create or an update
+<a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">cannot put a row outside that scope</span></a>. Two things are
+outside this rule, so check them yourself. A row that a response embeds
+<a class="reference internal" href="scopes.html#scope-not-reached"><span class="std std-ref">does not follow the scope of its model</span></a>. And Restly does
+not check the rows that your own code writes, such as in a <code class="docutils literal notranslate"><span class="pre">write_action</span></code>
+block, against the scope.</p>
 <p>Restly does not limit how many requests a client sends. Put rate limits,
 timeouts and a maximum body size in the proxy in front of the app, and a
 statement timeout in the database. For a limit on one route, see

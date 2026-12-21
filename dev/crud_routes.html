@@ -540,12 +540,17 @@
 <h1>CRUD Routes<a class="headerlink" href="#crud-routes" title="Link to this heading">#</a></h1>
 <p><a class="reference internal" href="api/views.html#fastapi_restly.views.AsyncRestView" title="fastapi_restly.views.AsyncRestView"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncRestView</span></code></a> and
 <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView" title="fastapi_restly.views.RestView"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestView</span></code></a> give one SQLAlchemy model
-five CRUD routes. A subclass sets the URL prefix and the model, and it can
-also set the schemas. <a class="reference internal" href="api/views.html#fastapi_restly.views.include_view" title="fastapi_restly.views.include_view"><code class="xref py py-func docutils literal notranslate"><span class="pre">include_view()</span></code></a> registers the routes:</p>
+five CRUD routes. A subclass sets the URL prefix, the model and the main
+schema. Here the schema is
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ALL_COLUMNS" title="fastapi_restly.schemas.ALL_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code></a>: Restly
+generates it from the model, with a field for each column.
+<a class="reference internal" href="api/views.html#fastapi_restly.views.include_view" title="fastapi_restly.views.include_view"><code class="xref py py-func docutils literal notranslate"><span class="pre">include_view()</span></code></a> registers the
+routes:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">UserView</span></code> now serves requests to list, create, get, update and delete users
@@ -658,6 +663,7 @@ routes find the row by that value:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">RecipeView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/recipes"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Recipe</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
     <span class="n">id_type</span> <span class="o">=</span> <span class="nb">str</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">where_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ColumnElement</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
@@ -725,6 +731,7 @@ keep that name, set
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
     <span class="n">id_path_param</span> <span class="o">=</span> <span class="s2">"user_id"</span>
 </pre></div>
 </div>
@@ -758,6 +765,7 @@ annotated <a class="reference internal" href="api/views.html#fastapi_restly.view
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
     <span class="n">id_path_param</span> <span class="o">=</span> <span class="s2">"user_id"</span>
 
     <span class="nd">@fr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">/stats"</span><span class="p">)</span>
@@ -800,7 +808,8 @@ relationships that the response shows, and any value that you add
 there. So the hooks and the response see the saved rows. Rows of other
 models are written, but not refreshed.</p>
 </div>
-</details></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.before_action_commit" title="fastapi_restly.views.RestView.before_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li><li><span class="call-tree-step call-tree-words">Commit.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.after_action_commit" title="fastapi_restly.views.RestView.after_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">after_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li></ul></details></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response(obj)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The response of the object.</span></span></li></ul></details></li></ul></details></li></ul></div>
+</details></li><li><span class="call-tree-step call-tree-words">Read the row again through the <a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">scope</span></a>. A row
+that the scope hides is a 403, and the write is undone.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.before_action_commit" title="fastapi_restly.views.RestView.before_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li><li><span class="call-tree-step call-tree-words">Commit.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.after_action_commit" title="fastapi_restly.views.RestView.after_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">after_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li></ul></details></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response(obj)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The response of the object.</span></span></li></ul></details></li></ul></details></li></ul></div>
 <p>A method marked <em>override</em> is a method that you can override in your view.
 A step with an arrow opens and closes when you click it. The page of each
 route, such as <a class="reference internal" href="crud_create.html"><span class="std std-doc">Create</span></a>, shows the steps of that route.</p>
@@ -811,7 +820,7 @@ all five actions: <code class="docutils literal notranslate"><span class="pre">u
 <li><p>The <strong>endpoint method</strong>, <code class="docutils literal notranslate"><span class="pre">&lt;verb&gt;_endpoint</span></code>, is the method that FastAPI
 calls. It owns the HTTP contract: the route decorator, the parameters and
 the <code class="docutils literal notranslate"><span class="pre">response_model</span></code>. It returns the row, and Restly builds the response with
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>.
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>.
 To change one option of the route, such as the status code, use
 <a class="reference internal" href="api/views.html#fastapi_restly.views.modify_route" title="fastapi_restly.views.modify_route"><code class="xref py py-func docutils literal notranslate"><span class="pre">fr.modify_route</span></code></a>. Replace the method
 only when the change needs code. See
@@ -876,19 +885,22 @@ the old one. A business method that you call yourself, outside a handler or a
 </section>
 <section id="crud-model-and-schemas">
 <span id="set-the-model-and-the-schemas"></span><h2>Set the model and the schemas<a class="headerlink" href="#crud-model-and-schemas" title="Link to this heading">#</a></h2>
-<p>A CRUD view sets two class attributes:</p>
+<p>A CRUD view sets three class attributes:</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="api/views.html#fastapi_restly.views.View.prefix" title="fastapi_restly.views.View.prefix"><code class="xref py py-attr docutils literal notranslate"><span class="pre">prefix</span></code></a>: the URL prefix of every
 route of the view.</p></li>
 <li><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.model" title="fastapi_restly.views.BaseRestView.model"><code class="xref py py-attr docutils literal notranslate"><span class="pre">model</span></code></a>: the SQLAlchemy
 mapped class that the routes read and write.</p></li>
+<li><p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a>: the main schema,
+a Pydantic class with the fields of the resource.</p></li>
 </ul>
 <p>Normal models built on SQLAlchemy’s <code class="docutils literal notranslate"><span class="pre">DeclarativeBase</span></code> work. Restly’s model
 defaults, <a class="reference internal" href="api/models.html#fastapi_restly.models.ModelDefaults" title="fastapi_restly.models.ModelDefaults"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.ModelDefaults</span></code></a>, are
 optional; see <a class="reference internal" href="models.html"><span class="std std-doc">Models</span></a>.</p>
-<p>If the view does not declare <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a>, Restly generates the view’s main
-schema from <code class="docutils literal notranslate"><span class="pre">model</span></code> when you register the view. From the main schema, it
-derives the create, update and response schemas:
+<p>You write the main schema, or you set
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ALL_COLUMNS" title="fastapi_restly.schemas.ALL_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code></a>, and
+Restly generates it from <code class="docutils literal notranslate"><span class="pre">model</span></code> when you register the view. From the main
+schema, Restly derives the create, update and response schemas:
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.create_schema" title="fastapi_restly.views.BaseRestView.create_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">create_schema</span></code></a>,
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.update_schema" title="fastapi_restly.views.BaseRestView.update_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">update_schema</span></code></a> and
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a>.
@@ -1010,8 +1022,8 @@ with a body, write the method.</p>
 <p><code class="docutils literal notranslate"><span class="pre">fr.modify_route</span></code> changes how a route is served, not what it sends. So
 <code class="docutils literal notranslate"><span class="pre">response_model</span></code> and the other <code class="docutils literal notranslate"><span class="pre">response_model_*</span></code> arguments raise an error.
 A route of the view builds its response with
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>
-or <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_list_response" title="fastapi_restly.views.BaseRestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a>.
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>
+or <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a>.
 Another response model would skip that step, and the fields that it hides would
 go out. To change the response of the view, set <code class="docutils literal notranslate"><span class="pre">response_schema</span></code> or
 <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code>. To send another schema from one route, write the method,
@@ -1064,6 +1076,7 @@ Restly adds the <code class="docutils literal notranslate"><span class="pre">int
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
     <span class="n">update_endpoint</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">delete_endpoint</span> <span class="o">=</span> <span class="kc">None</span>
 </pre></div>
@@ -1081,6 +1094,7 @@ base view:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">ReadOnlyView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ProductView</span></code> only serves <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/products</span></code> and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/products/{id}</span></code>.</p>
@@ -1091,6 +1105,7 @@ view with custom routes, put the shared settings in a base view, and subclass
 it twice. Then the copy does not inherit the custom routes of <code class="docutils literal notranslate"><span class="pre">TagView</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">TagBase</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Tag</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
 
 <span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
@@ -1179,7 +1194,7 @@ mixin before the view class, so Python finds its method first:</p>
     <span class="nd">@fr</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">"</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">delete_endpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">IDType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViewResponse</span><span class="p">:</span>
         <span class="n">obj</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
-        <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
         <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">handle_delete</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">response</span>
 
@@ -1188,6 +1203,7 @@ mixin before the view class, so Python finds its method first:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">DeleteReturnsObjectMixin</span><span class="p">,</span> <span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">IDType</span></code> and <code class="docutils literal notranslate"><span class="pre">ViewResponse</span></code> give each view that uses the mixin its own id

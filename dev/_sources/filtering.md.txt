@@ -815,7 +815,8 @@ that can be `None` (`UserSchema | None`) works, and so do several steps
 (`list[UserSchema]`) does not work.
 
 A dotted filter joins the related table without that model's default scope;
-see [Scopes](#default-scope). Restly joins through SQL aliases. If you add a
+see [Rows that a scope does not reach](#scope-not-reached). Restly joins
+through SQL aliases. If you add a
 session rule with {func}`sqlalchemy.orm.with_loader_criteria`, set
 `include_aliases=True`, so the rule also covers these joins. See
 [Multi-Tenancy](#tenant-row-scoping).

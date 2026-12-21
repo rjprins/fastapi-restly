@@ -1265,7 +1265,8 @@ that can be <code class="docutils literal notranslate"><span class="pre">None</s
 <code class="docutils literal notranslate"><span class="pre">?blog.author.name=</span></code> needs <code class="docutils literal notranslate"><span class="pre">&quot;blog.*.*&quot;</span></code>. A list of nested schemas
 (<code class="docutils literal notranslate"><span class="pre">list[UserSchema]</span></code>) does not work.</p>
 <p>A dotted filter joins the related table without that model’s default scope;
-see <a class="reference internal" href="scopes.html#default-scope"><span class="std std-ref">Scopes</span></a>. Restly joins through SQL aliases. If you add a
+see <a class="reference internal" href="scopes.html#scope-not-reached"><span class="std std-ref">Rows that a scope does not reach</span></a>. Restly joins
+through SQL aliases. If you add a
 session rule with <a class="reference external" href="https://docs.sqlalchemy.org/en/20/orm/queryguide/api.html#sqlalchemy.orm.with_loader_criteria" title="(in SQLAlchemy v2.0)"><code class="xref py py-func docutils literal notranslate"><span class="pre">sqlalchemy.orm.with_loader_criteria()</span></code></a>, set
 <code class="docutils literal notranslate"><span class="pre">include_aliases=True</span></code>, so the rule also covers these joins. See
 <a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">Multi-Tenancy</span></a>.</p>

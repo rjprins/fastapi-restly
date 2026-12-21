@@ -410,6 +410,7 @@ class ArchiveView(fr.AsyncRestView):
 class ProjectView(ArchiveView):
     prefix = "/projects"
     model = Project
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 [Share behavior with base views](#share-behaviour-with-base-views) shows
@@ -534,12 +535,14 @@ class AuthenticatedView(fr.AsyncRestView):
 class InvoiceView(AuthenticatedView):
     prefix = "/invoices"
     model = Invoice
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(app)
 class CustomerView(AuthenticatedView):
     prefix = "/customers"
     model = Customer
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 Every route of `/invoices` and `/customers` now requires a login and binds
@@ -589,12 +592,14 @@ class OwnedView(fr.AsyncRestView):
 class NoteView(OwnedView):
     prefix = "/notes"
     model = Note
+    schema = NoteSchema
 
 
 @fr.include_view(app)
 class AlbumView(OwnedView):
     prefix = "/albums"
     model = Album
+    schema = AlbumSchema
 ```
 
 `NoteView` and `AlbumView` now run the same check. The owner check also
@@ -728,12 +733,14 @@ class ApiV1(fr.AsyncRestView):
 class UserView(ApiV1):
     prefix = "/users"     # becomes /api/v1/users
     model = User
+    schema = fr.schemas.ALL_COLUMNS
 
 
 @fr.include_view(app)
 class OrderView(ApiV1):
     prefix = "/orders"    # becomes /api/v1/orders
     model = Order
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 This works for any number of levels:
@@ -751,6 +758,7 @@ class V2Base(AdminBase):
 class ReportView(V2Base):
     prefix = "/reports"   # becomes /admin/v2/reports
     model = Report
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 A prefix can also contain a path parameter, such as `/projects/{project_id}`.

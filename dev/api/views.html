@@ -797,7 +797,7 @@ joins either.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.RestView.handle_create">
-<span class="sig-name descname"><span class="pre">handle_create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CreateSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.handle_create" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">handle_create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CreateSchemaT</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.handle_create" title="Link to this definition">#</a></dt>
 <dd><p>Create handler: <code class="docutils literal notranslate"><span class="pre">authorize</span></code>, the reference check, <code class="docutils literal notranslate"><span class="pre">create</span></code>, commit bracket.</p>
 <p>You cannot override it. Override <code class="docutils literal notranslate"><span class="pre">create</span></code> for the domain change,
 <code class="docutils literal notranslate"><span class="pre">authorize</span></code> for
@@ -808,16 +808,26 @@ it, flushes, refreshes it, and the hooks get it as <code class="docutils literal
 from a custom create route, and from inside
 <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code> to share one commit with other
 writes; it then returns after the save, before the commit.</p>
+<p>After the save, the handler reads the new row back through the scope
+of the view. When the scope hides the row, the handler raises
+<code class="docutils literal notranslate"><span class="pre">Forbidden</span></code> (403) and the write is undone: a create cannot make a
+row that its caller cannot read. The hooks do not run then.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">create</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>scope</strong> – a clause that replaces the view scope for this check,
+for a view that creates rows that its own scope hides, such as a
+comment that waits for approval. <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> checks
+no scope.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">create</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.RestView.handle_update">
-<span class="sig-name descname"><span class="pre">handle_update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">UpdateSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.handle_update" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">handle_update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">UpdateSchemaT</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.handle_update" title="Link to this definition">#</a></dt>
 <dd><p>Update handler: scoped load, then <code class="docutils literal notranslate"><span class="pre">update</span></code> in the commit bracket.</p>
 <p>You cannot override it, as with <a class="reference internal" href="#fastapi_restly.views.RestView.handle_create" title="fastapi_restly.views.RestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">update</span></code>
 receives the loaded
@@ -825,16 +835,25 @@ object, so the load, the 404, <code class="docutils literal notranslate"><span c
 stay here. <code class="docutils literal notranslate"><span class="pre">old</span></code> is the snapshot of the loaded row, and <code class="docutils literal notranslate"><span class="pre">new</span></code> is
 the object that <code class="docutils literal notranslate"><span class="pre">update</span></code> returns, after the save. Inside
 <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code> it returns before the commit.</p>
+<p>After the save, the handler reads the row back through the scope of
+the load. When the scope now hides the row, the handler raises
+<code class="docutils literal notranslate"><span class="pre">Forbidden</span></code> (403) and the write is undone: an update cannot move a
+row to where its caller cannot read it. The hooks do not run then.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">update</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>scope</strong> – a clause that replaces the view scope for this call:
+for the load before the change, and for the read after it.
+<code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads past the scope.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">update</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.RestView.handle_delete">
-<span class="sig-name descname"><span class="pre">handle_delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.handle_delete" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">handle_delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.handle_delete" title="Link to this definition">#</a></dt>
 <dd><p>Delete handler: scoped load, then <code class="docutils literal notranslate"><span class="pre">delete</span></code> in the commit bracket.</p>
 <p>You cannot override it, as with <a class="reference internal" href="#fastapi_restly.views.RestView.handle_create" title="fastapi_restly.views.RestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create()</span></code></a>. The loaded row
 is the subject.
@@ -843,6 +862,13 @@ timestamp in <code class="docutils literal notranslate"><span class="pre">delete
 <code class="docutils literal notranslate"><span class="pre">new</span></code>. An off-request follow-up runs in <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code>.
 Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code>, the change runs at once, and
 the after-hook waits for the outermost block to commit.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>scope</strong> – a clause that replaces the view scope for the load, such
+as the rows in the trash. <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads past the
+scope. A delete has no read after the change.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -1001,6 +1027,51 @@ the count, so a <code class="docutils literal notranslate"><span class="pre">jso
 of a <code class="docutils literal notranslate"><span class="pre">column_property</span></code> does not run for every row. A <code class="docutils literal notranslate"><span class="pre">stmt</span></code> that
 selects columns, not a model, counts its distinct rows. Override for
 estimated counts on huge tables.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="fastapi_restly.views.RestView.to_single_response">
+<span class="sig-name descname"><span class="pre">to_single_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ModelT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ResponseSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ResponseSchemaT</span></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.to_single_response" title="Link to this definition">#</a></dt>
+<dd><p>Serialize one ORM object to the view’s
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a>.</p>
+<p>By default the response schema is the main schema without its
+WriteOnly fields, named like <code class="docutils literal notranslate"><span class="pre">UserResponse</span></code>. An override may return
+an instance of another model, such as
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a>. Only the fields of
+the response schema go out. Restly copies the values of an instance of
+a subclass of the response schema, and of the main schema when Restly
+derived the response schema, without validating them again. It
+validates any other model into the response schema from its
+attributes.</p>
+<p>The view loads only the relationships that the response schema names.
+An override that builds the main schema from the ORM object also
+reads the relationships of its WriteOnly fields. On an async view that
+fails with <code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>: add them in
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.get_loader_options" title="fastapi_restly.views.BaseRestView.get_loader_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_loader_options()</span></code></a>, or
+build the response schema instead.</p>
+<p>It validates in lax mode, also for a strict class, so a strict
+<code class="docutils literal notranslate"><span class="pre">float</span></code> field reads the text <code class="docutils literal notranslate"><span class="pre">&quot;NaN&quot;</span></code> that a JSON column stores.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="fastapi_restly.views.RestView.to_list_response">
+<span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><span class="pre">ModelT</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.RestView.to_list_response" title="Link to this definition">#</a></dt>
+<dd><p>Build the list response body: an instance of
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.list_response_schema" title="fastapi_restly.views.BaseRestView.list_response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">list_response_schema</span></code></a>.</p>
+<p>It calls <a class="reference internal" href="#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response()</span></code></a> for each row. By default the class
+is the <code class="docutils literal notranslate"><span class="pre">envelope</span></code> of the view’s
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.pagination" title="fastapi_restly.views.BaseRestView.pagination"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pagination</span></code></a>: a
+<a class="reference internal" href="#fastapi_restly.views.NumberedEnvelope" title="fastapi_restly.views.NumberedEnvelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">NumberedEnvelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> plus
+<code class="docutils literal notranslate"><span class="pre">total_count</span></code> / <code class="docutils literal notranslate"><span class="pre">page</span></code> / <code class="docutils literal notranslate"><span class="pre">page_size</span></code> / <code class="docutils literal notranslate"><span class="pre">total_pages</span></code>), an
+<a class="reference internal" href="#fastapi_restly.views.OffsetEnvelope" title="fastapi_restly.views.OffsetEnvelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">OffsetEnvelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> plus
+<code class="docutils literal notranslate"><span class="pre">total_count</span></code> / <code class="docutils literal notranslate"><span class="pre">limit</span></code> / <code class="docutils literal notranslate"><span class="pre">offset</span></code>), or an
+<a class="reference internal" href="#fastapi_restly.views.Envelope" title="fastapi_restly.views.Envelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">Envelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> only) for a view without
+pagination. To change the shape, set <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code> or the
+pagination’s <code class="docutils literal notranslate"><span class="pre">envelope</span></code>. A list type, such as
+<code class="docutils literal notranslate"><span class="pre">list[UserSummary]</span></code>, gives a list without the page values. For a
+<code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header, see
+<a class="reference internal" href="#fastapi_restly.views.ReactAdminView" title="fastapi_restly.views.ReactAdminView"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReactAdminView</span></code></a>.</p>
+<p>The values of the page come from <code class="docutils literal notranslate"><span class="pre">list_result.list_params</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1304,7 +1375,7 @@ joins either.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.AsyncRestView.handle_create">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle_create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CreateSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.handle_create" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle_create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CreateSchemaT</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.handle_create" title="Link to this definition">#</a></dt>
 <dd><p>Create handler: <code class="docutils literal notranslate"><span class="pre">authorize</span></code>, the reference check, <code class="docutils literal notranslate"><span class="pre">create</span></code>, commit bracket.</p>
 <p>You cannot override it. Override <code class="docutils literal notranslate"><span class="pre">create</span></code> for the domain change,
 <code class="docutils literal notranslate"><span class="pre">authorize</span></code> for
@@ -1315,16 +1386,26 @@ it, flushes, refreshes it, and the hooks get it as <code class="docutils literal
 from a custom create route, and from inside
 <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code> to share one commit with other
 writes; it then returns after the save, before the commit.</p>
+<p>After the save, the handler reads the new row back through the scope
+of the view. When the scope hides the row, the handler raises
+<code class="docutils literal notranslate"><span class="pre">Forbidden</span></code> (403) and the write is undone: a create cannot make a
+row that its caller cannot read. The hooks do not run then.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">create</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>scope</strong> – a clause that replaces the view scope for this check,
+for a view that creates rows that its own scope hides, such as a
+comment that waits for approval. <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> checks
+no scope.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">create</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.AsyncRestView.handle_update">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle_update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">UpdateSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.handle_update" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle_update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">UpdateSchemaT</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ModelT</span></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.handle_update" title="Link to this definition">#</a></dt>
 <dd><p>Update handler: scoped load, then <code class="docutils literal notranslate"><span class="pre">update</span></code> in the commit bracket.</p>
 <p>You cannot override it, as with <a class="reference internal" href="#fastapi_restly.views.AsyncRestView.handle_create" title="fastapi_restly.views.AsyncRestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">update</span></code>
 receives the loaded
@@ -1332,16 +1413,25 @@ object, so the load, the 404, <code class="docutils literal notranslate"><span c
 stay here. <code class="docutils literal notranslate"><span class="pre">old</span></code> is the snapshot of the loaded row, and <code class="docutils literal notranslate"><span class="pre">new</span></code> is
 the object that <code class="docutils literal notranslate"><span class="pre">update</span></code> returns, after the save. Inside
 <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code> it returns before the commit.</p>
+<p>After the save, the handler reads the row back through the scope of
+the load. When the scope now hides the row, the handler raises
+<code class="docutils literal notranslate"><span class="pre">Forbidden</span></code> (403) and the write is undone: an update cannot move a
+row to where its caller cannot read it. The hooks do not run then.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">update</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>scope</strong> – a clause that replaces the view scope for this call:
+for the load before the change, and for the read after it.
+<code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads past the scope.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">update</span></code> returned <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.AsyncRestView.handle_delete">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle_delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.handle_delete" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle_delete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IdT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnElement" title="(in SQLAlchemy v2.0)"><span class="pre">ColumnElement</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.handle_delete" title="Link to this definition">#</a></dt>
 <dd><p>Delete handler: scoped load, then <code class="docutils literal notranslate"><span class="pre">delete</span></code> in the commit bracket.</p>
 <p>You cannot override it, as with <a class="reference internal" href="#fastapi_restly.views.AsyncRestView.handle_create" title="fastapi_restly.views.AsyncRestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create()</span></code></a>. The loaded row
 is the subject.
@@ -1350,6 +1440,13 @@ timestamp in <code class="docutils literal notranslate"><span class="pre">delete
 <code class="docutils literal notranslate"><span class="pre">new</span></code>. An off-request follow-up runs in <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code>.
 Inside <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code>, the change runs at once, and
 the after-hook waits for the outermost block to commit.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>scope</strong> – a clause that replaces the view scope for the load, such
+as the rows in the trash. <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads past the
+scope. A delete has no read after the change.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -1512,6 +1609,53 @@ estimated counts on huge tables.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="fastapi_restly.views.AsyncRestView.to_single_response">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">to_single_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ModelT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ResponseSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ResponseSchemaT</span></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.to_single_response" title="Link to this definition">#</a></dt>
+<dd><p>Serialize one ORM object to the view’s
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a>.</p>
+<p>Async: call it with <code class="docutils literal notranslate"><span class="pre">await</span></code>, and override it with <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>.
+By default the response schema is the main schema without its
+WriteOnly fields, named like <code class="docutils literal notranslate"><span class="pre">UserResponse</span></code>. An override may return
+an instance of another model, such as
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a>. Only the fields of
+the response schema go out. Restly copies the values of an instance of
+a subclass of the response schema, and of the main schema when Restly
+derived the response schema, without validating them again. It
+validates any other model into the response schema from its
+attributes.</p>
+<p>The view loads only the relationships that the response schema names.
+An override that builds the main schema from the ORM object also
+reads the relationships of its WriteOnly fields. On an async view that
+fails with <code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>: add them in
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.get_loader_options" title="fastapi_restly.views.BaseRestView.get_loader_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_loader_options()</span></code></a>, or
+build the response schema instead.</p>
+<p>It validates in lax mode, also for a strict class, so a strict
+<code class="docutils literal notranslate"><span class="pre">float</span></code> field reads the text <code class="docutils literal notranslate"><span class="pre">&quot;NaN&quot;</span></code> that a JSON column stores.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="fastapi_restly.views.AsyncRestView.to_list_response">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><span class="pre">ModelT</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.to_list_response" title="Link to this definition">#</a></dt>
+<dd><p>Build the list response body: an instance of
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.list_response_schema" title="fastapi_restly.views.BaseRestView.list_response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">list_response_schema</span></code></a>.</p>
+<p>Async, as <a class="reference internal" href="#fastapi_restly.views.AsyncRestView.to_single_response" title="fastapi_restly.views.AsyncRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response()</span></code></a> is: call it with <code class="docutils literal notranslate"><span class="pre">await</span></code>.
+It calls <a class="reference internal" href="#fastapi_restly.views.AsyncRestView.to_single_response" title="fastapi_restly.views.AsyncRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response()</span></code></a> for each row. By default the class
+is the <code class="docutils literal notranslate"><span class="pre">envelope</span></code> of the view’s
+<a class="reference internal" href="#fastapi_restly.views.BaseRestView.pagination" title="fastapi_restly.views.BaseRestView.pagination"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pagination</span></code></a>: a
+<a class="reference internal" href="#fastapi_restly.views.NumberedEnvelope" title="fastapi_restly.views.NumberedEnvelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">NumberedEnvelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> plus
+<code class="docutils literal notranslate"><span class="pre">total_count</span></code> / <code class="docutils literal notranslate"><span class="pre">page</span></code> / <code class="docutils literal notranslate"><span class="pre">page_size</span></code> / <code class="docutils literal notranslate"><span class="pre">total_pages</span></code>), an
+<a class="reference internal" href="#fastapi_restly.views.OffsetEnvelope" title="fastapi_restly.views.OffsetEnvelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">OffsetEnvelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> plus
+<code class="docutils literal notranslate"><span class="pre">total_count</span></code> / <code class="docutils literal notranslate"><span class="pre">limit</span></code> / <code class="docutils literal notranslate"><span class="pre">offset</span></code>), or an
+<a class="reference internal" href="#fastapi_restly.views.Envelope" title="fastapi_restly.views.Envelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">Envelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> only) for a view without
+pagination. To change the shape, set <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code> or the
+pagination’s <code class="docutils literal notranslate"><span class="pre">envelope</span></code>. A list type, such as
+<code class="docutils literal notranslate"><span class="pre">list[UserSummary]</span></code>, gives a list without the page values. For a
+<code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header, see
+<a class="reference internal" href="#fastapi_restly.views.ReactAdminView" title="fastapi_restly.views.ReactAdminView"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReactAdminView</span></code></a>.</p>
+<p>The values of the page come from <code class="docutils literal notranslate"><span class="pre">list_result.list_params</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.AsyncRestView.authorize">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">authorize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">action</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ModelT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncRestView.authorize" title="Link to this definition">#</a></dt>
 <dd><p>Decide whether the caller may do <code class="docutils literal notranslate"><span class="pre">action</span></code>. The default allows
@@ -1588,6 +1732,14 @@ the range.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="fastapi_restly.views.AsyncReactAdminView.to_list_response">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://fastapi.tiangolo.com/reference/response/#fastapi.Response" title="(in FastAPI v0.0.0)"><span class="pre">Response</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncReactAdminView.to_list_response" title="Link to this definition">#</a></dt>
+<dd><p>Build the react-admin list response: a JSON array with a
+<code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header. It awaits <code class="docutils literal notranslate"><span class="pre">to_single_response</span></code> for
+each row.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.AsyncReactAdminView.put">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.IDType" title="fastapi_restly.views.IDType"><span class="pre">IDType</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ViewUpdate" title="fastapi_restly.views.ViewUpdate"><span class="pre">ViewUpdate</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#fastapi_restly.views.ViewResponse" title="fastapi_restly.views.ViewResponse"><span class="pre">ViewResponse</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncReactAdminView.put" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">PUT</span> <span class="pre">/{id}</span></code> endpoint method, for react-admin’s <code class="docutils literal notranslate"><span class="pre">update</span></code>. It
@@ -1632,13 +1784,6 @@ page size when no <code class="docutils literal notranslate"><span class="pre">r
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="fastapi_restly.views.AsyncReactAdminView.to_list_response">
-<span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://fastapi.tiangolo.com/reference/response/#fastapi.Response" title="(in FastAPI v0.0.0)"><span class="pre">Response</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncReactAdminView.to_list_response" title="Link to this definition">#</a></dt>
-<dd><p>Build the react-admin list response: a JSON array with a
-<code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header.</p>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.AsyncReactAdminView.before_include_view">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">before_include_view</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.AsyncReactAdminView.before_include_view" title="Link to this definition">#</a></dt>
 <dd><p>Apply type annotations needed for FastAPI, before creating an APIRouter from
@@ -1677,6 +1822,14 @@ contract.</p>
 <span class="sig-name descname"><span class="pre">apply_filters</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stmt</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/selectable.html#sqlalchemy.sql.expression.Select" title="(in SQLAlchemy v2.0)"><span class="pre">Select</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">list_params</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.sqlalchemy.org/en/20/core/selectable.html#sqlalchemy.sql.expression.Select" title="(in SQLAlchemy v2.0)"><span class="pre">Select</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.ReactAdminView.apply_filters" title="Link to this definition">#</a></dt>
 <dd><p>Apply the react-admin <code class="docutils literal notranslate"><span class="pre">filter</span></code> to <code class="docutils literal notranslate"><span class="pre">stmt</span></code>, without the sort and
 the range.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="fastapi_restly.views.ReactAdminView.to_list_response">
+<span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://fastapi.tiangolo.com/reference/response/#fastapi.Response" title="(in FastAPI v0.0.0)"><span class="pre">Response</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.ReactAdminView.to_list_response" title="Link to this definition">#</a></dt>
+<dd><p>Build the react-admin list response: a JSON array with a
+<code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header. It calls <code class="docutils literal notranslate"><span class="pre">to_single_response</span></code> for
+each row.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1721,13 +1874,6 @@ page size when no <code class="docutils literal notranslate"><span class="pre">r
 <dt class="sig sig-object py" id="fastapi_restly.views.ReactAdminView.get_react_admin_range_unit">
 <span class="sig-name descname"><span class="pre">get_react_admin_range_unit</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.ReactAdminView.get_react_admin_range_unit" title="Link to this definition">#</a></dt>
 <dd><p>Return the unit string used in the Content-Range header.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="fastapi_restly.views.ReactAdminView.to_list_response">
-<span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://fastapi.tiangolo.com/reference/response/#fastapi.Response" title="(in FastAPI v0.0.0)"><span class="pre">Response</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.ReactAdminView.to_list_response" title="Link to this definition">#</a></dt>
-<dd><p>Build the react-admin list response: a JSON array with a
-<code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1792,9 +1938,11 @@ this class only to write a CRUD base class of your own.</p>
 <span class="sig-name descname"><span class="pre">schema</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#type" title="(in Python v3.15)"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(in Pydantic v0.0.0)"><span class="pre">BaseModel</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#fastapi_restly.views.BaseRestView.schema" title="Link to this definition">#</a></dt>
 <dd><p>The main schema: the Pydantic class that lists the fields of the
 resource. Restly builds <a class="reference internal" href="#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a>, <a class="reference internal" href="#fastapi_restly.views.BaseRestView.create_schema" title="fastapi_restly.views.BaseRestView.create_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">create_schema</span></code></a>
-and <a class="reference internal" href="#fastapi_restly.views.BaseRestView.update_schema" title="fastapi_restly.views.BaseRestView.update_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">update_schema</span></code></a> from it. When a view sets none, Restly
-generates it from <a class="reference internal" href="#fastapi_restly.views.BaseRestView.model" title="fastapi_restly.views.BaseRestView.model"><code class="xref py py-attr docutils literal notranslate"><span class="pre">model</span></code></a> with
-<a class="reference internal" href="schemas.html#fastapi_restly.schemas.derive_schema" title="fastapi_restly.schemas.derive_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_schema()</span></code></a>.</p>
+and <a class="reference internal" href="#fastapi_restly.views.BaseRestView.update_schema" title="fastapi_restly.views.BaseRestView.update_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">update_schema</span></code></a> from it. A view must set it. Set
+<a class="reference internal" href="schemas.html#fastapi_restly.schemas.ALL_COLUMNS" title="fastapi_restly.schemas.ALL_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code></a>,
+and Restly generates it from <a class="reference internal" href="#fastapi_restly.views.BaseRestView.model" title="fastapi_restly.views.BaseRestView.model"><code class="xref py py-attr docutils literal notranslate"><span class="pre">model</span></code></a> with
+<a class="reference internal" href="schemas.html#fastapi_restly.schemas.derive_schema" title="fastapi_restly.schemas.derive_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_schema()</span></code></a>: one field for each
+column.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -1856,7 +2004,8 @@ creates the view class.</p>
 <dt class="sig sig-object py" id="fastapi_restly.views.BaseRestView.scope">
 <span class="sig-name descname"><span class="pre">scope</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="clauses.html#fastapi_restly.clauses.WhereClause" title="fastapi_restly.clauses._runtime.WhereClause"><span class="pre">WhereClause</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#fastapi_restly.views.BaseRestView.scope" title="Link to this definition">#</a></dt>
 <dd><p>The clause every read on this view applies: list, count, and retrieve
-(a row outside it is 404). <code class="docutils literal notranslate"><span class="pre">None</span></code> (the default) falls back to the
+(a row outside it is 404). A create or an update cannot put a row
+outside it (403). <code class="docutils literal notranslate"><span class="pre">None</span></code> (the default) falls back to the
 model’s declared <code class="docutils literal notranslate"><span class="pre">default_scope</span></code>; <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> reads
 unscoped despite that default. Declaring a scope replaces the default,
 it does not stack on it; compose the replacement from the same leaves
@@ -2099,47 +2248,16 @@ page.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.BaseRestView.to_single_response">
-<span class="sig-name descname"><span class="pre">to_single_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ModelT</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ResponseSchemaT</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">ResponseSchemaT</span></span></span><a class="headerlink" href="#fastapi_restly.views.BaseRestView.to_single_response" title="Link to this definition">#</a></dt>
-<dd><p>Serialize one ORM object to the view’s <a class="reference internal" href="#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a>.</p>
-<p>By default the response schema is the main schema without its
-WriteOnly fields, named like <code class="docutils literal notranslate"><span class="pre">UserResponse</span></code>. An override may return
-an instance of another model, such as <a class="reference internal" href="#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a>. Only the fields
-of the response schema go out. Restly copies the values of an instance
-of a subclass of the response schema, and of <a class="reference internal" href="#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a> when
-Restly derived the response schema, without validating them again. It
-validates any other model into the response schema from its
-attributes.</p>
-<p>The view loads only the relationships that the response schema names.
-An override that builds <a class="reference internal" href="#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a> from the ORM object also reads
-the relationships of its WriteOnly fields. On an async view that fails
-with <code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>: add them in
-<a class="reference internal" href="#fastapi_restly.views.BaseRestView.get_loader_options" title="fastapi_restly.views.BaseRestView.get_loader_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_loader_options()</span></code></a>, or build the response schema
-instead.</p>
-<p>The ORM path below validates through the response schema, so a view’s
-main schema that declares a WriteOnly field the ORM object doesn’t carry
-(e.g. <code class="docutils literal notranslate"><span class="pre">password</span></code> backed by a <code class="docutils literal notranslate"><span class="pre">password_hash</span></code> column) doesn’t fail
-response validation. It validates in lax mode, also for a strict
-class, so a strict <code class="docutils literal notranslate"><span class="pre">float</span></code> field reads the text <code class="docutils literal notranslate"><span class="pre">&quot;NaN&quot;</span></code> that a
-JSON column stores.</p>
+<span class="sig-name descname"><span class="pre">to_single_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.BaseRestView.to_single_response" title="Link to this definition">#</a></dt>
+<dd><p>One object as the response schema; see
+<a class="reference internal" href="#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RestView.to_single_response</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="fastapi_restly.views.BaseRestView.to_list_response">
-<span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><span class="pre">ModelT</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.BaseRestView.to_list_response" title="Link to this definition">#</a></dt>
-<dd><p>Build the list response body: an instance of
-<a class="reference internal" href="#fastapi_restly.views.BaseRestView.list_response_schema" title="fastapi_restly.views.BaseRestView.list_response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">list_response_schema</span></code></a>.</p>
-<p>By default this class is the <code class="docutils literal notranslate"><span class="pre">envelope</span></code> of the view’s
-<a class="reference internal" href="#fastapi_restly.views.BaseRestView.pagination" title="fastapi_restly.views.BaseRestView.pagination"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pagination</span></code></a>: a <a class="reference internal" href="#fastapi_restly.views.NumberedEnvelope" title="fastapi_restly.views.NumberedEnvelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">NumberedEnvelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> plus
-<code class="docutils literal notranslate"><span class="pre">total_count</span></code> / <code class="docutils literal notranslate"><span class="pre">page</span></code> / <code class="docutils literal notranslate"><span class="pre">page_size</span></code> / <code class="docutils literal notranslate"><span class="pre">total_pages</span></code>), an
-<a class="reference internal" href="#fastapi_restly.views.OffsetEnvelope" title="fastapi_restly.views.OffsetEnvelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">OffsetEnvelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> plus <code class="docutils literal notranslate"><span class="pre">total_count</span></code> / <code class="docutils literal notranslate"><span class="pre">limit</span></code> /
-<code class="docutils literal notranslate"><span class="pre">offset</span></code>), or an <a class="reference internal" href="#fastapi_restly.views.Envelope" title="fastapi_restly.views.Envelope"><code class="xref py py-class docutils literal notranslate"><span class="pre">Envelope</span></code></a> (<code class="docutils literal notranslate"><span class="pre">data</span></code> only) for a view
-without pagination. To
-change the shape, set <a class="reference internal" href="#fastapi_restly.views.BaseRestView.list_response_schema" title="fastapi_restly.views.BaseRestView.list_response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">list_response_schema</span></code></a> or the pagination’s
-<code class="docutils literal notranslate"><span class="pre">envelope</span></code>. A list type, such as <code class="docutils literal notranslate"><span class="pre">list[UserSummary]</span></code>, gives a list
-without the page values. For a <code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header, see
-<a class="reference internal" href="#fastapi_restly.views.AsyncReactAdminView" title="fastapi_restly.views.AsyncReactAdminView"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncReactAdminView</span></code></a>: it overrides this method and sets
-<a class="reference internal" href="#fastapi_restly.views.BaseRestView.list_response_schema" title="fastapi_restly.views.BaseRestView.list_response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">list_response_schema</span></code></a> to match.</p>
-<p>The values of the page come from <code class="docutils literal notranslate"><span class="pre">list_result.list_params</span></code>.</p>
+<span class="sig-name descname"><span class="pre">to_list_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#fastapi_restly.views.ListResult" title="fastapi_restly.views._base.ListResult"><span class="pre">ListResult</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="headerlink" href="#fastapi_restly.views.BaseRestView.to_list_response" title="Link to this definition">#</a></dt>
+<dd><p>The list response; see
+<a class="reference internal" href="#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RestView.to_list_response</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2171,7 +2289,7 @@ are added to FastAPI.</p>
 <dd><p>Result returned by <code class="docutils literal notranslate"><span class="pre">get_many</span></code> before HTTP response formatting.</p>
 <p><code class="docutils literal notranslate"><span class="pre">total_count</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> for a list without pagination, which does not
 run the count query. <code class="docutils literal notranslate"><span class="pre">list_params</span></code> holds the list params that
-<code class="docutils literal notranslate"><span class="pre">get_many</span></code> received, so <a class="reference internal" href="#fastapi_restly.views.BaseRestView.to_list_response" title="fastapi_restly.views.BaseRestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseRestView.to_list_response()</span></code></a> can read
+<code class="docutils literal notranslate"><span class="pre">get_many</span></code> received, so <a class="reference internal" href="#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RestView.to_list_response</span></code></a> can read
 the page from them.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="fastapi_restly.views.ListResult.objects">
@@ -2192,7 +2310,7 @@ sends <code class="docutils literal notranslate"><span class="pre">None</span></
 <dt class="sig sig-object py" id="fastapi_restly.views.ListResult.list_params">
 <span class="sig-name descname"><span class="pre">list_params</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#fastapi_restly.views.ListResult.list_params" title="Link to this definition">#</a></dt>
 <dd><p>The list params that <code class="docutils literal notranslate"><span class="pre">get_many</span></code> received. Pass on the list params
-that you received: <a class="reference internal" href="#fastapi_restly.views.BaseRestView.to_list_response" title="fastapi_restly.views.BaseRestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseRestView.to_list_response()</span></code></a> reads the
+that you received: <a class="reference internal" href="#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RestView.to_list_response</span></code></a> reads the
 values of the page from them, and without them it reports the first
 page on every page.</p>
 </dd></dl>
@@ -2966,6 +3084,8 @@ change.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.apply_list_params"><code class="docutils literal notranslate"><span class="pre">RestView.apply_list_params()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.apply_filters"><code class="docutils literal notranslate"><span class="pre">RestView.apply_filters()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.count"><code class="docutils literal notranslate"><span class="pre">RestView.count()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.to_single_response"><code class="docutils literal notranslate"><span class="pre">RestView.to_single_response()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.to_list_response"><code class="docutils literal notranslate"><span class="pre">RestView.to_list_response()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.authorize"><code class="docutils literal notranslate"><span class="pre">RestView.authorize()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.before_action_commit"><code class="docutils literal notranslate"><span class="pre">RestView.before_action_commit()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.RestView.after_action_commit"><code class="docutils literal notranslate"><span class="pre">RestView.after_action_commit()</span></code></a></li>
@@ -2993,6 +3113,8 @@ change.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.apply_list_params"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.apply_list_params()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.apply_filters"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.apply_filters()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.count"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.count()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.to_single_response"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.to_single_response()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.to_list_response"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.to_list_response()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.authorize"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.authorize()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.before_action_commit"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.before_action_commit()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncRestView.after_action_commit"><code class="docutils literal notranslate"><span class="pre">AsyncRestView.after_action_commit()</span></code></a></li>
@@ -3002,12 +3124,12 @@ change.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.get_many_endpoint"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.get_many_endpoint()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.apply_list_params"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.apply_list_params()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.apply_filters"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.apply_filters()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.to_list_response"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.to_list_response()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.put"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.put()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.list_params_schema"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.list_params_schema</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.pagination"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.pagination</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.list_response_schema"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.list_response_schema</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.get_react_admin_range_unit"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.get_react_admin_range_unit()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.to_list_response"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.to_list_response()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.AsyncReactAdminView.before_include_view"><code class="docutils literal notranslate"><span class="pre">AsyncReactAdminView.before_include_view()</span></code></a></li>
 </ul>
 </li>
@@ -3015,12 +3137,12 @@ change.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.get_many_endpoint"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.get_many_endpoint()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.apply_list_params"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.apply_list_params()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.apply_filters"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.apply_filters()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.to_list_response"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.to_list_response()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.put"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.put()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.list_params_schema"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.list_params_schema</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.pagination"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.pagination</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.list_response_schema"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.list_response_schema</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.get_react_admin_range_unit"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.get_react_admin_range_unit()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.to_list_response"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.to_list_response()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.views.ReactAdminView.before_include_view"><code class="docutils literal notranslate"><span class="pre">ReactAdminView.before_include_view()</span></code></a></li>
 </ul>
 </li>

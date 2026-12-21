@@ -768,6 +768,7 @@ schemas work with any SQLAlchemy declarative model, dataclass or not:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">WorldView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/world"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">World</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>The view gives <code class="docutils literal notranslate"><span class="pre">World</span></code> the default CRUD routes and
@@ -942,9 +943,10 @@ and leave it out of any <a class="reference internal" href="schemas.html#explici
 request body. Restly sets each writable field that the constructor does not
 take after it builds the object. So without <code class="docutils literal notranslate"><span class="pre">fr.ReadOnly</span></code>, a client could
 choose the author, and the column default would not run. With <code class="docutils literal notranslate"><span class="pre">fr.ReadOnly</span></code>,
-the value always comes from <code class="docutils literal notranslate"><span class="pre">Current</span></code>. A view without a schema is safe: the
-<a class="reference internal" href="schemas.html#auto-generated-schemas"><span class="std std-ref">schema that Restly generates</span></a> marks each column with
-<code class="docutils literal notranslate"><span class="pre">init=False</span></code> as <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. With <code class="docutils literal notranslate"><span class="pre">fr.configure(warn_on_misuse=True)</span></code>, Restly
+the value always comes from <code class="docutils literal notranslate"><span class="pre">Current</span></code>. A view with <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>
+does not have this gap: the
+<a class="reference internal" href="schemas.html#auto-generated-schemas"><span class="std std-ref">schema that Restly generates</span></a> marks each column
+with <code class="docutils literal notranslate"><span class="pre">init=False</span></code> as <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. With <code class="docutils literal notranslate"><span class="pre">fr.configure(warn_on_misuse=True)</span></code>, Restly
 warns about a writable field on a column with <code class="docutils literal notranslate"><span class="pre">init=False</span></code> and a default, and
 about a writable relationship field whose foreign key is such a column.</p>
 <div class="details admonition">

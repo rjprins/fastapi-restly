@@ -151,8 +151,10 @@ model requires `project_id` in its constructor, and the create returns `500`.
 Keep the parent id out of every write schema of the nested view. If
 `TaskSchema` declared a writable `project_id`, the generated update schema
 would include it. An [explicit write schema](#explicit-write-schemas) writes
-every field it declares. In both cases, a `PATCH` request could move the task
-to a project that the URL never named, and the lookup would not check it.
+every field it declares. In both cases, a client could send another
+`project_id`. The scope of the view refuses that `PATCH` with 403; see
+[Keep a write inside the scope](#write-scope-check). But a field that the
+client must not set does not belong in the body.
 
 :::{admonition} Details
 :class: details

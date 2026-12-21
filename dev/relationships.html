@@ -666,7 +666,7 @@ request and in the response:</p>
 <p>On create and update, Restly checks that the <code class="docutils literal notranslate"><span class="pre">User</span></code> with id <code class="docutils literal notranslate"><span class="pre">1</span></code> exists. In
 your own code, such as <code class="docutils literal notranslate"><span class="pre">authorize</span></code>, <code class="docutils literal notranslate"><span class="pre">data.author_id</span></code> is a plain integer.</p>
 <p>The blog example runs the same pattern for the comments of a post, in
-<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/blog/blog/part1.py"><code class="docutils literal notranslate"><span class="pre">blog/part1.py</span></code></a>.</p>
+<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/blog/blog/main.py"><code class="docutils literal notranslate"><span class="pre">blog/main.py</span></code></a>.</p>
 </section>
 <section id="reference-exists">
 <span id="check-that-the-referenced-row-exists"></span><h2>Check that the referenced row exists<a class="headerlink" href="#reference-exists" title="Link to this heading">#</a></h2>
@@ -693,6 +693,13 @@ or <code class="docutils literal notranslate"><span class="pre">lines.k.product_
 <li><p>One query checks all the ids of one model. Restly checks only the fields
 that the client sent, and it skips a <code class="docutils literal notranslate"><span class="pre">null</span></code> value. In one write, Restly
 does not look up the same row twice.</p></li>
+<li><p>On an update, through <code class="docutils literal notranslate"><span class="pre">PATCH</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code> or <code class="docutils literal notranslate"><span class="pre">handle_update</span></code>, Restly does not
+check a <code class="docutils literal notranslate"><span class="pre">MustExist</span></code> id that the row already has. So a client that sends a
+whole row back, as react-admin does, can save it, also when a scope hides
+the referenced row by now. Restly always checks an id that the row does
+not have yet, an id in a field that the response of the view does not
+show, such as a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field, an <code class="docutils literal notranslate"><span class="pre">IDRef</span></code>, an <code class="docutils literal notranslate"><span class="pre">IDSchema</span></code>, and the data
+of a <code class="docutils literal notranslate"><span class="pre">write_action</span></code>.</p></li>
 <li><p>The check does not autoflush, so it never writes an object that your code
 is still building. So it also does not find a row that your code added
 and did not flush yet. Call <code class="docutils literal notranslate"><span class="pre">flush()</span></code> first for such a row.</p></li>
@@ -706,9 +713,14 @@ a script that builds objects with them is safe.</p></li>
 a value that your code sets in a <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block without <code class="docutils literal notranslate"><span class="pre">data=</span></code>. The
 foreign key in the database still refuses an id that does not exist.</p></li>
 <li><p>For another primary key type, name that type first:
-<code class="docutils literal notranslate"><span class="pre">fr.MustExist[UUID,</span> <span class="pre">Account]</span></code>. Restly does not take the model from the
-foreign key, because a schema can also write another model, and then the
-check would use the wrong table.</p></li>
+<code class="docutils literal notranslate"><span class="pre">fr.MustExist[UUID,</span> <span class="pre">Account]</span></code>. In a schema that you write, you name the
+model. Restly does not take it from the foreign key there, because a
+schema can also write another model, and then the check would use the
+wrong table.</p></li>
+<li><p>A schema that Restly generates, with <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>, belongs to
+one model. So there Restly takes the model from the foreign key, and uses
+<code class="docutils literal notranslate"><span class="pre">MustExist</span></code> for the column; see
+<a class="reference internal" href="schemas.html#auto-generated-schemas"><span class="std std-ref">How Restly generates a schema</span></a>.</p></li>
 </ul>
 </div>
 </section>
@@ -1079,7 +1091,7 @@ view load it first:</p>
     <span class="k">return</span> <span class="n">task_label</span>
 </pre></div>
 </div>
-<p><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">self.to_single_response(obj)</span></code></a>
+<p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">self.to_single_response(obj)</span></code></a>
 returns the response schema of the view, not this route’s class. Use it only
 when the route returns the view’s own response schema.</p>
 </div>
@@ -1112,6 +1124,9 @@ Mark them <code class="docutils literal notranslate"><span class="pre">fr.ReadOn
     <span class="n">comments</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">CommentSchema</span><span class="p">]]</span>
 </pre></div>
 </div>
+<p>Restly loads these rows through the relationship, so the
+<a class="reference internal" href="scopes.html#default-scope"><span class="std std-ref">scope</span></a> of <code class="docutils literal notranslate"><span class="pre">Comment</span></code> does not apply to them. See
+<a class="reference internal" href="scopes.html#scope-not-reached"><span class="std std-ref">Rows that a scope does not reach</span></a>.</p>
 <div class="details admonition">
 <p class="admonition-title">Details</p>
 <p>Nested schemas count too: if <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code> names a relationship of <code class="docutils literal notranslate"><span class="pre">User</span></code>, that
@@ -1140,7 +1155,7 @@ to build the related objects yourself.</p>
 <span id="load-a-relationship-that-the-response-does-not-name"></span><h3>Load a relationship that the response does not name<a class="headerlink" href="#eager-load-extra-relationships" title="Link to this heading">#</a></h3>
 <p>Some code needs a relationship that is not part of the response: a
 <code class="docutils literal notranslate"><span class="pre">&#64;property</span></code>, an <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code> hook, a value in
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>,
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>,
 or a custom read that would otherwise run one query per row. Override
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.get_loader_options" title="fastapi_restly.views.BaseRestView.get_loader_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_loader_options()</span></code></a>
 and add to its result:</p>

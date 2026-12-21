@@ -255,6 +255,7 @@ class World(AppBase):
 class WorldView(fr.AsyncRestView):
     prefix = "/world"
     model = World
+    schema = fr.schemas.ALL_COLUMNS
 ```
 
 The view gives `World` the default CRUD routes and
@@ -432,9 +433,10 @@ In a schema that you write, `init=False` does not protect the field from the
 request body. Restly sets each writable field that the constructor does not
 take after it builds the object. So without `fr.ReadOnly`, a client could
 choose the author, and the column default would not run. With `fr.ReadOnly`,
-the value always comes from `Current`. A view without a schema is safe: the
-[schema that Restly generates](#auto-generated-schemas) marks each column with
-`init=False` as `ReadOnly`. With `fr.configure(warn_on_misuse=True)`, Restly
+the value always comes from `Current`. A view with `fr.schemas.ALL_COLUMNS`
+does not have this gap: the
+[schema that Restly generates](#auto-generated-schemas) marks each column
+with `init=False` as `ReadOnly`. With `fr.configure(warn_on_misuse=True)`, Restly
 warns about a writable field on a column with `init=False` and a default, and
 about a writable relationship field whose foreign key is such a column.
 

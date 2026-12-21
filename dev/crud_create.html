@@ -545,7 +545,8 @@ each route: the endpoint method, the handler and the business method. For
 <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/</span></code>, these steps run:</p>
 <div class="call-tree docutils container">
 <ul><li class="call-tree-fold"><details open="open"><summary><span class="call-tree-step"><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/</span></code></span></summary><ul><li class="call-tree-fold"><details open="open"><summary><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.create_endpoint" title="fastapi_restly.views.RestView.create_endpoint"><code class="xref py py-meth docutils literal notranslate"><span class="pre">create_endpoint(data)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The endpoint method. FastAPI has checked <code class="docutils literal notranslate"><span class="pre">data</span></code> against the create schema.</span></span></summary><ul><li class="call-tree-fold"><details open="open"><summary><span class="call-tree-step"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_create" title="fastapi_restly.views.RestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create(data)</span></code></a><span class="call-tree-note">The handler. You call it, but you cannot override it.</span></span></summary><ul><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.authorize" title="fastapi_restly.views.RestView.authorize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">authorize(&quot;create&quot;,</span> <span class="pre">data=data)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">A refusal is a 403.</span></span></li><li><span class="call-tree-step call-tree-words">Check the <a class="reference internal" href="relationships.html#reference-exists"><span class="std std-ref">references</span></a> in the data. An id that does
-not exist is a 404.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.create" title="fastapi_restly.views.RestView.create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">create(data)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The business method: it builds the object.</span></span></li><li><span class="call-tree-step call-tree-words">Save: add the object to the session, flush, and refresh it.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.before_action_commit" title="fastapi_restly.views.RestView.before_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li><li><span class="call-tree-step call-tree-words">Commit.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.after_action_commit" title="fastapi_restly.views.RestView.after_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">after_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li></ul></details></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response(obj)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The response, with status 201.</span></span></li></ul></details></li></ul></details></li></ul></div>
+not exist is a 404.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.create" title="fastapi_restly.views.RestView.create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">create(data)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The business method: it builds the object.</span></span></li><li><span class="call-tree-step call-tree-words">Save: add the object to the session, flush, and refresh it.</span></li><li><span class="call-tree-step call-tree-words">Read the row again through the <a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">scope</span></a>. A row
+that the scope hides is a 403, and the write is undone.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.before_action_commit" title="fastapi_restly.views.RestView.before_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li><li><span class="call-tree-step call-tree-words">Commit.</span></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.after_action_commit" title="fastapi_restly.views.RestView.after_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">after_action_commit(&quot;create&quot;,</span> <span class="pre">new=obj,</span> <span class="pre">old=None)</span></code></a><span class="call-tree-badge">override</span></span></span></li></ul></details></li><li><span class="call-tree-step"><span class="call-tree-call"><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response(obj)</span></code></a><span class="call-tree-badge">override</span></span><span class="call-tree-note">The response, with status 201.</span></span></li></ul></details></li></ul></details></li></ul></div>
 <p>A method marked <em>override</em> is a method that you can override in your view. Before
 <code class="docutils literal notranslate"><span class="pre">create_endpoint</span></code> runs, FastAPI checks the request body against the view’s
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.create_schema" title="fastapi_restly.views.BaseRestView.create_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">create_schema</span></code></a>. A
@@ -567,34 +568,37 @@ code than an override, and they also hold for the other routes.</p>
 <tr class="row-odd"><td><p>Check one value</p></td>
 <td><p><a class="reference internal" href="schemas.html#validation"><span class="std std-ref">A validator</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Who may create</p></td>
+<tr class="row-even"><td><p>Keep a new row in the scope</p></td>
+<td><p><a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">scope</span></code></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Who may create</p></td>
 <td><p><a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>A value that every write sets</p></td>
+<tr class="row-even"><td><p>A value that every write sets</p></td>
 <td><p><a class="reference internal" href="models.html#write-path-values"><span class="std std-ref">A column default</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>What the create does</p></td>
+<tr class="row-odd"><td><p>What the create does</p></td>
 <td><p><a class="reference internal" href="#create-method"><code class="docutils literal notranslate"><span class="pre">create</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Work before the commit</p></td>
+<tr class="row-even"><td><p>Work before the commit</p></td>
 <td><p><a class="reference internal" href="commits.html#transaction-hooks"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Work after the commit</p></td>
+<tr class="row-odd"><td><p>Work after the commit</p></td>
 <td><p><a class="reference internal" href="commits.html#transaction-hooks"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>A value in the response</p></td>
+<tr class="row-even"><td><p>A value in the response</p></td>
 <td><p><a class="reference internal" href="responses.html#value-on-each-row"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">to_single_response</span></code></span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Status code, path, dependencies</p></td>
+<tr class="row-odd"><td><p>Status code, path, dependencies</p></td>
 <td><p><a class="reference internal" href="crud_routes.html#modify-route"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fr.modify_route</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>HTTP method, parameters, body</p></td>
+<tr class="row-even"><td><p>HTTP method, parameters, body</p></td>
 <td><p><a class="reference internal" href="#replace-create-endpoint"><code class="docutils literal notranslate"><span class="pre">create_endpoint</span></code></a></p></td>
 </tr>
-<tr class="row-even"><td><p>No create route</p></td>
+<tr class="row-odd"><td><p>No create route</p></td>
 <td><p><a class="reference internal" href="crud_routes.html#leave-out-routes"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">create_endpoint</span> <span class="pre">=</span> <span class="pre">None</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>The same create on another path</p></td>
+<tr class="row-even"><td><p>The same create on another path</p></td>
 <td><p><a class="reference internal" href="#create-from-custom-route"><code class="docutils literal notranslate"><span class="pre">handle_create</span></code></a></p></td>
 </tr>
 </tbody>
@@ -756,6 +760,7 @@ commit still run. This view also sends the URL of the new row in a
 <span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="nd">@fr</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_endpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ViewCreate</span><span class="p">,</span> <span class="n">response</span><span class="p">:</span> <span class="n">Response</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViewResponse</span><span class="p">:</span>
@@ -795,7 +800,9 @@ another path, or from another request body:</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">authorize</span></code>, your <code class="docutils literal notranslate"><span class="pre">create</span></code> and the commit run as on <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/users</span></code>. So with
 the <code class="docutils literal notranslate"><span class="pre">create</span></code> from <a class="reference internal" href="#create-method">Change what the create does</a>, both routes
-store a hash of the password.</p>
+store a hash of the password. The handler also takes <code class="docutils literal notranslate"><span class="pre">scope=</span></code>, for a route
+that creates a row that the scope of the view hides; see
+<a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">Keep a write inside the scope</span></a>.</p>
 <p>To create several rows in one action, such as an order with its lines, see
 <a class="reference internal" href="custom_routes.html#custom-action-route"><span class="std std-ref">Add a custom action route</span></a>.</p>
 </section>

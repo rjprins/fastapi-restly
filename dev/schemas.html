@@ -598,9 +598,10 @@ schemas, and <a class="reference internal" href="api/schemas.html#fastapi_restly
 out of the response schema. The filters and sort keys of the list route come
 from the response schema too; <a class="reference internal" href="filtering.html"><span class="std std-doc">Filtering, Sorting &amp; Pagination</span></a>
 covers them.</p>
-<p>You can set each schema on the view yourself, through its setting. Restly then
-uses your class as you wrote it. A view without a main schema gets one that
-Restly generates from the model.</p>
+<p>A view must set its main schema. You write the class, or you set
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ALL_COLUMNS" title="fastapi_restly.schemas.ALL_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code></a> and Restly generates the class from the model. You can also set each of
+the other schemas on the view yourself, through its setting. Restly then uses
+your class as you wrote it.</p>
 <p>Find the section for your goal:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -647,18 +648,29 @@ Restly generates from the model.</p>
 </div>
 <section id="write-or-generate">
 <span id="generate-the-schema-or-write-it"></span><h2>Generate the schema or write it<a class="headerlink" href="#write-or-generate" title="Link to this heading">#</a></h2>
-<p>Without a schema, Restly generates the main schema from the model. This is
-enough when the table is already the API you want:</p>
+<p>The main schema names the fields that a client can see and set, so each view
+says which schema it has. When the table is already the API you want, set
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ALL_COLUMNS" title="fastapi_restly.schemas.ALL_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code></a>, and Restly generates the schema from the model:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
-    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProductView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/products"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Product</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>The generated schema has one field for each column, and no relationships.
 Restly marks <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">created_at</span></code>, <code class="docutils literal notranslate"><span class="pre">updated_at</span></code> and each column with
-<code class="docutils literal notranslate"><span class="pre">init=False</span></code> as <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>; see
+<code class="docutils literal notranslate"><span class="pre">init=False</span></code> as <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. For a foreign key column, Restly checks on a
+write that the other row exists, as <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.MustExist</span></code></a> does. See
 <a class="reference internal" href="#auto-generated-schemas">How Restly generates a schema</a> for the details.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>, a client can read each column of the model,
+and filter and sort on it. A client can write each column that is not
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. This also holds for a column that you add to the model later.
+For a model with a column that a client must not see or set, such as a
+password hash or a role, write the schema.</p>
+</div>
 <p>Write the schema yourself when the API differs from the table: other field
 names, fields that only go one way, references to other rows, or rules for
 the values. Write it also when the field names must stay the same while the
@@ -692,8 +704,10 @@ not check for this. Use a class without <code class="docutils literal notranslat
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.create_schema" title="fastapi_restly.views.BaseRestView.create_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">create_schema</span></code></a> or the
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.update_schema" title="fastapi_restly.views.BaseRestView.update_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">update_schema</span></code></a> of a view.
 A table class does not validate its input, even on a plain FastAPI route. SQLModel
-says not to inherit from it. So the view fails when it registers. Leave the setting
-out, or set a class without <code class="docutils literal notranslate"><span class="pre">table=True</span></code>.</p>
+says not to inherit from it. So the view fails when it registers. For <code class="docutils literal notranslate"><span class="pre">schema</span></code>,
+set <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> or a class without <code class="docutils literal notranslate"><span class="pre">table=True</span></code>. For
+<code class="docutils literal notranslate"><span class="pre">create_schema</span></code> and <code class="docutils literal notranslate"><span class="pre">update_schema</span></code>, leave the setting out, or set a class
+without <code class="docutils literal notranslate"><span class="pre">table=True</span></code>.</p>
 <p>The table class itself can be the
 <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.response_schema" title="fastapi_restly.views.BaseRestView.response_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">response_schema</span></code></a>. A
 subclass of it cannot, because OpenAPI would show no required fields.</p>
@@ -1379,9 +1393,10 @@ to set. It is the envelope of the view’s
 the response schema. To change it, change one of those two; see
 <a class="reference internal" href="responses.html#change-list-envelope"><span class="std std-ref">Change the list envelope</span></a>. A react-admin view has no
 list response schema: its list route returns a plain JSON list.</p>
-<p>A view without a schema gets a generated one. For a model named <code class="docutils literal notranslate"><span class="pre">User</span></code> it is
-<code class="docutils literal notranslate"><span class="pre">UserSchema</span></code>, so the names above stay the same. A schema with another name
-keeps its full name as the resource: <code class="docutils literal notranslate"><span class="pre">UserRead</span></code> gives <code class="docutils literal notranslate"><span class="pre">UserReadCreate</span></code>.</p>
+<p>A view with <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> gets a generated schema. For a model
+named <code class="docutils literal notranslate"><span class="pre">User</span></code> it is <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code>, so the names above stay the same. A schema
+with another name keeps its full name as the resource: <code class="docutils literal notranslate"><span class="pre">UserRead</span></code> gives
+<code class="docutils literal notranslate"><span class="pre">UserReadCreate</span></code>.</p>
 </div>
 </section>
 <section id="name-your-schemas">
@@ -1518,9 +1533,9 @@ converter of the id type, as the item routes do: here <code class="docutils lite
 <a class="reference internal" href="crud_routes.html#id-type"><span class="std std-ref">Change the ID type</span></a>.</p>
 <p>The routes return the list result and the row. Because they declare the
 view’s response, Restly passes these through
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_list_response" title="fastapi_restly.views.BaseRestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a>
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_list_response" title="fastapi_restly.views.RestView.to_list_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_list_response</span></code></a>
 and
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>,
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>,
 as for the CRUD routes; see
 <a class="reference internal" href="responses.html#custom-route-response"><span class="std std-ref">The response of a custom route</span></a>.</p>
 <p>A marker stands for the class of the view that registers. So a route on a
@@ -1626,7 +1641,7 @@ the type of each view.</p>
     <span class="nd">@fr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_one_endpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">IDType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Single</span><span class="p">:</span>
         <span class="n">obj</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">handle_get_one</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">single_key</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">obj</span><span class="p">)}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">single_key</span><span class="p">:</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">obj</span><span class="p">)}</span>
 </pre></div>
 </div>
 <div class="details admonition">
@@ -1879,9 +1894,17 @@ what it is built from changes. A subclass that declares a new <code class="docut
 <code class="docutils literal notranslate"><span class="pre">response_schema</span></code>, <code class="docutils literal notranslate"><span class="pre">create_schema</span></code>, <code class="docutils literal notranslate"><span class="pre">update_schema</span></code>, <code class="docutils literal notranslate"><span class="pre">list_params_schema</span></code> and
 <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code>. A subclass that declares a new <code class="docutils literal notranslate"><span class="pre">response_schema</span></code> gets new
 <code class="docutils literal notranslate"><span class="pre">list_params_schema</span></code> and <code class="docutils literal notranslate"><span class="pre">list_response_schema</span></code>. A function counts as a new
-class here. A view without a schema builds it from <code class="docutils literal notranslate"><span class="pre">model</span></code>, so there a new <code class="docutils literal notranslate"><span class="pre">model</span></code> counts as a
-new <code class="docutils literal notranslate"><span class="pre">schema</span></code>. A class that Restly generates for the subclass is not a change of
-its own, so it does not replace a class that the base declares.</p>
+class here. A view with <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> builds its main schema from
+<code class="docutils literal notranslate"><span class="pre">model</span></code>, so there a new <code class="docutils literal notranslate"><span class="pre">model</span></code> counts as a new <code class="docutils literal notranslate"><span class="pre">schema</span></code>. A class that Restly
+generates for the subclass is not a change of its own, so it does not replace
+a class that the base declares.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code> on the class that sets <code class="docutils literal notranslate"><span class="pre">model</span></code>. On a
+subclass of that view, it is a new <code class="docutils literal notranslate"><span class="pre">schema</span></code>. So it replaces a
+<code class="docutils literal notranslate"><span class="pre">response_schema</span></code> that the base view declares with one that has every column,
+also a column that the base view hides.</p>
+</div>
 <p>The list params are also built from <code class="docutils literal notranslate"><span class="pre">pagination</span></code>, the list settings such as
 <code class="docutils literal notranslate"><span class="pre">include_filters</span></code> and <code class="docutils literal notranslate"><span class="pre">sort_query_param</span></code>, and the filter methods. A subclass
 that changes one of them gets new <code class="docutils literal notranslate"><span class="pre">list_params_schema</span></code> when the base declares
@@ -1896,7 +1919,8 @@ subclass with a new schema declares its list params again.</p>
 <section id="auto-generated-schemas">
 <span id="how-restly-generates-a-schema"></span><h3>How Restly generates a schema<a class="headerlink" href="#auto-generated-schemas" title="Link to this heading">#</a></h3>
 <p><a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.derive_schema" title="fastapi_restly.schemas.derive_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_schema(model,</span> <span class="pre">...)</span></code></a>
-builds the schema of a view without one. It makes one field for each column
+builds the schema of a view with <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code>. It makes
+one field for each column
 on the model’s SQLAlchemy mapper, inherited columns included. A column’s type
 comes from its <code class="docutils literal notranslate"><span class="pre">Mapped[T]</span></code> annotation, or from the plain annotation on a
 SQLModel table. Under <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">__future__</span> <span class="pre">import</span> <span class="pre">annotations</span></code>, Restly evaluates
@@ -1924,7 +1948,7 @@ keeps such a field required. Use <code class="docutils literal notranslate"><spa
 <code class="docutils literal notranslate"><span class="pre">JSON(none_as_null=True)</span></code>, for a JSON column. For a column that the client
 must never write, such as a <code class="docutils literal notranslate"><span class="pre">Computed</span></code> column, use <code class="docutils literal notranslate"><span class="pre">init=False</span></code>, as
 SQLAlchemy does. The field is then <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>.</p>
-<p>Three rules decide the rest:</p>
+<p>Four rules decide the rest:</p>
 <ul class="simple">
 <li><p><strong>Base classes</strong>: Restly checks whether the model has fields <em>named</em>
 <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">created_at</span></code> and <code class="docutils literal notranslate"><span class="pre">updated_at</span></code>, and picks
@@ -1941,14 +1965,30 @@ or the server sets it, so the client must not. To let the client write such
 a column, remove <code class="docutils literal notranslate"><span class="pre">init=False</span></code>, so that the constructor takes it. Any other
 column that the server fills, for example with a server default, is
 <strong>not</strong> <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>.</p></li>
-<li><p><strong>Relationships</strong>: never included. A foreign key column, such as
-<code class="docutils literal notranslate"><span class="pre">customer_id</span></code>, is an ordinary field. With <code class="docutils literal notranslate"><span class="pre">init=False</span></code>, it is <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>,
-as the rule above says. To write a relationship, or to show it in a
-response, write the schema yourself: <code class="docutils literal notranslate"><span class="pre">customer:</span> <span class="pre">fr.IDRef[Customer]</span></code> for
-its id, or a nested schema for the whole row. See
+<li><p><strong>Foreign keys</strong>: a foreign key column that a client can write, such as
+<code class="docutils literal notranslate"><span class="pre">customer_id</span></code>, is a field of type <code class="docutils literal notranslate"><span class="pre">fr.MustExist[int,</span> <span class="pre">Customer]</span></code>. On a
+write, Restly checks that the row exists inside the <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> of
+<code class="docutils literal notranslate"><span class="pre">Customer</span></code>, and answers 404 when it does not; see
+<a class="reference internal" href="relationships.html#reference-exists"><span class="std std-ref">Check that the referenced row exists</span></a>. The rule needs
+three things: the column has one foreign key, that key points at the
+primary key of the other table, which is one column, and one model on the
+same declarative base maps that table. Any other foreign key column is an
+ordinary field. With <code class="docutils literal notranslate"><span class="pre">init=False</span></code>, the column is <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, as the rule
+above says, and has no check. The model of the other table must exist
+when Restly generates the schema: import it before the view registers, or
+the schema fails with an error that names the table.</p></li>
+<li><p><strong>Relationships</strong>: never included. To write a relationship, or to show it
+in a response, write the schema yourself: <code class="docutils literal notranslate"><span class="pre">customer:</span> <span class="pre">fr.IDRef[Customer]</span></code>
+for its id, or a nested schema for the whole row. See
 <a class="reference internal" href="relationships.html#reference-styles"><span class="std std-ref">Choose a reference style</span></a>.</p></li>
 </ul>
-<p>A view and a direct call of <code class="docutils literal notranslate"><span class="pre">derive_schema(model)</span></code> give the same schema.</p>
+<p>A view with <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> and a direct call of
+<code class="docutils literal notranslate"><span class="pre">derive_schema(model)</span></code> give the same schema. A view with a model and no
+<code class="docutils literal notranslate"><span class="pre">schema</span></code> fails when it registers. The error lists the columns that
+<code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> would give to a client. A base view can set
+<code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code> for the views that inherit from it. Each
+view then generates the schema from its own model, also for a model that you
+add later, so search your code for <code class="docutils literal notranslate"><span class="pre">ALL_COLUMNS</span></code> as you do for <code class="docutils literal notranslate"><span class="pre">UNSCOPED</span></code>.</p>
 </section>
 <section id="column-types-and-field-types">
 <h3>Column types and field types<a class="headerlink" href="#column-types-and-field-types" title="Link to this heading">#</a></h3>

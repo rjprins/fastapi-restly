@@ -546,7 +546,7 @@ duplicate unique value, becomes one of these errors too: a <code class="docutils
 view, and the request stops there. If the error comes before the commit,
 Restly does not commit the write.</p>
 <p>Errors do not pass through
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.to_single_response" title="fastapi_restly.views.BaseRestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>.
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>.
 That method shapes only successful responses (see
 <a class="reference internal" href="responses.html"><span class="std std-doc">Responses</span></a>). To change the error body, change the
 exception handlers of the app, as in any FastAPI app.</p>
@@ -569,7 +569,7 @@ a <code class="docutils literal notranslate"><span class="pre">fastapi.HTTPExcep
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="api/exc.html#fastapi_restly.exc.Forbidden" title="fastapi_restly.exc.Forbidden"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.exc.Forbidden</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">403</span></code></p></td>
-<td><p>The caller may not do this action. Raise it in <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.authorize" title="fastapi_restly.views.RestView.authorize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">authorize</span></code></a>.</p></td>
+<td><p>The caller may not do this action. Raise it in <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.authorize" title="fastapi_restly.views.RestView.authorize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">authorize</span></code></a>. Restly raises it for a <a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">write that leaves the scope</span></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="api/exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.exc.Conflict</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">409</span></code></p></td>
@@ -699,7 +699,7 @@ catches <code class="docutils literal notranslate"><span class="pre">fr.exc.Conf
                 <span class="n">tag</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
         <span class="k">except</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Conflict</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Conflict</span><span class="p">(</span><span class="sa">f</span><span class="s2">"A tag named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> already exists"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span>
+        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_single_response</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Restly rolls back the change of the action that caused the conflict, so the

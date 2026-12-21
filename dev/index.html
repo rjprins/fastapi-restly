@@ -452,6 +452,7 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>  <span class="c1"># your SQLAlchemy model</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>  <span class="c1"># or your Pydantic schema</span>
 </pre></div>
 </div>
 <p>This view serves five CRUD routes under <code class="docutils literal notranslate"><span class="pre">/users</span></code>. It makes Pydantic schemas
@@ -477,7 +478,7 @@ the <a class="reference internal" href="guide.html"><span class="std std-doc">Gu
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"fastapi-restly[standard]"</span><span class="w"> </span>aiosqlite
 </pre></div>
 </div>
-<p>A SQLAlchemy model and a four-line view class make a complete application.
+<p>A SQLAlchemy model and a five-line view class make a complete application.
 Copy this whole example into <code class="docutils literal notranslate"><span class="pre">main.py</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">asynccontextmanager</span>
 
@@ -514,12 +515,13 @@ Copy this whole example into <code class="docutils literal notranslate"><span cl
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>Run <code class="docutils literal notranslate"><span class="pre">fastapi</span> <span class="pre">dev</span> <span class="pre">main.py</span></code>, and open <a class="reference external" href="http://127.0.0.1:8000/docs">http://127.0.0.1:8000/docs</a>. The view
-has the routes below. Their Pydantic schemas are
-<a class="reference internal" href="schemas.html#auto-generated-schemas"><span class="std std-ref">generated from the model</span></a>, and you can
-<a class="reference internal" href="schemas.html"><span class="std std-doc">customize them</span></a>.</p>
+has the routes below. With <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>, their Pydantic schemas are
+<a class="reference internal" href="schemas.html#auto-generated-schemas"><span class="std std-ref">generated from the model</span></a>, with a field for each
+column. To choose the fields yourself, <a class="reference internal" href="schemas.html"><span class="std std-doc">write the schema</span></a>.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>GET    /users       # list users: filter, sort, paginate via URL params
 POST   /users       # create a user
 GET    /users/{id}  # read one user
@@ -560,6 +562,7 @@ that makes a user active again, after the <code class="docutils literal notransl
 <span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
     <span class="k">class</span><span class="w"> </span><span class="nc">Action</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">Action</span><span class="p">):</span>
         <span class="n">ACTIVATE</span> <span class="o">=</span> <span class="s2">"activate"</span>
@@ -597,6 +600,7 @@ dependencies of your app once, on a base view, and read them from <code class="d
 <span class="k">class</span><span class="w"> </span><span class="nc">ProjectView</span><span class="p">(</span><span class="n">AppRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/projects"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Project</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>Every view that inherits from <code class="docutils literal notranslate"><span class="pre">AppRestView</span></code> gets <code class="docutils literal notranslate"><span class="pre">self.current_user</span></code>, and the
@@ -608,7 +612,8 @@ only an admin can change data. See
 <h3>Decide who sees which rows<a class="headerlink" href="#decide-who-sees-which-rows" title="Link to this heading">#</a></h3>
 <p>A scope on the model decides which rows exist for a request. You write it
 once, and Restly applies it when a view lists, reads, updates or deletes
-rows of the model, and in every reference check. The blog example shows
+rows of the model, and in every reference check. A create or an update
+cannot put a row outside it. The blog example shows
 published posts, and the drafts of the caller:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PostClauses</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">ClauseNamespace</span><span class="p">):</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Post</span>
@@ -685,6 +690,7 @@ and Restly works next to the routes that you have:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">CustomerView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/customers"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Customer</span>  <span class="c1"># a model on your own Base</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>See <a class="reference internal" href="existing_projects.html"><span class="std std-doc">Existing Projects</span></a>.</p>

@@ -694,6 +694,10 @@ Restly checks the references in <code class="docutils literal notranslate"><span
 handler does. Then it adds the order to the session. When the block ends, it
 saves the order with the lines that its relationship holds, and the hooks
 receive the order as <code class="docutils literal notranslate"><span class="pre">new</span></code>.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block does not read the row back through the scope, as the
+create and update handlers do. When the body can set a column that the scope
+reads, such as an owner, check it in the block; see
+<a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">Keep a write inside the scope</span></a>.</p>
 <p>The route builds the order before the block, so before <code class="docutils literal notranslate"><span class="pre">authorize</span></code> and the
 reference check. That is safe, because building an object writes nothing. But
 set a reference to a loaded row by its key, as <code class="docutils literal notranslate"><span class="pre">customer_id=</span></code> above, or set it

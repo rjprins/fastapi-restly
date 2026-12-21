@@ -520,6 +520,16 @@ keys and the JSON format of <code class="docutils literal notranslate"><span cla
 aliases in prose.</p>
 </div>
 <dl class="py data">
+<dt class="sig sig-object py" id="fastapi_restly.schemas.ALL_COLUMNS">
+<span class="sig-prename descclassname"><span class="pre">fastapi_restly.schemas.</span></span><span class="sig-name descname"><span class="pre">ALL_COLUMNS</span></span><a class="headerlink" href="#fastapi_restly.schemas.ALL_COLUMNS" title="Link to this definition">#</a></dt>
+<dd><p>The value of <code class="docutils literal notranslate"><span class="pre">schema</span></code> for a view whose main schema Restly generates from
+the model, with one field for each column:
+<code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code>. A client can then read each column,
+and write each column that <a class="reference internal" href="#fastapi_restly.schemas.derive_schema" title="fastapi_restly.schemas.derive_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_schema()</span></code></a> does not mark
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. See <a class="reference internal" href="../schemas.html#write-or-generate"><span class="std std-ref">Generate the schema or write it</span></a>.</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="fastapi_restly.schemas.ReadOnly">
 <span class="sig-prename descclassname"><span class="pre">fastapi_restly.schemas.</span></span><span class="sig-name descname"><span class="pre">ReadOnly</span></span><a class="headerlink" href="#fastapi_restly.schemas.ReadOnly" title="Link to this definition">#</a></dt>
 <dd><p>Marks a field as excluded from generated create and update schemas.
@@ -677,12 +687,18 @@ as <code class="docutils literal notranslate"><span class="pre">2024-01-01T09:30
 <dt class="sig sig-object py" id="fastapi_restly.schemas.derive_schema">
 <span class="sig-prename descclassname"><span class="pre">fastapi_restly.schemas.</span></span><span class="sig-name descname"><span class="pre">derive_schema</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#type" title="(in Python v3.15)"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#type" title="(in Python v3.15)"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#fastapi_restly.schemas.BaseSchema" title="fastapi_restly.schemas._base.BaseSchema"><span class="pre">BaseSchema</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#fastapi_restly.schemas.derive_schema" title="Link to this definition">#</a></dt>
 <dd><p>Generate a Pydantic schema from a SQLAlchemy model.</p>
-<p>This is the same schema that a view generates when it has no <code class="docutils literal notranslate"><span class="pre">schema</span></code>:
-one field per column, and no relationship fields. A foreign key column,
-such as <code class="docutils literal notranslate"><span class="pre">author_id</span></code>, is an ordinary field unless it has <code class="docutils literal notranslate"><span class="pre">init=False</span></code>.
-These fields are marked <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>: <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">created_at</span></code> and
-<code class="docutils literal notranslate"><span class="pre">updated_at</span></code>, a <code class="docutils literal notranslate"><span class="pre">column_property</span></code> over a SQL expression, and a column
-that the constructor does not take (<code class="docutils literal notranslate"><span class="pre">init=False</span></code>).</p>
+<p>This is the schema of a view with <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code>:
+one field per column, and no relationship fields. These fields are marked
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>: <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">created_at</span></code> and <code class="docutils literal notranslate"><span class="pre">updated_at</span></code>, a
+<code class="docutils literal notranslate"><span class="pre">column_property</span></code> over a SQL expression, and a column that the
+constructor does not take (<code class="docutils literal notranslate"><span class="pre">init=False</span></code>).</p>
+<p>A foreign key column that a client can write, such as <code class="docutils literal notranslate"><span class="pre">author_id</span></code>, is a
+<a class="reference internal" href="#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">MustExist</span></code></a> field: on a write, Restly checks that the row exists,
+inside the <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> of its model. The rule needs three things:
+the column has one foreign key, that key points at the primary key of the
+other table, which is one column, and one model of the same registry maps
+that table. Any other foreign key column is an ordinary field. The model
+of the other table must be defined before this function runs.</p>
 <p>A time column gets a field of type <a class="reference internal" href="#fastapi_restly.schemas.UTCDatetime" title="fastapi_restly.schemas.UTCDatetime"><code class="xref py py-data docutils literal notranslate"><span class="pre">UTCDatetime</span></code></a>, which holds the
 time in UTC.</p>
 <p>A field allows <code class="docutils literal notranslate"><span class="pre">None</span></code> only when its column is nullable. The create schema
@@ -703,6 +719,10 @@ model name followed by <code class="docutils literal notranslate"><span class="p
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>A Pydantic schema class.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><strong>RestlyConfigurationError</strong></a> – a foreign key names a table that is
+not defined yet.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -917,6 +937,7 @@ time has one. See <a class="reference internal" href="../schemas.html#utc-times"
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.ALL_COLUMNS"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.ALL_COLUMNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.ReadOnly"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.ReadOnly</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.WriteOnly"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.WriteOnly</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.BaseSchema"><code class="docutils literal notranslate"><span class="pre">BaseSchema</span></code></a></li>

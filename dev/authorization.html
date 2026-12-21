@@ -595,6 +595,11 @@ among the steps of a route, and the page of each route shows all its steps.</p>
 <p>A refusal from <code class="docutils literal notranslate"><span class="pre">authorize</span></code> is a 403: the caller can see the row, but may not
 do this. To hide a row, so that the caller gets a 404 as if the row did not
 exist, use a <a class="reference internal" href="scopes.html"><span class="std std-doc">scope</span></a> instead.</p>
+<p><code class="docutils literal notranslate"><span class="pre">authorize</span></code> sees the row before the change. A rule about the row after the
+change, such as “a user cannot give a document to another user”, belongs in
+the scope: a create or an update that would put the row outside the scope
+gets a 403 without code in <code class="docutils literal notranslate"><span class="pre">authorize</span></code>. See
+<a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">Keep a write inside the scope</span></a>.</p>
 <p>Restly does not check who the caller is. Your app does that with FastAPI’s
 security tools, and binds the caller with
 <a class="reference internal" href="context.html#current-request-binding"><span class="std std-ref">Request Context</span></a>.</p>

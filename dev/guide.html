@@ -547,14 +547,15 @@ class, <a class="reference internal" href="api/views.html#fastapi_restly.views.V
 reusable endpoints. It has no predefined routes. See
 <a class="reference internal" href="views.html#when-to-use-view-directly"><span class="std std-ref">Group endpoints that are not CRUD</span></a>.</p>
 <p><a class="reference internal" href="api/views.html#fastapi_restly.views.RestView" title="fastapi_restly.views.RestView"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.RestView</span></code></a> is a view that already
-has five CRUD routes. You give it a SQLAlchemy model, and it serves routes to
-list, read, create, update and delete rows of that model. <code class="docutils literal notranslate"><span class="pre">RestView</span></code> has an
+has five CRUD routes. You give it a SQLAlchemy model and a schema, and it
+serves routes to list, read, create, update and delete rows of that model. <code class="docutils literal notranslate"><span class="pre">RestView</span></code> has an
 async version, <a class="reference internal" href="api/views.html#fastapi_restly.views.AsyncRestView" title="fastapi_restly.views.AsyncRestView"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.AsyncRestView</span></code></a>.
 These docs say <code class="docutils literal notranslate"><span class="pre">RestView</span></code> for both.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProjectView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/projects"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Project</span>  <span class="c1"># your SQLAlchemy model</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>  <span class="c1"># or your Pydantic schema</span>
 </pre></div>
 </div>
 <p>Each route of a <code class="docutils literal notranslate"><span class="pre">RestView</span></code> has two layers that you can change:</p>
@@ -577,10 +578,11 @@ which ones you can override.</p>
 <p>Some things you write only once:</p>
 <ul class="simple">
 <li><p><strong>Fields</strong>: you list the fields that clients see in one Pydantic schema, and
-Restly builds the create, update and response schemas from it. If you do not
-write this schema, Restly makes one from the model.</p></li>
+Restly builds the create, update and response schemas from it. With
+<code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>, Restly makes this schema from the model.</p></li>
 <li><p><strong>Access</strong>: you write once which rows a caller can see, as a scope, and
-Restly applies it to every read of the model.</p></li>
+Restly applies it to every read of the model, and to the row that a
+create or an update saves.</p></li>
 <li><p><strong>Shared behavior</strong>: behavior that several views share goes in a base view
 that they inherit from.</p></li>
 </ul>
@@ -705,8 +707,8 @@ dependency, a script or a test.</p></li>
 caller.</p></li>
 <li><p><a class="reference internal" href="clauses.html"><span class="std std-doc">Query Clauses</span></a>: name a query rule once, then reuse and
 combine it.</p></li>
-<li><p><a class="reference internal" href="scopes.html"><span class="std std-doc">Scopes</span></a>: hide rows from every read, show each user only their
-own rows, and soft-delete rows.</p></li>
+<li><p><a class="reference internal" href="scopes.html"><span class="std std-doc">Scopes</span></a>: hide rows from every read, keep a create or an update
+inside the scope, show each user only their own rows, and soft-delete rows.</p></li>
 <li><p><a class="reference internal" href="tenancy.html"><span class="std std-doc">Multi-Tenancy</span></a>: keep the rows of each tenant apart.</p></li>
 </ul>
 </section>

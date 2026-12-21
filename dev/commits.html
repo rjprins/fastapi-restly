@@ -987,8 +987,11 @@ the snapshot, and runs the change under <code class="docutils literal notranslat
 saves: it flushes and refreshes the subject. Then one reload with the view’s
 loader options covers the subject and the other written rows of the view’s
 model. It does not apply the scope, so a row that the action moved out of it,
-such as a soft-deleted row, still comes back. Then it runs
-<code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>, the commit and <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code>. The outermost
+such as a soft-deleted row, still comes back. The create and update handlers
+then read the subject again through the scope, and a row that the scope
+hides ends the action with 403. A <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block has no such read.
+Then the bracket runs <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>, the commit and
+<code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code>. The outermost
 bracket on a session owns the commit. So inside a <code class="docutils literal notranslate"><span class="pre">write_action</span></code> or a
 <code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code> block, a bracket flushes instead of
 committing and queues its after-hook for the outermost block. A handler

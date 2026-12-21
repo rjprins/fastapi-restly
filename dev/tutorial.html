@@ -545,12 +545,18 @@ the app starts. You do not change this block again in this tutorial.</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/posts"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Post</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">Post</span></code> is a normal SQLAlchemy model. <code class="docutils literal notranslate"><span class="pre">PostView</span></code> is the Restly part:
 <a class="reference internal" href="api/views.html#fastapi_restly.views.View.prefix" title="fastapi_restly.views.View.prefix"><code class="xref py py-attr docutils literal notranslate"><span class="pre">prefix</span></code></a> is the URL, <code class="docutils literal notranslate"><span class="pre">model</span></code> is the
 table, and <a class="reference internal" href="api/views.html#fastapi_restly.views.include_view" title="fastapi_restly.views.include_view"><code class="xref py py-func docutils literal notranslate"><span class="pre">fr.include_view</span></code></a> adds
-the view’s routes to the app. Start the server:</p>
+the view’s routes to the app. A
+<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a> says which fields
+the API accepts and returns. With
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ALL_COLUMNS" title="fastapi_restly.schemas.ALL_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code></a>, Restly
+generates the schema from the model, with a field for each column. Start the
+server:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>fastapi<span class="w"> </span>dev<span class="w"> </span>main.py
 </pre></div>
 </div>
@@ -613,7 +619,7 @@ route returns the post in a page:</p>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>This is what Restly adds to FastAPI: a model and a four-line view class give
+<p>This is what Restly adds to FastAPI: a model and a five-line view class give
 a complete, documented resource. <a class="reference internal" href="crud_routes.html"><span class="std std-doc">CRUD Routes</span></a> describes
 the full contract of these routes.</p>
 </section>
@@ -633,6 +639,7 @@ model has a foreign key. Add the model and its view at the end of the file:</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">CommentView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/comments"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Comment</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 <p>The server restarts by itself when you save the file, and the comments
@@ -643,40 +650,12 @@ exist:</p>
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"content": "Nice post", "post_id": 999}'</span>
 </pre></div>
 </div>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Foreign key constraint violated"</span><span class="p">}</span>
-</pre></div>
-</div>
-<p>The status is <code class="docutils literal notranslate"><span class="pre">409</span> <span class="pre">Conflict</span></code>. The database refused the row, and Restly turned
-the database error into an HTTP error. That is correct, but it comes after
-the insert was tried, and it does not say which field was wrong. A missing
-post should answer <code class="docutils literal notranslate"><span class="pre">404</span></code>, and name the field. So comments need to check the
-post before the insert.</p>
-<p>Until now, Restly generated the schema from the model. For comments we
-write the schema ourselves, and mark <code class="docutils literal notranslate"><span class="pre">post_id</span></code> as a checked reference. Put
-the schema above <code class="docutils literal notranslate"><span class="pre">CommentView</span></code>, and point the view at it:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CommentSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
-    <span class="n">content</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">post_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">MustExist</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Post</span><span class="p">]</span>
-
-
-<span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">CommentView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
-    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/comments"</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">Comment</span>
-    <span class="n">schema</span> <span class="o">=</span> <span class="n">CommentSchema</span>
-</pre></div>
-</div>
-<p>A <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.schema" title="fastapi_restly.views.BaseRestView.schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema</span></code></a> says which fields
-the API accepts and returns. <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.IDSchema" title="fastapi_restly.schemas.IDSchema"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.IDSchema</span></code></a>
-adds the <code class="docutils literal notranslate"><span class="pre">id</span></code> field as read-only, so you do not declare it.
-<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.MustExist[int,</span> <span class="pre">Post]</span></code></a> is a
-plain integer in JSON, and Restly checks that a <code class="docutils literal notranslate"><span class="pre">Post</span></code> with that id exists
-before it writes the comment. Send the same request again:</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Id not found for post_id: 999"</span><span class="p">}</span>
 </pre></div>
 </div>
-<p>The status is <code class="docutils literal notranslate"><span class="pre">404</span> <span class="pre">Not</span> <span class="pre">Found</span></code>, and the message names the field. A comment on
-post <code class="docutils literal notranslate"><span class="pre">1</span></code> is accepted:</p>
+<p>The status is <code class="docutils literal notranslate"><span class="pre">404</span> <span class="pre">Not</span> <span class="pre">Found</span></code>, and the message names the field. Restly found
+the foreign key on the model, so it checks that the post exists before it
+writes the comment. A comment on post <code class="docutils literal notranslate"><span class="pre">1</span></code> is accepted:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/comments<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"content": "Nice post", "post_id": 1}'</span>
@@ -755,6 +734,7 @@ first stage of the <a class="reference external" href="https://github.com/rjprin
 <span class="k">class</span><span class="w"> </span><span class="nc">PostView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/posts"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Post</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">Comment</span><span class="p">(</span><span class="n">Base</span><span class="p">):</span>
@@ -765,16 +745,11 @@ first stage of the <a class="reference external" href="https://github.com/rjprin
     <span class="n">post_id</span><span class="p">:</span> <span class="n">Mapped</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapped_column</span><span class="p">(</span><span class="n">ForeignKey</span><span class="p">(</span><span class="s2">"post.id"</span><span class="p">))</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">CommentSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
-    <span class="n">content</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">post_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">MustExist</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Post</span><span class="p">]</span>
-
-
 <span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CommentView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/comments"</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Comment</span>
-    <span class="n">schema</span> <span class="o">=</span> <span class="n">CommentSchema</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
 </section>

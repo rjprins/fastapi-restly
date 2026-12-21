@@ -579,8 +579,8 @@ Delete the post first:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span>http://127.0.0.1:8000/posts/1
 </pre></div>
 </div>
-<p>Add this schema above <code class="docutils literal notranslate"><span class="pre">PostView</span></code>, and add <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">PostSchema</span></code> to the view,
-as you did for comments:</p>
+<p>Add this schema above <code class="docutils literal notranslate"><span class="pre">PostView</span></code>, and set <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">PostSchema</span></code> on the view,
+in place of <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PostSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">content</span><span class="p">:</span> <span class="nb">str</span>
@@ -588,7 +588,10 @@ as you did for comments:</p>
     <span class="n">author_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
 </pre></div>
 </div>
-<p>A <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ReadOnly" title="fastapi_restly.schemas.ReadOnly"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.ReadOnly</span></code></a> field appears in
+<p>A schema that you write lists the fields that the API accepts and returns.
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.IDSchema" title="fastapi_restly.schemas.IDSchema"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.IDSchema</span></code></a> adds the <code class="docutils literal notranslate"><span class="pre">id</span></code> field as
+read-only, so you do not declare it. A
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.ReadOnly" title="fastapi_restly.schemas.ReadOnly"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.ReadOnly</span></code></a> field appears in
 responses, and Restly ignores it in a request body. <code class="docutils literal notranslate"><span class="pre">published</span></code> is read-only
 too, because a new post is a draft. A route later in this tutorial publishes
 a post. Send Anna’s request again:</p>
@@ -630,9 +633,9 @@ curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-User-I
 <span class="c1"># 200</span>
 </pre></div>
 </div>
-<p>The scope also checks references. <code class="docutils literal notranslate"><span class="pre">post_id:</span> <span class="pre">fr.MustExist[int,</span> <span class="pre">Post]</span></code> on
-comments looks for the post inside the scope. So Ben cannot comment on
-Anna’s draft, and this needs no extra code:</p>
+<p>The scope also checks references. The check of <code class="docutils literal notranslate"><span class="pre">post_id</span></code> on comments looks
+for the post inside the scope. So Ben cannot comment on Anna’s draft, and
+this needs no extra code:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/comments<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s1">'X-User-ID: 2'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"content": "Nice post", "post_id": 1}'</span>
@@ -790,9 +793,10 @@ instead. See <a class="reference internal" href="commits.html#transaction-hooks"
 <li><p>A comment on a hidden draft stays hidden.</p></li>
 <li><p>Only its author may edit or delete a comment.</p></li>
 </ul>
-<p>The model and the schema get the same author field as posts. The model also
-gets a scope. Add <code class="docutils literal notranslate"><span class="pre">relationship</span></code> to the <code class="docutils literal notranslate"><span class="pre">sqlalchemy.orm</span></code> import, and replace
-<code class="docutils literal notranslate"><span class="pre">Comment</span></code> and <code class="docutils literal notranslate"><span class="pre">CommentSchema</span></code> with this code:</p>
+<p>The model gets the same author field as posts, and a scope. Comments also
+get a schema of their own, so that a client cannot set the author. Add
+<code class="docutils literal notranslate"><span class="pre">relationship</span></code> to the <code class="docutils literal notranslate"><span class="pre">sqlalchemy.orm</span></code> import, and replace <code class="docutils literal notranslate"><span class="pre">Comment</span></code> with
+this code:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Comment</span><span class="p">(</span><span class="n">Base</span><span class="p">):</span>
     <span class="n">__tablename__</span> <span class="o">=</span> <span class="s2">"comment"</span>
 
@@ -815,6 +819,10 @@ gets a scope. Add <code class="docutils literal notranslate"><span class="pre">r
     <span class="n">author_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
 </pre></div>
 </div>
+<p>In a schema that you write, you say how Restly checks a foreign key.
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.MustExist[int,</span> <span class="pre">Post]</span></code></a> is a
+plain integer in JSON, and Restly checks that a <code class="docutils literal notranslate"><span class="pre">Post</span></code> with that id exists,
+as the generated schema did.</p>
 <p>A scope covers only its own model. The post scope hides a draft, but not the
 comments on it. So comments get their own scope:</p>
 <ul class="simple">

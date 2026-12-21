@@ -541,7 +541,8 @@
 <p>A scope decides which rows of a model exist for a request. Restly applies it
 to every read of the model and to every reference to the model. A row outside
 the scope is not found: the list does not show it, the total does not count
-it, and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/{id}</span></code> returns 404.</p>
+it, and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/{id}</span></code> returns 404. A create or an update cannot put a row
+outside the scope either.</p>
 <p>A scope is a <a class="reference internal" href="clauses.html"><span class="std std-doc">query clause</span></a> in a special role. Three words say
 who decides which rows a request sees:</p>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -575,7 +576,7 @@ scope hides.</p>
 <a class="reference internal" href="#default-scope">Hide rows from every read of a model</a>.</p></li>
 <li><p>A view’s <code class="docutils literal notranslate"><span class="pre">scope</span></code>, for the reads of that view:
 <a class="reference internal" href="#view-scope">Give one view other rows</a>.</p></li>
-<li><p>The <code class="docutils literal notranslate"><span class="pre">scope=</span></code> argument of a read, for that one read:
+<li><p>The <code class="docutils literal notranslate"><span class="pre">scope=</span></code> argument of a handler or a load, for that one call:
 <a class="reference internal" href="#per-read-scope">Read other rows on one route</a>.</p></li>
 </ul>
 <p>A scope lower in this list replaces the one above it. It does not add to it.
@@ -585,7 +586,9 @@ So a rule that must hold under every scope, such as the tenant rule, is a
 the three places.</p>
 <p>A scope decides which rows exist, so a hidden row is a 404. Whether the caller
 may do an action on a row is a question for
-<a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a>, and a refusal there is a 403.</p>
+<a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a>, and a refusal there is a 403. A write that
+would put a row outside the scope is also refused with a 403; see
+<a class="reference internal" href="#write-scope-check">Keep a write inside the scope</a>.</p>
 <p>The examples on this page use an <code class="docutils literal notranslate"><span class="pre">Item</span></code> model and an <code class="docutils literal notranslate"><span class="pre">ItemClauses</span></code> namespace
 for soft deletion:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">ItemClauses</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">ClauseNamespace</span><span class="p">):</span>
@@ -608,7 +611,10 @@ clause with that name is the scope of the model. The one line
 <li><p><strong>Every view read of the model.</strong> The list, the count and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/{id}</span></code> apply
 the scope. So a row outside it is missing from pages and totals, and
 <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/{id}</span></code> returns 404. Update and delete load the row through the same
-read, so a deleted row cannot be changed either.</p></li>
+read, so a deleted row cannot be changed either. After a create or an
+update, Restly reads the row again through the scope, so a client cannot
+put a row outside the scope; see
+<a class="reference internal" href="#write-scope-check">Keep a write inside the scope</a>.</p></li>
 <li><p><strong>Every reference to the model.</strong> A
 <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.MustExist</span></code></a>,
 <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.IDRef" title="fastapi_restly.schemas.IDRef"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.IDRef</span></code></a> or
@@ -638,15 +644,70 @@ A rule that depends on a related table uses <code class="docutils literal notran
 <code class="docutils literal notranslate"><span class="pre">.has()</span></code>. A raw SQLAlchemy expression raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when the class is
 defined.</p>
 </div>
-<section id="rows-that-a-scope-does-not-reach">
-<h3>Rows that a scope does not reach<a class="headerlink" href="#rows-that-a-scope-does-not-reach" title="Link to this heading">#</a></h3>
+<section id="scope-not-reached">
+<span id="rows-that-a-scope-does-not-reach"></span><h3>Rows that a scope does not reach<a class="headerlink" href="#scope-not-reached" title="Link to this heading">#</a></h3>
 <p>A scope covers reads <em>of</em> its model and references <em>to</em> it. It does not
 reach through relationships. A response that embeds a related model, such as
 the comments of an item, loads those rows through the relationship, without
-their scope. A filter or sort on a relationship field, such as
-<code class="docutils literal notranslate"><span class="pre">?items.name=x</span></code>, also joins the related table without its scope. Where
-embedded rows must be filtered, shape the view’s main schema, or override
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.get_loader_options" title="fastapi_restly.views.BaseRestView.get_loader_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_loader_options</span></code></a>.</p>
+the scope of the related model. So if <code class="docutils literal notranslate"><span class="pre">Comment</span></code> has a <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> that
+hides deleted comments, and the schema of the item view embeds the comments,
+<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/items/1</span></code> still shows the deleted comments of item 1. A filter or a sort
+on a field of a related model, such as <code class="docutils literal notranslate"><span class="pre">?owner.name=x</span></code>, also joins the
+related table without its scope. A foreign key column, such as <code class="docutils literal notranslate"><span class="pre">owner_id</span></code>,
+shows its id even when the scope hides that row.</p>
+<p>So embed a related model only when every caller of the view may see all of
+its rows. Otherwise, show the id of the related row, or leave the field out.
+The client then reads the related rows from their own view, and that view
+applies their scope: <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/comments?item_id=1</span></code>. This filter exists only when
+the comment schema shows <code class="docutils literal notranslate"><span class="pre">item_id</span></code>.</p>
+<p>When the rule is the same for every caller, as soft delete is, put the clause
+into the condition of the relationship as well. The rule is still written
+once, in the clause. Here <code class="docutils literal notranslate"><span class="pre">CommentClauses</span></code> is built as <code class="docutils literal notranslate"><span class="pre">ItemClauses</span></code> above,
+with <code class="docutils literal notranslate"><span class="pre">default_scope</span> <span class="pre">=</span> <span class="pre">visible</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Item</span><span class="p">(</span><span class="n">Base</span><span class="p">):</span>
+    <span class="o">...</span>
+    <span class="n">comments</span><span class="p">:</span> <span class="n">Mapped</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="s2">"Comment"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">relationship</span><span class="p">(</span>
+        <span class="n">primaryjoin</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">sa</span><span class="o">.</span><span class="n">and_</span><span class="p">(</span>
+            <span class="n">Item</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">Comment</span><span class="o">.</span><span class="n">item_id</span><span class="p">,</span> <span class="n">CommentClauses</span><span class="o">.</span><span class="n">visible</span>
+        <span class="p">),</span>
+        <span class="n">viewonly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+<p>Now every read through <code class="docutils literal notranslate"><span class="pre">Item.comments</span></code> leaves out the deleted comments. With
+<code class="docutils literal notranslate"><span class="pre">viewonly=True</span></code>, SQLAlchemy never writes through the relationship. So mark
+the field as <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> in the schema, also when it is a list of ids:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">ItemSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="o">...</span>
+    <span class="n">comments</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">fr</span><span class="o">.</span><span class="n">IDRef</span><span class="p">[</span><span class="n">Comment</span><span class="p">]]]</span>
+</pre></div>
+</div>
+<p>Without <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, a client can send the list, and gets a <code class="docutils literal notranslate"><span class="pre">200</span></code>, but Restly
+saves no change to it.</p>
+<p>A relationship to one row, such as <code class="docutils literal notranslate"><span class="pre">owner</span></code>, works in the same way. Its field
+is <code class="docutils literal notranslate"><span class="pre">null</span></code> when its row is hidden, and a filter or a sort through it, such as
+<code class="docutils literal notranslate"><span class="pre">?owner.name=x</span></code>, does not find the hidden row. To let a client change the
+owner, add the foreign key column to the schema:
+<code class="docutils literal notranslate"><span class="pre">owner_id:</span> <span class="pre">fr.MustExist[int,</span> <span class="pre">User]</span></code>.</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<ul class="simple">
+<li><p>A cascade, such as a delete of the item that deletes all of its comments,
+does not work through a <code class="docutils literal notranslate"><span class="pre">viewonly</span></code> relationship. It needs a second
+relationship without the condition:
+<code class="docutils literal notranslate"><span class="pre">all_comments:</span> <span class="pre">Mapped[list[&quot;Comment&quot;]]</span> <span class="pre">=</span> <span class="pre">relationship(cascade=&quot;all,</span> <span class="pre">delete-orphan&quot;)</span></code>.</p></li>
+<li><p>Only a clause without a context member can go into a relationship. A clause
+that reads <code class="docutils literal notranslate"><span class="pre">Current.user_id</span></code>, for example, makes the load fail. A rule that
+depends on the caller, such as “only its owner sees a private comment”,
+goes in a session rule: a <code class="docutils literal notranslate"><span class="pre">do_orm_execute</span></code> listener with
+<a class="reference external" href="https://docs.sqlalchemy.org/en/20/orm/queryguide/api.html#sqlalchemy.orm.with_loader_criteria" title="(in SQLAlchemy v2.0)"><code class="xref py py-func docutils literal notranslate"><span class="pre">with_loader_criteria</span></code></a>. It also
+covers relationship loads and, with <code class="docutils literal notranslate"><span class="pre">include_aliases=True</span></code>, the joins of a
+filter or a sort. <a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">Multi-Tenancy</span></a> shows this pattern.</p></li>
+<li><p>For the response alone, filter the embedded rows in
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.to_single_response" title="fastapi_restly.views.RestView.to_single_response"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_single_response</span></code></a>.
+This does not change a filter or a sort through the relationship.</p></li>
+</ul>
+</div>
 <p>For the same reason, a model does not follow the scope of a related model.
 To make it follow, give the model its own <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> that names the
 other scope. Here a comment is visible when its post is visible:</p>
@@ -678,10 +739,14 @@ inner clause gets its values.</p>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Item</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="n">ItemSchema</span>
     <span class="n">scope</span> <span class="o">=</span> <span class="n">ItemClauses</span><span class="o">.</span><span class="n">trashed</span>
+    <span class="n">create_endpoint</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># a new item is not in the trash</span>
 </pre></div>
 </div>
 <p>A view’s scope replaces the default scope. It does not add to it. So
-<code class="docutils literal notranslate"><span class="pre">ItemClauses.trashed</span></code> must describe all the rows that the trash shows.</p>
+<code class="docutils literal notranslate"><span class="pre">ItemClauses.trashed</span></code> must describe all the rows that the trash shows. A
+create or an update on a view must leave the row in the scope of that view;
+see <a class="reference internal" href="#write-scope-check">Keep a write inside the scope</a>. A new item is not
+in the trash, so <code class="docutils literal notranslate"><span class="pre">TrashView</span></code> has no create route.</p>
 <p>A view that needs every row declares <code class="docutils literal notranslate"><span class="pre">scope</span> <span class="pre">=</span> <span class="pre">fr.clauses.UNSCOPED</span></code>.
 <code class="docutils literal notranslate"><span class="pre">scope</span> <span class="pre">=</span> <span class="pre">None</span></code>, the default, does not mean “no scope”. It means “use the
 model’s default scope”.</p>
@@ -858,6 +923,169 @@ as a comparison on a loaded object, raises <code class="docutils literal notrans
 </div>
 </section>
 </section>
+<section id="write-scope-check">
+<span id="keep-a-write-inside-the-scope"></span><h2>Keep a write inside the scope<a class="headerlink" href="#write-scope-check" title="Link to this heading">#</a></h2>
+<p>A create or an update cannot save a row that its own route does not show.
+After the save,
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_create" title="fastapi_restly.views.RestView.handle_create"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_create</span></code></a> and
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_update" title="fastapi_restly.views.RestView.handle_update"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_update</span></code></a> read the
+row again through the scope. When the scope hides the row, Restly answers 403
+and undoes the write. So the scope states the rule once, for the reads and
+for the writes.</p>
+<p>With the <code class="docutils literal notranslate"><span class="pre">DocumentView</span></code> of
+<a class="reference internal" href="#read-scope">Show each caller only their own rows</a>, user 1 cannot create a
+document for user 2, and cannot give a document to user 2:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>POST  /documents    {"title": "Plan", "owner_id": 2}   # 403
+PATCH /documents/1  {"owner_id": 2}                    # 403
+</pre></div>
+</div>
+<p>The second request answers:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"This route does not show the Document that this request would save."</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>Let the server set a column such as <code class="docutils literal notranslate"><span class="pre">owner_id</span></code>, as in
+<a class="reference internal" href="models.html#server-stamped-fields"><span class="std std-ref">Stamp the fields the server owns</span></a>. The check is for
+a column that a client can still send.</p>
+<p>The check covers the row that <code class="docutils literal notranslate"><span class="pre">handle_create</span></code> or <code class="docutils literal notranslate"><span class="pre">handle_update</span></code> saves. It
+does not cover a
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.write_action" title="fastapi_restly.views.RestView.write_action"><code class="xref py py-meth docutils literal notranslate"><span class="pre">write_action</span></code></a> block, a
+delete, or other rows that your <code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">update</span></code> writes. On a view with
+<a class="reference internal" href="commits.html#atomic-write-actions"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">atomic_write_actions</span> <span class="pre">=</span> <span class="pre">False</span></code></span></a>, a row that your code
+already committed stays saved: the client gets 403, and the row exists.</p>
+<p>Some routes move a row out of the scope on purpose. Such a route passes its
+own scope to the handler. <code class="docutils literal notranslate"><span class="pre">scope=</span></code> on <code class="docutils literal notranslate"><span class="pre">handle_create</span></code>, <code class="docutils literal notranslate"><span class="pre">handle_update</span></code> and
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_delete" title="fastapi_restly.views.RestView.handle_delete"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_delete</span></code></a> replaces
+the scope of the view for that call, as it does for a read. This view shows
+each user their own notes that are not archived, and its <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> may archive
+a note:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">fastapi_restly.views</span><span class="w"> </span><span class="kn">import</span> <span class="n">IDType</span><span class="p">,</span> <span class="n">ViewResponse</span><span class="p">,</span> <span class="n">ViewUpdate</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">NoteClauses</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">ClauseNamespace</span><span class="p">):</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Note</span>
+
+    <span class="n">mine</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">where_clause</span><span class="p">(</span><span class="n">Note</span><span class="o">.</span><span class="n">owner_id</span> <span class="o">==</span> <span class="n">Current</span><span class="o">.</span><span class="n">user_id</span><span class="p">)</span>
+    <span class="n">is_archived</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">where_clause</span><span class="p">(</span><span class="n">Note</span><span class="o">.</span><span class="n">archived</span><span class="o">.</span><span class="n">is_</span><span class="p">(</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">default_scope</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">all_of</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="n">fr</span><span class="o">.</span><span class="n">none_of</span><span class="p">(</span><span class="n">is_archived</span><span class="p">))</span>
+
+
+<span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">NoteView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/notes"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Note</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">NoteSchema</span>
+
+    <span class="nd">@fr</span><span class="o">.</span><span class="n">patch</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">update_endpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">IDType</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ViewUpdate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViewResponse</span><span class="p">:</span>
+        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">handle_update</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">NoteClauses</span><span class="o">.</span><span class="n">mine</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The scope of the call is <code class="docutils literal notranslate"><span class="pre">mine</span></code>, for the load before the change and for the
+read after it. So the owner rule still holds on this route: a <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> of
+another user’s note returns 404, and a <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> that sets another <code class="docutils literal notranslate"><span class="pre">owner_id</span></code>
+returns 403. The <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> also finds an archived note, so it can change one,
+and bring it back.</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<ul class="simple">
+<li><p>The check is one <code class="docutils literal notranslate"><span class="pre">SELECT</span></code> of the primary key through the scope. It runs
+after the save and before
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.before_action_commit" title="fastapi_restly.views.RestView.before_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">before_action_commit</span></code></a>,
+so a refused write calls no hook. The savepoint of the write undoes the
+change. A view with <code class="docutils literal notranslate"><span class="pre">atomic_write_actions</span> <span class="pre">=</span> <span class="pre">False</span></code> has no savepoint, so
+there the refusal rolls back everything in the session that is not
+committed yet.</p></li>
+<li><p>The scope is the one that the reads of the view use: the <code class="docutils literal notranslate"><span class="pre">scope</span></code> of the
+view, else the <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> of the model. A
+<a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">session rule</span></a> applies to the check too, also on a
+view without a scope. With <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code>, the check uses no scope,
+and the session rule still applies.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">handle_delete</span></code> has no check. After a delete, the row is gone for the
+caller, also after a <a class="reference internal" href="#soft-delete-mixin">soft delete</a>.</p></li>
+<li><p>A restore route or an archive route with <code class="docutils literal notranslate"><span class="pre">write_action</span></code> can move a row out
+of the scope, as in <a class="reference internal" href="#per-read-scope">Read other rows on one route</a>.</p></li>
+<li><p>A change that <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code> makes to the row comes after the
+check. A new row that the scope reads must exist before the check. For
+example, the scope shows the projects that the caller is a member of. Then
+add the first member in <code class="docutils literal notranslate"><span class="pre">create</span></code>, not in <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>.</p></li>
+<li><p>The check reads the values of the scope, such as <code class="docutils literal notranslate"><span class="pre">Current.user_id</span></code>. So bind
+them on the write routes too. Without a value, the request fails with
+<code class="docutils literal notranslate"><span class="pre">LookupError</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">scope=fr.clauses.UNSCOPED</span></code> on <code class="docutils literal notranslate"><span class="pre">handle_create</span></code> lets a route create a row
+that the scope of the view hides, such as a comment that waits for
+approval. It also serves a route without a caller, such as a sign-up on a
+view that shows each user only their own account:
+<code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">self.handle_create(data,</span> <span class="pre">scope=fr.clauses.UNSCOPED)</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">scope=</span></code> on <code class="docutils literal notranslate"><span class="pre">handle_delete</span></code> only changes the load. A route that removes a
+row from the trash passes the trash:
+<code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">self.handle_delete(id,</span> <span class="pre">scope=ItemClauses.trashed)</span></code>.</p></li>
+<li><p>A condition that a route passes in place of the id, such as
+<code class="docutils literal notranslate"><span class="pre">handle_update(sa.and_(self.where_id(id),</span> <span class="pre">clause()),</span> <span class="pre">data)</span></code>, narrows only
+the load. <code class="docutils literal notranslate"><span class="pre">scope=</span></code> covers the load and the read after the change.</p></li>
+<li><p>A check in <code class="docutils literal notranslate"><span class="pre">authorize</span></code> runs before the change. A rule that must also hold
+for the row after the change belongs in a scope.</p></li>
+<li><p>When the scope reads a parent row, as in <code class="docutils literal notranslate"><span class="pre">Task.project.has(...)</span></code>, a write
+that names a hidden parent returns 403, and a missing parent returns 409
+from the database. Give the field the type <code class="docutils literal notranslate"><span class="pre">fr.MustExist</span></code>: the reference
+check then runs first, and a parent that the <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> of its model
+hides returns 404, as a missing parent does. A schema from
+<code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> has that type.</p></li>
+</ul>
+</div>
+<section id="let-fewer-callers-write-than-read">
+<h3>Let fewer callers write than read<a class="headerlink" href="#let-fewer-callers-write-than-read" title="Link to this heading">#</a></h3>
+<p>When a caller can read a row and may not change it, refuse the write in
+<a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a>. The answer is 403, because the row exists for
+that caller. A view has one scope, and no second scope for writes. Here a
+whole group reads a cookbook, and only the household that owns it may change
+it. <code class="docutils literal notranslate"><span class="pre">Current</span></code> has a <code class="docutils literal notranslate"><span class="pre">group_id</span></code> and a <code class="docutils literal notranslate"><span class="pre">household_id</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CookbookSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">group_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+    <span class="n">household_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+
+
+<span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CookbookView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/cookbooks"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Cookbook</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">CookbookSchema</span>
+    <span class="n">scope</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">where_clause</span><span class="p">(</span><span class="n">Cookbook</span><span class="o">.</span><span class="n">group_id</span> <span class="o">==</span> <span class="n">Current</span><span class="o">.</span><span class="n">group_id</span><span class="p">)</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">authorize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="n">obj</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">action</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">Action</span><span class="o">.</span><span class="n">UPDATE</span><span class="p">,</span> <span class="n">fr</span><span class="o">.</span><span class="n">Action</span><span class="o">.</span><span class="n">DELETE</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">household_id</span> <span class="o">!=</span> <span class="n">Current</span><span class="o">.</span><span class="n">household_id</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Forbidden</span><span class="p">(</span><span class="s2">"Only its household can change a cookbook"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">authorize</span></code> sees the row before the change. So the two owner columns are
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, and the server sets them with a column default; see
+<a class="reference internal" href="models.html#server-stamped-fields"><span class="std std-ref">Stamp the fields the server owns</span></a>. If a client could
+send <code class="docutils literal notranslate"><span class="pre">household_id</span></code>, a household could give its cookbook to another
+household, or create one for another household.</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<p>When a client must send <code class="docutils literal notranslate"><span class="pre">household_id</span></code>, check the row after the change too.
+Pass a scope to the write handlers. This is the <code class="docutils literal notranslate"><span class="pre">PATCH</span></code>; <code class="docutils literal notranslate"><span class="pre">create_endpoint</span></code>
+passes the same scope to <code class="docutils literal notranslate"><span class="pre">handle_create</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">in_group</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">where_clause</span><span class="p">(</span><span class="n">Cookbook</span><span class="o">.</span><span class="n">group_id</span> <span class="o">==</span> <span class="n">Current</span><span class="o">.</span><span class="n">group_id</span><span class="p">)</span>
+<span class="n">own_household</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">where_clause</span><span class="p">(</span><span class="n">Cookbook</span><span class="o">.</span><span class="n">household_id</span> <span class="o">==</span> <span class="n">Current</span><span class="o">.</span><span class="n">household_id</span><span class="p">)</span>
+
+
+<span class="nd">@fr</span><span class="o">.</span><span class="n">patch</span><span class="p">(</span><span class="s2">"/</span><span class="si">{id}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">update_endpoint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">IDType</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ViewUpdate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViewResponse</span><span class="p">:</span>
+    <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">handle_update</span><span class="p">(</span>
+        <span class="nb">id</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">fr</span><span class="o">.</span><span class="n">all_of</span><span class="p">(</span><span class="n">in_group</span><span class="p">,</span> <span class="n">own_household</span><span class="p">)</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">scope=</span></code> replaces the scope of the view, so it names both rules. A <code class="docutils literal notranslate"><span class="pre">PATCH</span></code>
+from another household then returns 404, as for a row that does not exist.
+A <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> that sets another <code class="docutils literal notranslate"><span class="pre">household_id</span></code> or another <code class="docutils literal notranslate"><span class="pre">group_id</span></code> returns 403.</p>
+</div>
+</section>
+</section>
 <section id="reading-the-scope">
 <span id="use-the-scope-in-your-own-query"></span><h2>Use the scope in your own query<a class="headerlink" href="#reading-the-scope" title="Link to this heading">#</a></h2>
 <p>A route that builds its own query of the view’s model starts from
@@ -972,9 +1200,9 @@ restore route on the same view.</p>
 </table>
 </div>
 <p>Restly’s <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> leaves out the parts of Rails’ <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> that
-cause problems. It decides only which rows reads and reference checks see. It
-does not set column values when you create a row. And nothing reads past it
-without saying so. A view declares a replacement scope or
+cause problems. It decides which rows reads and reference checks see, and a
+create or an update cannot put a row outside it. It does not set column
+values when you create a row. And nothing reads past it without saying so. A view declares a replacement scope or
 <code class="docutils literal notranslate"><span class="pre">fr.clauses.UNSCOPED</span></code> in its class body, so a search finds every place.</p>
 <p>Phoenix passes its <code class="docutils literal notranslate"><span class="pre">Scope</span></code> as an argument to each context function. Restly
 binds <code class="docutils literal notranslate"><span class="pre">Current</span></code> once per request, and code reads it where it needs it.</p>
@@ -1079,7 +1307,7 @@ rows that the scope shows.</p></li>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#default-scope">Hide rows from every read of a model</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#rows-that-a-scope-does-not-reach">Rows that a scope does not reach</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scope-not-reached">Rows that a scope does not reach</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#view-scope">Give one view other rows</a></li>
@@ -1089,6 +1317,10 @@ rows that the scope shows.</p></li>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#per-read-scope">Read other rows on one route</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#per-read-where">List a subset inside the scope</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#write-scope-check">Keep a write inside the scope</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#let-fewer-callers-write-than-read">Let fewer callers write than read</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-the-scope">Use the scope in your own query</a></li>

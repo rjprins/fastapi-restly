@@ -60,6 +60,7 @@ to delete an invoice that is paid:
 class InvoiceView(fr.AsyncRestView):
     prefix = "/invoices"
     model = Invoice
+    schema = fr.schemas.ALL_COLUMNS
 
     async def delete(self, obj):
         if obj.paid:
@@ -123,11 +124,12 @@ from fastapi_restly.views import IDType, ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.delete("/{id}", status_code=200)
     async def delete_endpoint(self, id: IDType) -> ViewResponse:
         obj = await self.get_one(id)               # load through the scope, or 404
-        response = self.to_single_response(obj)    # the row as GET /{id} sends it
+        response = await self.to_single_response(obj)  # the row as GET /{id} sends it
         await self.handle_delete(id)               # authorize, delete, commit
         return response
 ```
@@ -155,3 +157,5 @@ that picks the row:
 
 The scope, `authorize`, your `delete` and the commit run as on
 `DELETE /users/{id}`. `fr.delete` answers `204`, as the default route does.
+The handler also takes `scope=`, for a route that deletes a row that the
+scope of the view hides, such as a row in the trash.
