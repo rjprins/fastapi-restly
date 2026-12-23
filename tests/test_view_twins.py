@@ -74,6 +74,17 @@ _KNOWN = (
         [],
     ),
     (
+        "a lazy load in to_single_response fails on an async view",
+        [
+            "reads the relationships of its WriteOnly fields. On an async view that",
+            "fails with ``MissingGreenlet``: add them in",
+        ],
+        [
+            "reads the relationships of its WriteOnly fields. Each read then runs",
+            "a statement of its own, for each row of a list: add them in",
+        ],
+    ),
+    (
         "to_list_response of the async view must be awaited",
         ["Async, as :meth:`to_single_response` is: call it with ``await``."],
         [],

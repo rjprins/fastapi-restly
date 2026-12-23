@@ -625,8 +625,8 @@ class RestView(
 
         The view loads only the relationships that the response schema names.
         An override that builds the main schema from the ORM object also
-        reads the relationships of its WriteOnly fields. On an async view that
-        fails with ``MissingGreenlet``: add them in
+        reads the relationships of its WriteOnly fields. Each read then runs
+        a statement of its own, for each row of a list: add them in
         :meth:`~fastapi_restly.views.BaseRestView.get_loader_options`, or
         build the response schema instead.
 

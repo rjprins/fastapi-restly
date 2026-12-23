@@ -211,6 +211,16 @@ def _all_columns(view: Any) -> type[pydantic.BaseModel]:
     return derive_schema(view.model)
 
 
+class _AllColumns(SchemaType):
+    """The type of :data:`ALL_COLUMNS`. An error message shows its name, as
+    for a marker such as ``ViewResponse``."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "fastapi_restly.schemas.ALL_COLUMNS"
+
+
 #: The main schema that Restly generates from the model of the view, with one
 #: field for each column::
 #:
@@ -223,7 +233,7 @@ def _all_columns(view: Any) -> type[pydantic.BaseModel]:
 #: not mark ``ReadOnly``. This also holds for a column that the model gets
 #: later. Write a schema class for a model with a column that a client must
 #: not read or must not write, such as a password hash or a role.
-ALL_COLUMNS: Any = SchemaType(_all_columns)
+ALL_COLUMNS: Any = _AllColumns(_all_columns)
 
 
 def _missing_schema_message(view: Any) -> str:

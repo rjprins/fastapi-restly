@@ -199,6 +199,12 @@ def test_all_columns_needs_a_model():
         fr.include_view(FastAPI(), NoModelView)
 
 
+def test_all_columns_shows_its_name():
+    """As a marker such as ``ViewResponse`` does, so a message can show it."""
+    assert repr(fr.schemas.ALL_COLUMNS) == "fastapi_restly.schemas.ALL_COLUMNS"
+    assert isinstance(fr.schemas.ALL_COLUMNS, fr.views.SchemaType)
+
+
 def test_all_columns_is_the_generated_schema(api):
     from fastapi_restly.schemas import ALL_COLUMNS
 
