@@ -81,6 +81,12 @@ marked "Silent" gives no error when you miss it.
    of a stream only from version 0.141 on. An older FastAPI sends every
    attribute of the row, also a `WriteOnly` column, so there, return a list
    in place of a stream.
+10. Silent: OpenAPI now lists `409` on each route of a CRUD view with a write
+    method, and `403` on the create and update routes of a view with a
+    scope. Restly answered both before, and the spec did not show them. A
+    client that you generate from the spec gets the new responses, and a
+    test that compares the spec changes. To leave one out, set its status
+    code to `None`, as in `responses = {409: None}`.
 
 ### Added
 
@@ -106,6 +112,9 @@ marked "Silent" gives no error when you miss it.
 - Every method of an `fr.RestView` or an `fr.AsyncRestView` that Restly
   calls must have the right kind, `async def` or `def`. Before, Restly checked this only for `apply_list_params`,
   `apply_filters`, `where_id` and `not_found`.
+- A route of a CRUD view documents `409` when its method is `POST`, `PUT`,
+  `PATCH` or `DELETE`, and `403` on the create and update routes of a view
+  that reads with a scope. Before, it documented only `404`.
 - A view class fails when a mixin comes after the view class of Restly in
   the bases, and both have a method of the same name. Before, the method of
   the mixin did not run, and nothing said so.

@@ -235,6 +235,158 @@ def test_a_plain_view_documents_no_404_by_itself():
     assert _with_404(StatusView) == set()
 
 
+def _with(status: str, view: type) -> set[tuple[str, str]]:
+    return {route for route, codes in _statuses(view).items() if status in codes}
+
+
+def test_a_route_with_a_write_method_documents_409(Gadget):
+    """A write can break a rule of the database, such as a unique value."""
+
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+
+        @fr.get("/stats")
+        def stats(self) -> dict[str, int]:
+            return {}
+
+        @fr.post("/{id}/archive")
+        def archive(self, id: IDType) -> dict[str, int]:
+            return {}
+
+        @fr.route("/import", methods=["put"])
+        def import_all(self) -> dict[str, int]:
+            return {}
+
+    assert _with("409", GadgetView) == {
+        ("/gadgets", "post"),
+        ("/gadgets/{id}", "patch"),
+        ("/gadgets/{id}", "delete"),
+        ("/gadgets/{id}/archive", "post"),
+        ("/gadgets/import", "put"),
+    }
+
+
+def test_the_documented_409_is_what_create_answers(make_client):
+    class Label(fr.IDMixin, SharedBase):
+        name: Mapped[str] = mapped_column(unique=True)
+
+    client = make_client(prefix="/labels", model=Label)
+
+    spec = client.get("/openapi.json").json()
+    assert spec["paths"]["/labels"]["post"]["responses"]["409"] == {
+        "description": "Conflict"
+    }
+    client.post("/labels", json={"name": "a"})
+    response = client.post("/labels", json={"name": "a"}, assert_status_code=409)
+    assert response.status_code == 409
+
+
+def test_create_and_update_document_403_on_a_view_with_a_scope(Gadget):
+    """The saved row can be outside the scope. A delete has no such check, and
+    Restly cannot see what a custom route calls."""
+
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        scope = fr.where_clause(Gadget.name != "hidden")
+
+        @fr.post("/{id}/archive")
+        def archive(self, id: IDType) -> dict[str, int]:
+            return {}
+
+    assert _with("403", GadgetView) == {
+        ("/gadgets", "post"),
+        ("/gadgets/{id}", "patch"),
+    }
+
+
+def test_the_default_scope_of_the_model_documents_403(Gadget):
+    class GadgetClauses(fr.ClauseNamespace):
+        model = Gadget
+        default_scope = fr.where_clause(Gadget.name != "hidden")
+
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+
+    class AdminView(fr.RestView):
+        prefix = "/admin/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        scope = fr.clauses.UNSCOPED
+
+    assert _with("403", GadgetView) == {
+        ("/gadgets", "post"),
+        ("/gadgets/{id}", "patch"),
+    }
+    assert _with("403", AdminView) == set()
+
+
+def test_a_view_without_a_scope_documents_no_403(Gadget):
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+
+    assert _with("403", GadgetView) == set()
+
+
+@pytest.mark.parametrize("base", [fr.ReactAdminView, fr.AsyncReactAdminView])
+def test_the_put_of_a_react_admin_view_documents_403_and_409(base, Gadget):
+    class GadgetView(base):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        scope = fr.where_clause(Gadget.name != "hidden")
+
+    assert {"403", "409"} <= _statuses(GadgetView)[("/gadgets/{id}", "put")]
+
+
+def test_the_documented_403_is_what_update_answers(make_client, Gadget):
+    client = make_client(scope=fr.where_clause(Gadget.name != "hidden"))
+
+    spec = client.get("/openapi.json").json()
+    assert spec["paths"]["/gadgets/{id}"]["patch"]["responses"]["403"] == {
+        "description": "Forbidden"
+    }
+    gadget_id = client.post("/gadgets", json={"name": "a"}).json()["id"]
+    response = client.patch(
+        f"/gadgets/{gadget_id}", json={"name": "hidden"}, assert_status_code=403
+    )
+    assert response.status_code == 403
+
+
+def test_a_plain_view_documents_no_403_or_409_by_itself():
+    class StatusView(fr.View):
+        prefix = "/status"
+
+        @fr.post("/")
+        def set_status(self) -> dict[str, str]:
+            return {}
+
+    assert _with("403", StatusView) == _with("409", StatusView) == set()
+
+
+def test_none_leaves_out_a_403_and_a_409(Gadget):
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        scope = fr.where_clause(Gadget.name != "hidden")
+        responses = {403: None}
+        delete_endpoint = fr.modify_route(responses={409: None})
+
+    assert _with("403", GadgetView) == set()
+    assert _with("409", GadgetView) == {
+        ("/gadgets", "post"),
+        ("/gadgets/{id}", "patch"),
+    }
+
+
 def test_a_status_set_to_none_on_a_view_is_left_out(Gadget):
     class Quiet(fr.RestView):
         responses = {404: None, 402: {"description": "Payment required"}}
@@ -345,7 +497,7 @@ def test_modify_route_changes_one_argument_and_keeps_the_rest(make_client):
     client = make_client(create_endpoint=fr.modify_route(status_code=200))
 
     operation = client.get("/openapi.json").json()["paths"]["/gadgets"]["post"]
-    assert set(operation["responses"]) == {"200", "422"}
+    assert set(operation["responses"]) == {"200", "409", "422"}
     assert operation["operationId"] == "gadgets_create"
     assert operation["summary"] == "Create"
     assert "description" not in operation

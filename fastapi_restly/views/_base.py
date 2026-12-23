@@ -281,7 +281,8 @@ class View:
     #: OpenAPI responses documented on every route. Each class in the hierarchy
     #: adds its own, and a subclass's entry for a status code wins. A status set
     #: to ``None`` is left out, so ``{404: None}`` removes the 404 that a CRUD
-    #: view documents on a route that can answer 404.
+    #: view documents on a route that can answer 404. A CRUD view documents a
+    #: 403 and a 409 in the same way.
     responses: ClassVar[dict[int | str, dict[str, Any] | None]] = {}
 
     if TYPE_CHECKING:

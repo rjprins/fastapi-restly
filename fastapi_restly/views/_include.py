@@ -36,10 +36,18 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm.state import InstanceState
 from typing_extensions import TypeVar, is_typeddict
 
+from ..clauses import UNSCOPED
 from ..db._config import _fr_config
 from ..exc import RestlyConfigurationError, RestlyMisuseWarning
 from ..schemas._base import IDSchema, RefExists, _alias_value, _reject_buried_markers
-from ._base import BaseRestView, ListResult, View, _added_dependencies, _ModifiedRoute
+from ._base import (
+    BaseRestView,
+    ListResult,
+    View,
+    _added_dependencies,
+    _ModifiedRoute,
+    resolve_scope,
+)
 from ._class_based_view import (
     _copy_all_parent_class_endpoints_into_this_subclass,
     _init_all_endpoints,
@@ -976,9 +984,12 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
                 ),
             }
         route_kwargs = {**defaults, **route_kwargs}
-        not_found = is_rest_view and _can_answer_not_found(prefix, path, endpoint)
         route_kwargs["responses"] = _merged_responses(
-            _NOT_FOUND_RESPONSE if not_found else {},
+            (
+                _own_responses(view_cls, name, prefix, path, endpoint, route_kwargs)
+                if is_rest_view
+                else {}
+            ),
             responses,
             route_kwargs.get("responses") or {},
         )
@@ -1019,10 +1030,40 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
     return api_router
 
 
-#: The response that a route of a CRUD view documents when it can answer 404.
-_NOT_FOUND_RESPONSE: dict[int | str, dict[str, Any]] = {
-    404: {"description": "Not found"}
-}
+#: The methods of a route that writes.
+_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+#: The routes whose handler reads the saved row back through the scope.
+_SCOPE_CHECKED_ROUTES = frozenset({"create_endpoint", "update_endpoint", "put"})
+
+
+def _own_responses(
+    view_cls: type[BaseRestView],
+    name: str,
+    prefix: str,
+    path: str,
+    endpoint: Callable,
+    route_kwargs: Mapping[str, Any],
+) -> dict[int | str, dict[str, Any]]:
+    """The error responses that a route of a CRUD view documents by itself:
+    the ones that Restly can answer on it without code of the view.
+
+    - ``403``: the create and update handlers refuse a saved row that the
+      scope of the view hides. A view without a scope refuses none.
+    - ``404``: see :func:`_can_answer_not_found`.
+    - ``409``: a write can break a rule of the database, such as a unique
+      value, and each write block of Restly answers that with 409. So this
+      goes on each route with a write method, also a custom one.
+    """
+    own: dict[int | str, dict[str, Any]] = {}
+    if name in _SCOPE_CHECKED_ROUTES and resolve_scope(view_cls) is not UNSCOPED:
+        own[403] = {"description": "Forbidden"}
+    if _can_answer_not_found(prefix, path, endpoint):
+        own[404] = {"description": "Not found"}
+    methods = {method.upper() for method in route_kwargs.get("methods") or ()}
+    if methods & _WRITE_METHODS:
+        own[409] = {"description": "Conflict"}
+    return own
+
 
 _CRUD_ROUTE_METADATA = {
     "get_many_endpoint": ("get_many", "List"),
