@@ -2,8 +2,9 @@
 
 They refuse a name that Restly renamed or removed, a final handler that a
 view overrides, a method that is ``async def`` where Restly needs ``def`` or
-the other way, a load hook that the loads cannot call, a list setting with a
-bad value, and a route with the name of a setting. ``_owner`` and
+the other way, a method of a mixin that comes after the view class, a load
+hook that the loads cannot call, a list setting with a bad value, and a route
+with the name of a setting. ``_owner`` and
 ``_set_by`` find the class that sets a setting, for the messages.
 """
 
@@ -180,6 +181,34 @@ def _check_load_hooks(cls: type) -> None:
                 )
 
 
+def _check_unused_methods(cls: type) -> None:
+    """Refuse a method that Python never calls, because its class comes after
+    a view class of Restly that defines the same method.
+
+    ``class NoteView(fr.RestView, EnvelopeMixin)`` uses
+    ``RestView.to_single_response``. The override of the mixin does not run,
+    and Python says nothing.
+    """
+    first: dict[str, type] = {}
+    for klass in cls.__mro__:
+        is_restly = klass.__module__.startswith("fastapi_restly.")
+        for name, value in vars(klass).items():
+            if name.startswith("_") or not inspect.isfunction(
+                getattr(value, "__func__", value)
+            ):
+                continue
+            if is_restly:
+                first.setdefault(name, klass)
+            elif name in first:
+                raise RestlyConfigurationError(
+                    f"{cls.__name__}.{name}: the method of {klass.__name__} is "
+                    f"never called, because {klass.__name__} comes after "
+                    f"{first[name].__name__}, which defines {name} too. Put "
+                    f"{klass.__name__} before the view class in the bases of "
+                    f"{cls.__name__}."
+                )
+
+
 def _check_method_kinds(cls: type) -> None:
     """Refuse a method that is ``async def`` where Restly calls it without
     await, or a plain ``def`` where Restly awaits it.
@@ -236,7 +265,13 @@ def _method_kinds(restly_view: type) -> dict[str, bool]:
 
 def _is_async(method: Any) -> bool:
     """Whether a call of ``method`` gives a coroutine. A decorator made with
-    ``functools.wraps`` has the kind of the method that it wraps."""
+    ``functools.wraps`` has the kind of the method that it wraps, and a
+    ``functools.partialmethod`` the kind of its function."""
+    # inspect looks through a partialmethod only from Python 3.12 on. On
+    # 3.11, the class gives a plain function that holds the partialmethod.
+    partial = getattr(method, "_partialmethod", None)
+    if isinstance(partial, functools.partialmethod):
+        return _is_async(partial.func)
     return any(
         inspect.iscoroutinefunction(function)
         for function in (

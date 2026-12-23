@@ -66,7 +66,15 @@ marked "Silent" gives no error when you miss it.
    methods of your routes may have either kind. A mixin that a sync and an
    async view share, and that overrides such a method, now needs two
    versions: one for each kind of view.
-8. A route that yields its rows fails when the view registers if it declares
+8. A mixin must come before the view class in the bases when both have a
+   method of the same name: write
+   `class NoteView(EnvelopeMixin, fr.RestView)`. After the view class, Python
+   never calls the method of the mixin, and the view class now fails with an
+   error. Before, one case worked: a mixin that subclasses
+   `fr.views.BaseRestView` and overrides `to_single_response` or
+   `to_list_response`. It no longer works, because `fr.RestView` and
+   `fr.AsyncRestView` now define these two methods.
+9. A route that yields its rows fails when the view registers if it declares
    the response with `response_model=ViewResponse` or as
    `list[ViewResponse]`. Declare `-> AsyncIterable[ViewResponse]`, or
    `-> Iterable[ViewResponse]` for a plain `def`. FastAPI filters the items
@@ -98,9 +106,14 @@ marked "Silent" gives no error when you miss it.
 - Every method of an `fr.RestView` or an `fr.AsyncRestView` that Restly
   calls must have the right kind, `async def` or `def`. Before, Restly checked this only for `apply_list_params`,
   `apply_filters`, `where_id` and `not_found`.
+- A view class fails when a mixin comes after the view class of Restly in
+  the bases, and both have a method of the same name. Before, the method of
+  the mixin did not run, and nothing said so.
 
 ### Fixed
 
+- On Python 3.11, a `functools.partialmethod` of an `async def` function got
+  the error for a plain `def` on an async view.
 - A view whose `schema` is a `SchemaType` did not register with
   `warn_on_misuse=True`: it raised `AttributeError`.
 - A custom route with `id: IDType`, a `Path(...)` on that parameter, and a

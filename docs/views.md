@@ -364,7 +364,9 @@ it needs from its view without breaking the view's dependencies.
 ### Declare what a mixin needs from its view
 
 A mixin is a class that you list before the view class in the bases, as in
-`class ProjectView(SoftDeleteMixin, fr.AsyncRestView)`. When its methods read
+`class ProjectView(SoftDeleteMixin, fr.AsyncRestView)`. After the view class,
+Python would never call a method of the mixin that the view class also has,
+so Restly raises an error when Python defines the class. When its methods read
 attributes of the view, declare them for type checkers with an annotation
 without a value. Such an annotation adds nothing to the class, so it hides
 nothing:

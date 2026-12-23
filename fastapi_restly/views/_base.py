@@ -110,6 +110,7 @@ from ._guards import (
     _check_pagination_setting,
     _check_renamed_names,
     _check_unknown_query_params,
+    _check_unused_methods,
     _final_handler_message,
     _missing_view_attribute,
     _origin,
@@ -930,6 +931,7 @@ class BaseRestView(
                     raise RestlyConfigurationError(
                         _final_handler_message(cls.__name__, name, origin)
                     )
+        _check_unused_methods(cls)
         _check_method_kinds(cls)
         _check_pagination_setting(cls)
         _check_list_settings(cls)

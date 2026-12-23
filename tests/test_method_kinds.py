@@ -143,6 +143,16 @@ def test_an_object_with_an_async_call_is_async():
         _view(fr.RestView, authorize=Policy())
 
 
+def test_a_partialmethod_has_the_kind_of_its_function():
+    """Also on Python 3.11, where ``inspect`` does not look through one."""
+    _view(fr.AsyncRestView, authorize=functools.partialmethod(_coroutine, "admin"))
+    _view(fr.RestView, authorize=functools.partialmethod(_plain, "admin"))
+    with pytest.raises(RestlyConfigurationError, match="Write 'async def authorize'"):
+        _view(fr.AsyncRestView, authorize=functools.partialmethod(_plain, "admin"))
+    with pytest.raises(RestlyConfigurationError, match="Write 'def authorize'"):
+        _view(fr.RestView, authorize=functools.partialmethod(_coroutine, "admin"))
+
+
 def test_routes_may_have_either_kind():
     class AsyncView(fr.AsyncRestView):
         def get_one_endpoint(self, id: int) -> Any:  # type: ignore[override]
@@ -157,3 +167,96 @@ def test_routes_may_have_either_kind():
             return None
 
     assert inspect.iscoroutinefunction(SyncView.report)
+
+
+# A mixin that comes after the view class in the bases
+
+
+class EnvelopeMixin(fr.views.BaseRestView):
+    def to_single_response(self, obj: Any) -> Any:
+        return {"data": super().to_single_response(obj)}
+
+
+def test_a_method_of_a_mixin_after_the_view_class_fails():
+    """``RestView.to_single_response`` comes first, so Python never calls the
+    method of the mixin. Up to 0.14 this method was only on ``BaseRestView``,
+    and the mixin won."""
+    with pytest.raises(RestlyConfigurationError) as caught:
+
+        class NoteView(fr.RestView, EnvelopeMixin):
+            pass
+
+    assert str(caught.value) == (
+        "NoteView.to_single_response: the method of EnvelopeMixin is never "
+        "called, because EnvelopeMixin comes after RestView, which defines "
+        "to_single_response too. Put EnvelopeMixin before the view class in "
+        "the bases of NoteView."
+    )
+
+
+def test_a_method_of_a_mixin_before_the_view_class_is_used():
+    class NoteView(EnvelopeMixin, fr.RestView):
+        pass
+
+    assert NoteView.to_single_response is EnvelopeMixin.to_single_response
+
+
+@pytest.mark.parametrize("base", VIEWS)
+def test_a_plain_mixin_after_the_view_class_fails(base):
+    class SoftDeleteMixin:
+        def delete(self, obj: Any) -> None:
+            obj.deleted = True
+
+    with pytest.raises(
+        RestlyConfigurationError,
+        match=r"NoteView\.delete: the method of SoftDeleteMixin is never called",
+    ):
+        _view_of(base, SoftDeleteMixin)
+
+
+def test_a_route_of_a_mixin_after_the_view_class_fails():
+    class ExportMixin:
+        @fr.get("/")
+        def get_many_endpoint(self) -> Any:
+            return []
+
+    with pytest.raises(
+        RestlyConfigurationError,
+        match=r"NoteView\.get_many_endpoint: the method of ExportMixin is never",
+    ):
+        _view_of(fr.RestView, ExportMixin)
+
+
+def test_the_check_names_the_mixin_of_a_base_view():
+    class AppView(fr.RestView):
+        pass
+
+    with pytest.raises(
+        RestlyConfigurationError,
+        match="EnvelopeMixin comes after RestView.*in the bases of NoteView",
+    ):
+
+        class NoteView(AppView, EnvelopeMixin):
+            pass
+
+
+@pytest.mark.parametrize("base", VIEWS)
+def test_other_names_of_a_mixin_after_the_view_class_are_allowed(base):
+    """A method that Restly does not have, a setting, and a private name."""
+
+    class AuditMixin:
+        audit_table = "audit"
+
+        def audit(self) -> None:
+            return None
+
+        def _log(self) -> None:
+            return None
+
+    view = _view_of(base, AuditMixin)
+
+    assert view.audit is AuditMixin.audit
+
+
+def _view_of(*bases: type) -> type:
+    return type("NoteView", bases, {})
