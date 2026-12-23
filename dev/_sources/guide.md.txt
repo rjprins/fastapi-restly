@@ -1,6 +1,6 @@
 # Guide
 
-The Guide has one page for each part of Restly, in five groups. Each page
+The Guide has one page for each part of Restly, in six groups. Each page
 starts with how that part works, then shows how to use it. If you are new to
 Restly, start with the tutorial, [Build a Blog API](tutorial.md).
 

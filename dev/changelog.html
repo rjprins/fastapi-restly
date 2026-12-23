@@ -574,6 +574,14 @@ refused nothing, and an <code class="docutils literal notranslate"><span class="
 methods of your routes may have either kind. A mixin that a sync and an
 async view share, and that overrides such a method, now needs two
 versions: one for each kind of view.</p></li>
+<li><p>A mixin must come before the view class in the bases when both have a
+method of the same name: write
+<code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">NoteView(EnvelopeMixin,</span> <span class="pre">fr.RestView)</span></code>. After the view class, Python
+never calls the method of the mixin, and the view class now fails with an
+error. Before, one case worked: a mixin that subclasses
+<code class="docutils literal notranslate"><span class="pre">fr.views.BaseRestView</span></code> and overrides <code class="docutils literal notranslate"><span class="pre">to_single_response</span></code> or
+<code class="docutils literal notranslate"><span class="pre">to_list_response</span></code>. It no longer works, because <code class="docutils literal notranslate"><span class="pre">fr.RestView</span></code> and
+<code class="docutils literal notranslate"><span class="pre">fr.AsyncRestView</span></code> now define these two methods.</p></li>
 <li><p>A route that yields its rows fails when the view registers if it declares
 the response with <code class="docutils literal notranslate"><span class="pre">response_model=ViewResponse</span></code> or as
 <code class="docutils literal notranslate"><span class="pre">list[ViewResponse]</span></code>. Declare <code class="docutils literal notranslate"><span class="pre">-&gt;</span> <span class="pre">AsyncIterable[ViewResponse]</span></code>, or
@@ -581,6 +589,12 @@ the response with <code class="docutils literal notranslate"><span class="pre">r
 of a stream only from version 0.141 on. An older FastAPI sends every
 attribute of the row, also a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> column, so there, return a list
 in place of a stream.</p></li>
+<li><p>Silent: OpenAPI now lists <code class="docutils literal notranslate"><span class="pre">409</span></code> on each route of a CRUD view with a write
+method, and <code class="docutils literal notranslate"><span class="pre">403</span></code> on the create and update routes of a view with a
+scope. Restly answered both before, and the spec did not show them. A
+client that you generate from the spec gets the new responses, and a
+test that compares the spec changes. To leave one out, set its status
+code to <code class="docutils literal notranslate"><span class="pre">None</span></code>, as in <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{409:</span> <span class="pre">None}</span></code>.</p></li>
 </ol>
 <section id="added">
 <h3>Added<a class="headerlink" href="#added" title="Link to this heading">#</a></h3>
@@ -609,11 +623,19 @@ only for a field that the response of the view shows.</p></li>
 <li><p>Every method of an <code class="docutils literal notranslate"><span class="pre">fr.RestView</span></code> or an <code class="docutils literal notranslate"><span class="pre">fr.AsyncRestView</span></code> that Restly
 calls must have the right kind, <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> or <code class="docutils literal notranslate"><span class="pre">def</span></code>. Before, Restly checked this only for <code class="docutils literal notranslate"><span class="pre">apply_list_params</span></code>,
 <code class="docutils literal notranslate"><span class="pre">apply_filters</span></code>, <code class="docutils literal notranslate"><span class="pre">where_id</span></code> and <code class="docutils literal notranslate"><span class="pre">not_found</span></code>.</p></li>
+<li><p>A route of a CRUD view documents <code class="docutils literal notranslate"><span class="pre">409</span></code> when its method is <code class="docutils literal notranslate"><span class="pre">POST</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code>,
+<code class="docutils literal notranslate"><span class="pre">PATCH</span></code> or <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>, and <code class="docutils literal notranslate"><span class="pre">403</span></code> on the create and update routes of a view
+that reads with a scope. Before, it documented only <code class="docutils literal notranslate"><span class="pre">404</span></code>.</p></li>
+<li><p>A view class fails when a mixin comes after the view class of Restly in
+the bases, and both have a method of the same name. Before, the method of
+the mixin did not run, and nothing said so.</p></li>
 </ul>
 </section>
 <section id="fixed">
 <h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading">#</a></h3>
 <ul class="simple">
+<li><p>On Python 3.11, a <code class="docutils literal notranslate"><span class="pre">functools.partialmethod</span></code> of an <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> function got
+the error for a plain <code class="docutils literal notranslate"><span class="pre">def</span></code> on an async view.</p></li>
 <li><p>A view whose <code class="docutils literal notranslate"><span class="pre">schema</span></code> is a <code class="docutils literal notranslate"><span class="pre">SchemaType</span></code> did not register with
 <code class="docutils literal notranslate"><span class="pre">warn_on_misuse=True</span></code>: it raised <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>.</p></li>
 <li><p>A custom route with <code class="docutils literal notranslate"><span class="pre">id:</span> <span class="pre">IDType</span></code>, a <code class="docutils literal notranslate"><span class="pre">Path(...)</span></code> on that parameter, and a

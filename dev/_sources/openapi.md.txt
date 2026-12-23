@@ -50,10 +50,27 @@ route in a second group. Restly sees only the router that `fr.include_view`
 gets. Tags that you pass later, as in `app.include_router(router, tags=[...])`,
 still come in addition to the tag from the prefix.
 
-A route of a CRUD view documents `404` by itself when it can answer 404. That is
-when its path has a parameter, or when its request body holds a reference to a
-row. In both cases, the row can be missing. A custom route that answers 404 for
-another reason documents it with `responses` on its decorator.
+A route of a CRUD view documents three error responses by itself. Each one is
+on the routes where Restly can answer it without code of your own:
+
+- `404` when the path has a parameter, or when the request body holds a
+  reference to a row. In both cases, the row can be missing.
+- `409` when the method is `POST`, `PUT`, `PATCH` or `DELETE`. A write can
+  break a rule of the database, such as a unique value; see
+  [database conflicts](#default-exception-handling).
+- `403` on the create and update routes of a view that reads with a scope.
+  The saved row can be outside the scope; see the
+  [write check](#write-scope-check).
+
+A custom route that answers one of these for another reason documents it with
+`responses` on its decorator. An example is a route that calls
+{meth}`handle_update <fastapi_restly.views.RestView.handle_update>` on a
+view with a scope: Restly does not see that call, so the route documents its
+`403` itself. A `403` that your
+{meth}`authorize <fastapi_restly.views.RestView.authorize>` raises goes in
+`responses` of the view. So does the `403` of a view whose only rule is on
+the session, such as a [tenant rule](#tenant-row-scoping): Restly does not
+see that rule when the view registers.
 
 To leave a response out, set its status code to `None`. This works on a view,
 such as `responses = {404: None}`, and on the decorator of one route.

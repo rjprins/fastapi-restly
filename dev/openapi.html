@@ -581,10 +581,27 @@ router to the tags of the routes on it, so a tag from the prefix would put each
 route in a second group. Restly sees only the router that <code class="docutils literal notranslate"><span class="pre">fr.include_view</span></code>
 gets. Tags that you pass later, as in <code class="docutils literal notranslate"><span class="pre">app.include_router(router,</span> <span class="pre">tags=[...])</span></code>,
 still come in addition to the tag from the prefix.</p>
-<p>A route of a CRUD view documents <code class="docutils literal notranslate"><span class="pre">404</span></code> by itself when it can answer 404. That is
-when its path has a parameter, or when its request body holds a reference to a
-row. In both cases, the row can be missing. A custom route that answers 404 for
-another reason documents it with <code class="docutils literal notranslate"><span class="pre">responses</span></code> on its decorator.</p>
+<p>A route of a CRUD view documents three error responses by itself. Each one is
+on the routes where Restly can answer it without code of your own:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">404</span></code> when the path has a parameter, or when the request body holds a
+reference to a row. In both cases, the row can be missing.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">409</span></code> when the method is <code class="docutils literal notranslate"><span class="pre">POST</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code>, <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> or <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>. A write can
+break a rule of the database, such as a unique value; see
+<a class="reference internal" href="errors.html#default-exception-handling"><span class="std std-ref">database conflicts</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">403</span></code> on the create and update routes of a view that reads with a scope.
+The saved row can be outside the scope; see the
+<a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">write check</span></a>.</p></li>
+</ul>
+<p>A custom route that answers one of these for another reason documents it with
+<code class="docutils literal notranslate"><span class="pre">responses</span></code> on its decorator. An example is a route that calls
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_update" title="fastapi_restly.views.RestView.handle_update"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_update</span></code></a> on a
+view with a scope: Restly does not see that call, so the route documents its
+<code class="docutils literal notranslate"><span class="pre">403</span></code> itself. A <code class="docutils literal notranslate"><span class="pre">403</span></code> that your
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.authorize" title="fastapi_restly.views.RestView.authorize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">authorize</span></code></a> raises goes in
+<code class="docutils literal notranslate"><span class="pre">responses</span></code> of the view. So does the <code class="docutils literal notranslate"><span class="pre">403</span></code> of a view whose only rule is on
+the session, such as a <a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">tenant rule</span></a>: Restly does not
+see that rule when the view registers.</p>
 <p>To leave a response out, set its status code to <code class="docutils literal notranslate"><span class="pre">None</span></code>. This works on a view,
 such as <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{404:</span> <span class="pre">None}</span></code>, and on the decorator of one route.</p>
 <p>The view’s <a class="reference internal" href="api/views.html#fastapi_restly.views.View.dependencies" title="fastapi_restly.views.View.dependencies"><code class="xref py py-attr docutils literal notranslate"><span class="pre">dependencies</span></code></a> also

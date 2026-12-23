@@ -1045,8 +1045,8 @@ validates any other model into the response schema from its
 attributes.</p>
 <p>The view loads only the relationships that the response schema names.
 An override that builds the main schema from the ORM object also
-reads the relationships of its WriteOnly fields. On an async view that
-fails with <code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>: add them in
+reads the relationships of its WriteOnly fields. Each read then runs
+a statement of its own, for each row of a list: add them in
 <a class="reference internal" href="#fastapi_restly.views.BaseRestView.get_loader_options" title="fastapi_restly.views.BaseRestView.get_loader_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_loader_options()</span></code></a>, or
 build the response schema instead.</p>
 <p>It validates in lax mode, also for a strict class, so a strict
@@ -2699,7 +2699,8 @@ runs it where it lists it.</p>
 <dd><p>OpenAPI responses documented on every route. Each class in the hierarchy
 adds its own, and a subclass’s entry for a status code wins. A status set
 to <code class="docutils literal notranslate"><span class="pre">None</span></code> is left out, so <code class="docutils literal notranslate"><span class="pre">{404:</span> <span class="pre">None}</span></code> removes the 404 that a CRUD
-view documents on a route that can answer 404.</p>
+view documents on a route that can answer 404. A CRUD view documents a
+403 and a 409 in the same way.</p>
 </dd></dl>
 
 <dl class="py method">
