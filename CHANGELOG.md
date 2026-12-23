@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
 This release closes gaps in the access rules of a view. A view must set
 `schema`, and a create or an update cannot put a row outside the scope. To
 upgrade, work through these steps. A missed step fails with an error. A step
@@ -58,14 +60,14 @@ marked "Silent" gives no error when you miss it.
    `await self.to_single_response(obj)`, so a plain `def` route that calls one
    becomes `async def`. Without `await`, the request fails, and Python warns
    that the coroutine was never awaited. A sync `fr.RestView` does not change.
-7. A method of an `fr.RestView` or an `fr.AsyncRestView`, or of a mixin of
-   one, must be `async def` where Restly awaits the method that it replaces,
-   and a plain `def` where it does not. Another kind now fails when Python creates the class, and the error
-   says what to write. Before, an `async def authorize` on an `fr.RestView`
-   refused nothing, and an `async def delete` there deleted nothing. The
-   methods of your routes may have either kind. A mixin that a sync and an
-   async view share, and that overrides such a method, now needs two
-   versions: one for each kind of view.
+7. A method of an `fr.RestView` or an `fr.AsyncRestView`, or of a mixin of one,
+   must be `async def` where Restly awaits the method that it replaces, and a
+   plain `def` where it does not. Another kind now fails when Python creates
+   the class, and the error says what to write. Before, an
+   `async def authorize` on an `fr.RestView` refused nothing, and an
+   `async def delete` there deleted nothing. The methods of your routes may
+   have either kind. A mixin that a sync and an async view share, and that
+   overrides such a method, now needs two versions: one for each kind of view.
 8. A mixin must come before the view class in the bases when both have a
    method of the same name: write
    `class NoteView(EnvelopeMixin, fr.RestView)`. After the view class, Python
@@ -109,9 +111,9 @@ marked "Silent" gives no error when you miss it.
   has. So a client that sends a whole row back, as react-admin does, can save
   a row whose foreign key names a row that a scope hides by now. This holds
   only for a field that the response of the view shows.
-- Every method of an `fr.RestView` or an `fr.AsyncRestView` that Restly
-  calls must have the right kind, `async def` or `def`. Before, Restly checked this only for `apply_list_params`,
-  `apply_filters`, `where_id` and `not_found`.
+- Every method of an `fr.RestView` or an `fr.AsyncRestView` that Restly calls
+  must have the right kind, `async def` or `def`. Before, Restly checked this
+  only for `apply_list_params`, `apply_filters`, `where_id` and `not_found`.
 - A route of a CRUD view documents `409` when its method is `POST`, `PUT`,
   `PATCH` or `DELETE`, and `403` on the create and update routes of a view
   that reads with a scope. Before, it documented only `404`.
@@ -1361,7 +1363,8 @@ First public beta release.
 - Removed duplicate pytest fixture exports from `fastapi_restly.testing`;
   the pytest plugin path is `fastapi_restly.pytest_fixtures`.
 
-[Unreleased]: https://github.com/rjprins/fastapi-restly/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/rjprins/fastapi-restly/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/rjprins/fastapi-restly/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/rjprins/fastapi-restly/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rjprins/fastapi-restly/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/rjprins/fastapi-restly/compare/v0.11.0...v0.12.0
