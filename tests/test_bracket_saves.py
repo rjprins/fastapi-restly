@@ -225,7 +225,7 @@ def test_several_updates_through_handlers_in_one_commit(client):
 def test_sync_uniqueness_query_after_super_create_does_not_find_itself(
     sync_client, sync_db
 ):
-    """Restly's sync session keeps SQLAlchemy's autoflush. Without
+    """Restly's sessions keep SQLAlchemy's autoflush. Without
     ``no_autoflush`` around ``create``, the query below would INSERT the
     half-built account, with the plain password, and then find it: every POST
     would be a 409."""

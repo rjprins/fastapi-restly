@@ -48,7 +48,7 @@ def _setup_async_database_connection(
             )
             apply_connect_hooks(async_engine)
         async_make_session = async_sessionmaker(
-            bind=async_engine, autoflush=False, expire_on_commit=False
+            bind=async_engine, expire_on_commit=False
         )
 
     factory_kw = getattr(async_make_session, "kw", None)

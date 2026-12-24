@@ -332,12 +332,13 @@ async def test_a_change_from_after_flush_postexec_on_a_written_row_is_kept(env):
     """``after_flush_postexec`` is SQLAlchemy's place to change objects after a
     flush; the change goes into the next flush. Here it fills a search column
     of each row that the flush wrote. The reload of the other rows does not
-    overwrite the pending change, so the commit writes it, also on async,
-    where nothing autoflushes before the reload."""
+    overwrite the pending change, so the commit writes it, also on a session
+    with ``autoflush=False``, where nothing flushes before the reload."""
     Team, Member, MemberSchema = _models()
     session = await _seed(env, Team, Member)
     async with enter(session):
         plain = getattr(session, "sync_session", session)
+        plain.autoflush = False
 
         @event.listens_for(plain, "after_flush_postexec")
         def fill_search(session, flush_context):
@@ -428,10 +429,7 @@ async def test_recording_the_written_rows_reads_session_new_once_per_flush(env):
     engine = seeded.bind
     if env.asynchronous:
         session = AsyncSession(
-            engine,
-            expire_on_commit=False,
-            autoflush=False,
-            sync_session_class=CountingSession,
+            engine, expire_on_commit=False, sync_session_class=CountingSession
         )
     else:
         session = CountingSession(engine, expire_on_commit=False)

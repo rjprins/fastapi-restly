@@ -2,8 +2,8 @@
 
 Each test declares its own models and views, then runs them on a real
 SQLite file, sync and async. The engine gets a real outer transaction, so
-savepoints work. Restly's two session factories are copied: the async one has
-``autoflush=False``, the sync one keeps SQLAlchemy's ``autoflush=True``.
+savepoints work. The sessions have the options of Restly's two session
+factories: SQLAlchemy's defaults, without ``expire_on_commit``.
 """
 
 from contextlib import asynccontextmanager
@@ -50,9 +50,7 @@ async def env(request, tmp_path):
     if asynchronous:
         engine = create_async_engine(f"sqlite+aiosqlite:///{database}")
         target_engine = engine.sync_engine
-        make_session = lambda: AsyncSession(  # noqa: E731
-            engine, expire_on_commit=False, autoflush=False
-        )
+        make_session = lambda: AsyncSession(engine, expire_on_commit=False)  # noqa: E731
     else:
         engine = target_engine = create_engine(f"sqlite:///{database}")
         make_session = lambda: Session(engine, expire_on_commit=False)  # noqa: E731

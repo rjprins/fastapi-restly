@@ -92,6 +92,53 @@ async def test_get_or_create_in_a_block_finds_the_row_after_a_flush(env):
         assert await call(session.scalar(select(func.count()).select_from(Post))) == 2
 
 
+async def test_a_query_outside_the_change_sees_the_pending_rows(env):
+    """Outside a business method and a block, the session flushes before a
+    query, on an async view as on a sync view: in ``before_action_commit``,
+    and in the code of a custom route. ``no_autoflush`` prevents it."""
+    Tag, _, _ = _tag_models()
+
+    class TagSchema(fr.IDSchema):
+        name: str
+
+    await env.create_all()
+    seen: dict[str, int] = {}
+    session = env.make_session()
+
+    async def count() -> int:
+        return await call(session.scalar(select(func.count()).select_from(Tag)))
+
+    def sync_hook(self, action, new, old=None):
+        session.add(Tag(name="hook"))
+        seen["hook"] = session.scalar(select(func.count()).select_from(Tag))
+
+    async def async_hook(self, action, new, old=None):
+        session.add(Tag(name="hook"))
+        seen["hook"] = await count()
+
+    view_type = registered(
+        type(
+            "TagView",
+            (env.base,),
+            {
+                "prefix": "/tags",
+                "model": Tag,
+                "schema": TagSchema,
+                "before_action_commit": async_hook if env.asynchronous else sync_hook,
+            },
+        )
+    )
+    async with enter(session):
+        view = view_type(request=None, session=session)
+        await call(view.handle_create(TagSchema.model_construct(name="a")))
+        assert seen == {"hook": 2}
+
+        session.add(Tag(name="route"))
+        with session.no_autoflush:
+            assert await count() == 2
+        assert await count() == 3
+
+
 async def test_a_limit_check_in_a_block_counts_the_rows_after_a_flush(env):
     """A rule "at most 3 posts per tag", checked by a COUNT after the block
     adds posts. Without a flush, the count misses the new posts. With it, the

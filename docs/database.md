@@ -156,11 +156,10 @@ changes that were not committed comes only from views, and from routes that
 get their session through `fr.AsyncSessionDep` or `fr.SessionDep`.
 :::
 
-Give your sessions the same options as Restly's own factories:
-`expire_on_commit=False`, and for async sessions also `autoflush=False`. An
-async view needs `expire_on_commit=False`. Without it, its `POST` and `PATCH`
-routes fail with `MissingGreenlet`. Restly warns once for each view that
-writes through such a session;
+Give your sessions the same option as Restly's own factories:
+`expire_on_commit=False`. An async view needs it. Without it, its `POST` and
+`PATCH` routes fail with `MissingGreenlet`. Restly warns once for each view
+that writes through such a session;
 [Session factory defaults](#session-factory-defaults) explains why.
 
 To use the generator outside a request, with
@@ -237,7 +236,6 @@ import fastapi_restly as fr
 reporting_engine = create_async_engine("postgresql+asyncpg://user:pass@reports/db")
 ReportingSession = async_sessionmaker(
     bind=reporting_engine,
-    autoflush=False,
     expire_on_commit=False,
 )
 
@@ -486,15 +484,12 @@ keeps the time zone of its PostgreSQL sessions. To put them in UTC, pass
 ### Session factory defaults
 
 When {func}`fr.configure() <fastapi_restly.db.configure>` builds the session
-factory from a URL or an engine, it sets these SQLAlchemy session options:
+factory from a URL or an engine, it sets one SQLAlchemy session option,
+`expire_on_commit=False`. The other options keep SQLAlchemy's defaults. This
+is the same for the async and the sync factory.
 
-| Factory | Autoflush | Expire on commit |
-|---|---|---|
-| Async `async_sessionmaker` | `False` | `False` |
-| Sync `sessionmaker` | SQLAlchemy default (`True`) | `False` |
-
-Both factories use `expire_on_commit=False`, so ORM objects can still be read
-after a route commits. Restly's write handlers commit inside the request.
+With `expire_on_commit=False`, ORM objects can still be read after a route
+commits. Restly's write handlers commit inside the request.
 After the commit, Restly builds the response from the committed object, and an
 `after_action_commit` hook may read it too. With `expire_on_commit=True`, the
 commit expires those attributes, so each read loads them from the database
@@ -506,12 +501,16 @@ is empty, because it reads only the loaded attributes. So Restly warns with
 {class}`RestlyExpireOnCommitWarning <fastapi_restly.exc.RestlyExpireOnCommitWarning>`
 once for each view that writes through a session that expires on commit.
 
-The autoflush option is different for async and sync sessions. Async sessions
-turn autoflush off, because autoflush can make a read send a write to the
-database, and async code must do database work only at an explicit `await`.
-Restly's async CRUD helpers flush when the writes must reach the database.
-Sync sessions keep SQLAlchemy's default, so queries see changes that are still
-pending in the session.
+SQLAlchemy's default for `autoflush` is `True`: a query first writes the
+changes that are still pending in the session. So a query in a route of your
+own, or in `before_action_commit`, sees the rows that you added before it.
+Restly turns this off while a business method or a `write_action` block runs;
+see [The new object has no id in `create`](#no-id-in-create).
+
+A query in your own code can write an object that is not complete yet, and
+then fail. Put
+{attr}`session.no_autoflush <sqlalchemy.orm.Session.no_autoflush>` around it,
+or add the object after the query.
 
 ### The session dependency
 

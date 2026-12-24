@@ -101,11 +101,10 @@ async def export_user(id: int):
 
 A `get_db` that works for your own routes can still break the views.
 
-Create its sessionmaker with `expire_on_commit=False`, and for async views
-also with `autoflush=False`, as Restly does:
+Create its sessionmaker with `expire_on_commit=False`, as Restly does:
 
 ```python
-SessionLocal = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 ```
 
 Restly reads the response from the object after the commit. With

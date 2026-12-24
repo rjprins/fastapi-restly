@@ -4,8 +4,8 @@ Every write runs the same steps: ``authorize``, the reference check of the
 data, the snapshot, the change, the save, ``before_action_commit``, the
 commit and ``after_action_commit``. The change is the business method of a
 CRUD handler, or the block of a ``write_action``. It changes objects in the
-session and writes nothing: it runs under ``session.no_autoflush``, on sync
-sessions too. The save after it writes them.
+session and writes nothing: it runs under ``session.no_autoflush``. The save
+after it writes them.
 
 The subject is the one row that the action is about: the ``obj`` of a
 ``write_action``, the row that ``handle_update`` or ``handle_delete`` loads,
@@ -477,8 +477,8 @@ def _change(session: Any, subject: Any) -> Iterator[None]:
 
     Nothing is written until the save after it: the window runs under
     ``session.no_autoflush``, so a query in it does not flush a half-built
-    object, on a sync session too. A new subject is added to the session
-    when the window opens, so a flush in the block inserts it.
+    object. A new subject is added to the session when the window opens, so a
+    flush in the block inserts it.
     """
     with session.no_autoflush:
         _add_to_session(session, subject)

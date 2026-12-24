@@ -189,13 +189,9 @@ async def subject(request, tmp_path):
     if asynchronous:
         engine = create_async_engine(f"sqlite+aiosqlite:///{database}")
         target_engine = engine.sync_engine
-        # Restly's async factory: no autoflush, no expire on commit
-        make_session = lambda: AsyncSession(
-            engine, expire_on_commit=False, autoflush=False
-        )
+        make_session = lambda: AsyncSession(engine, expire_on_commit=False)
     else:
         engine = target_engine = create_engine(f"sqlite:///{database}")
-        # Restly's sync factory keeps SQLAlchemy's autoflush=True
         make_session = lambda: Session(engine, expire_on_commit=False)
 
     # Give SQLite savepoints a real outer transaction, including before any DML.

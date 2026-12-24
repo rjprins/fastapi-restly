@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+To upgrade, work through this step:
+
+1. Silent: an async session of Restly now has `autoflush` on, as a sync
+   session has. This is SQLAlchemy's default. In a route of your own and in
+   `before_action_commit`, a query now first writes the changes that are
+   still pending in the session, and it finds the rows that you added before
+   it. An error of the database, such as a duplicate name, can then come
+   from that query. A query can also write an object that is not complete
+   yet, and fail. Put `with self.session.no_autoflush:` around such a query.
+   Nothing changes in `create`, `update`, `delete` and a `write_action`
+   block: Restly turns autoflush off there. Nothing changes either when you
+   pass your own session factory or session generator to `fr.configure()`.
+
+### Changed
+
+- The async session factory that `fr.configure()` builds keeps SQLAlchemy's
+  default `autoflush=True`. Before, it set `False`, so a query in the same
+  code found other rows on an async view than on a sync view.
+
 ## [0.15.0] - 2026-12-24
 
 This release closes gaps in the access rules of a view. A view must set

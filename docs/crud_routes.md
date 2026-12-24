@@ -333,9 +333,8 @@ delete keeps the row, so `new` is the row.
 
 The business method runs under SQLAlchemy's
 {attr}`session.no_autoflush <sqlalchemy.orm.Session.no_autoflush>`.
-So a query inside it does not write a half-built object, also on a
-{class}`RestView <fastapi_restly.views.RestView>`, whose session flushes
-before each query everywhere else.
+So a query inside it does not write a half-built object. Everywhere else, the
+session writes the pending changes before each query.
 
 The save writes every change in the session. It refreshes the object that the
 business method returns, and every other row of the view's model that the

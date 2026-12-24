@@ -179,8 +179,8 @@ The flush writes the row, and the save writes the path with an `UPDATE`.
   `super().create()` finds only the rows that are already in the database,
   as it should. Restly runs the business method under
   {attr}`session.no_autoflush <sqlalchemy.orm.Session.no_autoflush>` for
-  this. Without it, a sync session would write the half-built object before
-  the query.
+  this. Without it, the session would write the half-built object before the
+  query.
 - For the same reason, a query in a business method or a `write_action`
   block does not see any of your unflushed changes. A loop that looks a row
   up and adds it when it is missing, or a count of rows against a limit,
