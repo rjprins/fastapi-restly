@@ -8,7 +8,7 @@ from pydantic import BaseModel
 import fastapi_restly as fr
 
 from ..tasks.models import Task, TaskClauses
-from ..views import FORBIDDEN, AuthenticatedView
+from ..views import AuthenticatedView
 from .models import Label, TaskLabel
 from .schemas import LabelSchema, TaskLabelResponse, TaskLabelSchema
 
@@ -47,9 +47,6 @@ class TaskLabelView(AuthenticatedView[TaskLabel]):
     prefix = "/task-labels"
     model = TaskLabel
     schema = TaskLabelSchema
-    create_endpoint = fr.modify_route(responses=FORBIDDEN)
-    update_endpoint = fr.modify_route(responses=FORBIDDEN)
-    delete_endpoint = fr.modify_route(responses=FORBIDDEN)
 
     async def authorize(
         self, action: str, obj: TaskLabel | None = None, data: Any = None
@@ -75,12 +72,7 @@ class TaskLabelView(AuthenticatedView[TaskLabel]):
         if not all(allowed for _, allowed in await self.session.execute(stmt)):
             raise fr.exc.Forbidden("Changing a task's labels requires the task")
 
-    @fr.post(
-        "/create-and-attach",
-        response_model=TaskLabelResponse,
-        status_code=201,
-        responses=FORBIDDEN,
-    )
+    @fr.post("/create-and-attach", response_model=TaskLabelResponse, status_code=201)
     async def create_and_attach(
         self, request: CreateAndAttachLabelRequest
     ) -> TaskLabel:

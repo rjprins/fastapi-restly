@@ -279,9 +279,6 @@ attaches it to a task:
 :pyobject: TaskLabelView.create_and_attach
 ```
 
-`FORBIDDEN` holds the 403 of `authorize` for the
-[OpenAPI document](#view-openapi-metadata).
-
 The label's handler saves the label, so the link gets its id. The label, the
 link and the rows that their `before_action_commit` hooks write are committed
 together. If any part fails, none of them is committed. Code that only

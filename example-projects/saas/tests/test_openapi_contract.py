@@ -93,7 +93,9 @@ def test_each_resource_has_one_type_in_openapi(restly_app: FastAPI) -> None:
 
 
 def test_the_routes_that_refuse_a_role_document_the_403(restly_app: FastAPI) -> None:
-    """Restly documents the 403 of a scope, but not of an ``authorize``."""
+    """Restly documents the 403 of ``authorize`` on each route with a write
+    method. ``POST /organizations`` is open to everyone, so it takes the 403
+    off."""
     documented = {
         f"{method.upper()} {path}"
         for path, operations in restly_app.openapi()["paths"].items()
@@ -107,6 +109,7 @@ def test_the_routes_that_refuse_a_role_document_the_403(restly_app: FastAPI) -> 
         "POST /users",
         "PATCH /users/{id}",
         "DELETE /users/{id}",
+        "PATCH /users/me",
         "POST /users/{id}/change-password",
         "POST /task-labels",
         "PATCH /task-labels/{id}",

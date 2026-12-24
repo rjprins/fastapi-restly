@@ -700,7 +700,12 @@ class AsyncRestView(
         Override it to enforce a policy: raise ``fr.exc.Forbidden`` or
         ``fr.exc.NotFound`` to refuse. Row visibility, hiding a row from every
         caller, belongs in the scope, not here.
+
+        A view that overrides it documents a 403 in OpenAPI on each route with
+        the method ``POST``, ``PUT``, ``PATCH`` or ``DELETE``.
         """
+
+    authorize._fr_default = True  # type: ignore[attr-defined]
 
     async def before_action_commit(
         self, action: str, new: ModelT | None, old: dict[str, Any] | None = None

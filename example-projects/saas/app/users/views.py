@@ -10,7 +10,7 @@ from fastapi_restly.views import ViewResponse
 
 from ..auth import hash_password, verify_password
 from ..current import Current
-from ..views import FORBIDDEN, AuthenticatedView, SoftDeleteMixin
+from ..views import AuthenticatedView, SoftDeleteMixin
 from .models import User
 from .roles import UserRole
 from .schemas import UserFullResponse, UserPublicResponse, UserSchema, UserUpdate
@@ -59,9 +59,7 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
     model = User
     schema = UserSchema
     update_schema = UserUpdate
-    # No scope declared: reads apply UserClauses.default_scope. The scope also
-    # gives the create and update routes their 403 in OpenAPI.
-    delete_endpoint = fr.modify_route(responses=FORBIDDEN)
+    # No scope declared: reads apply UserClauses.default_scope.
 
     class Action(fr.Action):
         CHANGE_PASSWORD = "change_password"
@@ -126,7 +124,7 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
             user.password = hash_password(data.password)
         return user
 
-    @fr.post("/{id}/change-password", responses=FORBIDDEN)
+    @fr.post("/{id}/change-password")
     async def change_password(
         self, id: int, request: ChangePasswordRequest
     ) -> ViewResponse:

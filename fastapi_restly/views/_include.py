@@ -1051,24 +1051,45 @@ def _own_responses(
     route_kwargs: Mapping[str, Any],
 ) -> dict[int | str, dict[str, Any]]:
     """The error responses that a route of a CRUD view documents by itself:
-    the ones that Restly can answer on it without code of the view.
+    the ones that Restly can answer on it, or that the ``authorize`` of the
+    view can.
 
-    - ``403``: the create and update handlers refuse a saved row that the
-      scope of the view hides. A view without a scope refuses none.
+    - ``403``: see :func:`_can_answer_forbidden`.
     - ``404``: see :func:`_can_answer_not_found`.
     - ``409``: a write can break a rule of the database, such as a unique
       value, and each write block of Restly answers that with 409. So this
       goes on each route with a write method, also a custom one.
     """
+    methods = {method.upper() for method in route_kwargs.get("methods") or ()}
+    writes = bool(methods & _WRITE_METHODS)
     own: dict[int | str, dict[str, Any]] = {}
-    if name in _SCOPE_CHECKED_ROUTES and resolve_scope(view_cls) is not UNSCOPED:
+    if _can_answer_forbidden(view_cls, name, writes):
         own[403] = {"description": "Forbidden"}
     if _can_answer_not_found(prefix, path, endpoint):
         own[404] = {"description": "Not found"}
-    methods = {method.upper() for method in route_kwargs.get("methods") or ()}
-    if methods & _WRITE_METHODS:
+    if writes:
         own[409] = {"description": "Conflict"}
     return own
+
+
+def _can_answer_forbidden(
+    view_cls: type[BaseRestView], name: str, writes: bool
+) -> bool:
+    """Whether a route of a CRUD view documents a 403 by itself.
+
+    - The create and update handlers refuse a saved row that the scope of the
+      view hides. A view without a scope refuses none.
+    - An ``authorize`` of the view can refuse each action. Only a route that
+      ``writes`` documents that: an ``authorize`` often lets reads through,
+      and Restly cannot see whether it does.
+    """
+    if name in _SCOPE_CHECKED_ROUTES and resolve_scope(view_cls) is not UNSCOPED:
+        return True
+    # Restly's own authorize allows everything. A view directly on BaseRestView
+    # has none.
+    authorize = getattr(view_cls, "authorize", None)
+    overridden = authorize is not None and not hasattr(authorize, "_fr_default")
+    return writes and overridden
 
 
 def _without_documented(

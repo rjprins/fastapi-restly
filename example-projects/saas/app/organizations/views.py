@@ -8,7 +8,6 @@ import fastapi_restly as fr
 
 from ..current import Current, SetCurrentContextDep
 from ..users.roles import UserRole
-from ..views import FORBIDDEN
 from .models import Organization
 from .schemas import (
     OrganizationCreate,
@@ -43,7 +42,11 @@ class OrganizationView(fr.AsyncRestView[Organization]):
     update_schema = OrganizationUpdate
     create_endpoint = None
 
-    @fr.post("/", response_model=OrganizationResponse, status_code=201)
+    # Restly documents a 403 on each write route of a view with an authorize.
+    # Everyone may create an organization, so this route takes it off.
+    @fr.post(
+        "/", response_model=OrganizationResponse, status_code=201, responses={403: None}
+    )
     async def create_with_location(
         self, data: OrganizationCreate, response: Response
     ) -> Organization:
@@ -60,12 +63,8 @@ class OrganizationView(fr.AsyncRestView[Organization]):
 
     # Bind the identity on the routes that change an existing organization. The
     # deletion also needs it for its relationship loads.
-    update_endpoint = fr.modify_route(
-        dependencies=[SetCurrentContextDep], responses=FORBIDDEN
-    )
-    delete_endpoint = fr.modify_route(
-        dependencies=[SetCurrentContextDep], responses=FORBIDDEN
-    )
+    update_endpoint = fr.modify_route(dependencies=[SetCurrentContextDep])
+    delete_endpoint = fr.modify_route(dependencies=[SetCurrentContextDep])
 
     async def authorize(
         self, action: str, obj: Organization | None = None, data: Any = None

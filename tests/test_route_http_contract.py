@@ -364,6 +364,9 @@ def test_a_plain_view_documents_no_403_or_409_by_itself():
     class StatusView(fr.View):
         prefix = "/status"
 
+        def authorize(self, action: str) -> None:
+            """A method of your own: Restly does not call it on a plain view."""
+
         @fr.post("/")
         def set_status(self) -> dict[str, str]:
             return {}
@@ -454,6 +457,190 @@ def test_a_model_for_all_errors_leaves_out_the_own_responses(Gadget, status):
 
     assert not {"403", "404", "409"} & set(models)
     assert "Problem" in models.values()
+
+
+def _writes_refused(view_base: type) -> Any:
+    """An ``authorize`` that lets only reads through, of the kind that the view
+    needs."""
+
+    def refuse(action: str) -> None:
+        if action not in (fr.Action.GET_MANY, fr.Action.GET_ONE):
+            raise fr.exc.Forbidden()
+
+    def authorize(self, action: str, obj: Any = None, data: Any = None) -> None:
+        refuse(action)
+
+    async def async_authorize(
+        self, action: str, obj: Any = None, data: Any = None
+    ) -> None:
+        refuse(action)
+
+    return async_authorize if issubclass(view_base, fr.AsyncRestView) else authorize
+
+
+def _authorized_view(view_base: type, Gadget: type, **attrs: Any) -> type:
+    """A view with an ``authorize`` of its own."""
+    return type(
+        "GadgetView",
+        (view_base,),
+        {
+            "prefix": "/gadgets",
+            "model": Gadget,
+            "schema": GadgetSchema,
+            "authorize": _writes_refused(view_base),
+            **attrs,
+        },
+    )
+
+
+_CRUD_WRITES = {
+    ("/gadgets", "post"),
+    ("/gadgets/{id}", "patch"),
+    ("/gadgets/{id}", "delete"),
+}
+
+
+@pytest.mark.parametrize("place", ["view", "base", "mixin"])
+def test_an_authorize_documents_403_on_each_write_route(view_base, Gadget, place):
+    """Also on a custom route. An ``authorize`` often lets reads through, so a
+    read route does not get the 403."""
+    override = {"authorize": _writes_refused(view_base)}
+    bases: dict[str, tuple[type, ...]] = {
+        "view": (view_base,),
+        "base": (type("AppView", (view_base,), override),),
+        "mixin": (type("RoleMixin", (), override), view_base),
+    }
+
+    class GadgetView(*bases[place]):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        if place == "view":
+            authorize = override["authorize"]
+
+        @fr.get("/stats")
+        def stats(self) -> dict[str, int]:
+            return {}
+
+        @fr.post("/{id}/archive")
+        def archive(self, id: IDType) -> dict[str, int]:
+            return {}
+
+        @fr.route("/import", methods=["put"])
+        def import_all(self) -> dict[str, int]:
+            return {}
+
+    assert _with("403", GadgetView) == {
+        *_CRUD_WRITES,
+        ("/gadgets/{id}/archive", "post"),
+        ("/gadgets/import", "put"),
+    }
+
+
+def test_a_view_with_the_authorize_of_restly_documents_no_403(view_base, Gadget):
+    class GadgetView(view_base):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+
+    class OpenView(_authorized_view(view_base, Gadget)):
+        authorize = view_base.authorize
+
+    assert _with("403", GadgetView) == _with("403", OpenView) == set()
+
+
+def test_a_view_directly_on_base_rest_view_documents_no_403(Gadget):
+    """It has no ``authorize``."""
+
+    class GadgetView(fr.views.BaseRestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+
+        @fr.post("/import")
+        def import_all(self) -> dict[str, int]:
+            return {}
+
+    assert _statuses(GadgetView) == {("/gadgets/import", "post"): {"201", "409"}}
+
+
+def test_a_view_with_a_scope_and_an_authorize_documents_one_403(view_base, Gadget):
+    view = _authorized_view(
+        view_base, Gadget, scope=fr.where_clause(Gadget.name != "hidden")
+    )
+    app = FastAPI()
+    fr.include_view(app, view)
+
+    paths = app.openapi()["paths"]
+
+    assert _with("403", view) == _CRUD_WRITES
+    for path, method in _CRUD_WRITES:
+        assert paths[path][method]["responses"]["403"] == {"description": "Forbidden"}
+
+
+@pytest.mark.parametrize("base", [fr.ReactAdminView, fr.AsyncReactAdminView])
+def test_the_writes_of_a_react_admin_view_document_the_403_of_authorize(base, Gadget):
+    view = _authorized_view(base, Gadget)
+
+    assert _with("403", view) == {*_CRUD_WRITES, ("/gadgets/{id}", "put")}
+
+
+def test_the_documented_403_is_what_authorize_answers(make_client, view_base):
+    client = make_client(authorize=_writes_refused(view_base))
+
+    spec = client.get("/openapi.json").json()
+    assert spec["paths"]["/gadgets"]["post"]["responses"]["403"] == {
+        "description": "Forbidden"
+    }
+    response = client.post("/gadgets", json={"name": "a"}, assert_status_code=403)
+    assert response.json() == {"detail": "Forbidden"}
+
+
+@pytest.mark.parametrize("status", [403, "403"])
+@pytest.mark.parametrize("place", ["route", "view", "router", "app"])
+def test_a_documented_403_stays_on_a_view_with_an_authorize(
+    view_base, Gadget, place, status
+):
+    documented = {status: _PROBLEM}
+    attrs: dict[str, Any] = {}
+    if place == "route":
+        attrs["update_endpoint"] = fr.modify_route(responses=documented)
+    if place == "view":
+        attrs["responses"] = documented
+    view = _authorized_view(view_base, Gadget, **attrs)
+    app = FastAPI(responses=documented if place == "app" else None)
+    if place == "router":
+        router = APIRouter(responses=documented)
+        fr.include_view(router, view)
+        app.include_router(router)
+    else:
+        fr.include_view(app, view)
+
+    assert _models(app, "/gadgets/{id}", "patch")["403"] == "Problem"
+    # A model on one route leaves the 403 of the other routes.
+    elsewhere = "" if place == "route" else "Problem"
+    assert _models(app, "/gadgets/{id}", "delete")["403"] == elsewhere
+
+
+@pytest.mark.parametrize("status", ["4XX", "default"])
+def test_a_model_for_all_errors_leaves_out_the_403_of_authorize(
+    view_base, Gadget, status
+):
+    view = _authorized_view(
+        view_base, Gadget, delete_endpoint=fr.modify_route(responses={status: _PROBLEM})
+    )
+
+    assert _with("403", view) == _CRUD_WRITES - {("/gadgets/{id}", "delete")}
+
+
+def test_none_leaves_out_the_403_of_authorize(view_base, Gadget):
+    quiet = _authorized_view(view_base, Gadget, responses={403: None})
+    open_create = _authorized_view(
+        view_base, Gadget, create_endpoint=fr.modify_route(responses={403: None})
+    )
+
+    assert _with("403", quiet) == set()
+    assert _with("403", open_create) == _CRUD_WRITES - {("/gadgets", "post")}
 
 
 def test_a_status_set_to_none_on_a_view_is_left_out(Gadget):

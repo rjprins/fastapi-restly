@@ -58,19 +58,31 @@ adds them by the path, the method and the name of the route:
 - `409` when the method is `POST`, `PUT`, `PATCH` or `DELETE`. A write can
   break a rule of the database, such as a unique value; see
   [database conflicts](#default-exception-handling).
-- `403` on the create and update routes of a view that reads with a scope.
-  The saved row can be outside the scope; see the
-  [write check](#write-scope-check).
+- `403` in two cases:
+  - On each route with one of these four methods, when the view overrides
+    {meth}`authorize <fastapi_restly.views.RestView.authorize>`. The override
+    can also be on a base class or on a mixin. See
+    [Allow or refuse an action](#authorize-gate).
+  - On the create and update routes of a view that reads with a scope. The
+    saved row can be outside the scope; see the
+    [write check](#write-scope-check).
+
+A `GET` route does not document the `403` of `authorize`. Many views let every
+caller read, and Restly does not know which actions your `authorize` refuses.
+If it refuses a read, document the `403` on that route:
+
+```python
+get_one_endpoint = fr.modify_route(responses={403: {"description": "Forbidden"}})
+```
 
 A custom route that answers one of these for another reason documents it with
 `responses` on its decorator. An example is a route that calls
 {meth}`handle_update <fastapi_restly.views.RestView.handle_update>` on a
-view with a scope: Restly does not see that call, so the route documents its
-`403` itself. A `403` that your
-{meth}`authorize <fastapi_restly.views.RestView.authorize>` raises goes in
-`responses` of the view. So does the `403` of a view whose only rule is on
-the session, such as a [tenant rule](#tenant-row-scoping): Restly does not
-see that rule when the view registers.
+view with a scope and without an `authorize`: Restly does not see that call,
+so the route documents its `403` itself. The `403` of a view whose only rule
+is on the session, such as a [tenant rule](#tenant-row-scoping), goes in
+`responses` of the view: Restly does not see that rule when the view
+registers.
 
 Restly leaves out its own response when you document the same status code
 with `responses`: on the route, on the view, or on the app or router that
@@ -84,10 +96,15 @@ FastAPI adds the responses of the router.
 To leave a response out, set its status code to `None`. This works on a view,
 such as `responses = {404: None}`, and on the decorator of one route. An
 example is a `POST` that only reads, such as a search: it never answers
-`409`.
+`409`. Another example is a view without a scope whose `authorize` lets every
+caller create. The create route of that view never answers `403`:
+
+```python
+create_endpoint = fr.modify_route(responses={403: None})
+```
 
 Restly reads the scope of a view when the view registers. A `default_scope`
-that Python imports later still filters the rows, but the `403` is then not
+that Python imports later still filters the rows, but its `403` is then not
 in the spec. So import the clauses of a model in the module of its view.
 
 The view's {attr}`dependencies <fastapi_restly.views.View.dependencies>` also

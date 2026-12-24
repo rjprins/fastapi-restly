@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-To upgrade, work through this step:
+To upgrade, work through these steps. A step marked "Silent" gives no error
+when you miss it.
 
 1. Silent: an async session of Restly now has `autoflush` on, as a sync
    session has. This is SQLAlchemy's default. In a route of your own and in
@@ -19,12 +20,28 @@ To upgrade, work through this step:
    Nothing changes in `create`, `update`, `delete` and a `write_action`
    block: Restly turns autoflush off there. Nothing changes either when you
    pass your own session factory or session generator to `fr.configure()`.
+2. Silent: when a view overrides `authorize`, OpenAPI now lists `403` on each
+   of its routes with a write method. The override can also be on a base class
+   or on a mixin. The routes answer as before; only the spec changes. A client
+   that you generate from the spec gets the new response, and a test that
+   compares the spec changes. If you documented the `403` of these routes
+   yourself, you can remove that, unless it has an error model. Keep the `403`
+   that you documented on a read route: Restly does not add it there. To leave
+   the `403` out on a route that refuses no caller, set its status code to
+   `None`, as in `responses={403: None}`. An error model that you document for
+   `403` on the app, the router, the view or the route stays. With
+   `app.include_router(router, responses=...)`, set `responses = {403: None}`
+   on your base view to keep that model.
 
 ### Changed
 
 - The async session factory that `fr.configure()` builds keeps SQLAlchemy's
   default `autoflush=True`. Before, it set `False`, so a query in the same
   code found other rows on an async view than on a sync view.
+- A route of a CRUD view documents `403` when its method is `POST`, `PUT`,
+  `PATCH` or `DELETE` and the view overrides `authorize`. Before, it
+  documented only the `403` of a scope, and you added the one of `authorize`
+  with `responses`.
 
 ## [0.15.0] - 2026-12-24
 
