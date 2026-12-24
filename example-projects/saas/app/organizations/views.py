@@ -7,6 +7,7 @@ from fastapi import Response
 import fastapi_restly as fr
 
 from ..current import Current, SetCurrentContextDep
+from ..users.roles import UserRole
 from .models import Organization
 from .schemas import (
     OrganizationCreate,
@@ -19,7 +20,10 @@ from .schemas import (
 class OrganizationView(fr.AsyncRestView[Organization]):
     """CRUD endpoints for organizations.
 
-    Deletion requires a platform admin. The other routes remain public.
+    The owner of an organization can change it, and only a platform admin can
+    delete it. The create route is public, because a new customer signs up
+    before they have an identity. The read routes are public too. Limit them
+    when the names of your customers are private.
 
     Demonstrates using different schemas per operation:
     - create_schema: Stricter validation for POST (slug format, name length)
@@ -53,11 +57,21 @@ class OrganizationView(fr.AsyncRestView[Organization]):
         response.headers["Location"] = f"{self.prefix}/{org.id}"
         return org
 
-    # Bind identity for deletion, including its relationship loads.
+    # Bind the identity on the routes that change an existing organization. The
+    # deletion also needs it for its relationship loads.
+    update_endpoint = fr.modify_route(dependencies=[SetCurrentContextDep])
     delete_endpoint = fr.modify_route(dependencies=[SetCurrentContextDep])
 
     async def authorize(
         self, action: str, obj: Organization | None = None, data: Any = None
     ) -> None:
-        if action == fr.Action.DELETE and not Current.is_admin():
+        if action in (fr.Action.GET_MANY, fr.Action.GET_ONE, fr.Action.CREATE):
+            return  # public, so Current is not bound here
+        if Current.is_admin():
+            return
+        if action != fr.Action.UPDATE:
+            # a delete, and each action that is added later
             raise fr.exc.Forbidden("Deleting an organization requires a platform admin")
+        own = obj is not None and obj.id == Current.org_id()
+        if not own or Current.role() != UserRole.OWNER:
+            raise fr.exc.Forbidden("Changing an organization requires its owner")

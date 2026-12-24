@@ -4,7 +4,8 @@
 transactional outbox emission. A request without an authenticated identity
 does not reach an ``AuthenticatedView`` route (the context sources answer
 401), so every tenant read and write acts as one user in one organization.
-Organization routes other than DELETE and country routes take no identity.
+The routes that create or read an organization and the country routes take no
+identity.
 The view binds the identity and does not filter rows. Structural fields live on
 the models: a subject's ``models.py`` mixes in ``TenantOwned``,
 ``AuditStamped``, or ``SoftDeletable`` from ``app.models``, which stamp

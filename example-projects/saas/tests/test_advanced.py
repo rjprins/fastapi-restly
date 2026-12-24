@@ -313,38 +313,26 @@ class TestDifferentSchemasPerOperation:
         error = response.json()
         assert any("name" in str(e).lower() for e in error.get("detail", []))
 
-    def test_update_org_name_only(self, client):
+    def test_update_org_name_only(self, client, actor):
         """Test that update_schema only allows name updates."""
-        # Create org
-        response = client.post(
-            "/organizations",
-            json={"name": "Original Name", "slug": "update-schema-test"},
-        )
-        org_id = response.json()["id"]
-
-        # Update name only - should succeed
         response = client.patch(
-            f"/organizations/{org_id}", json={"name": "Updated Name"}
+            f"/organizations/{actor.org_id}", json={"name": "Updated Name"}
         )
         updated = response.json()
 
         assert updated["name"] == "Updated Name"
-        assert updated["slug"] == "update-schema-test"  # Slug unchanged
+        assert updated["slug"] == "acme"  # Slug unchanged
 
-    def test_update_org_slug_ignored(self, client):
+    def test_update_org_slug_ignored(self, client, actor):
         """Test that update_schema ignores slug changes (not in schema)."""
-        # Create org
-        response = client.post(
-            "/organizations", json={"name": "Slug Update Test", "slug": "original-slug"}
-        )
-        org_id = response.json()["id"]
-
         # Try to update slug - should be ignored (not in update_schema)
-        response = client.patch(f"/organizations/{org_id}", json={"slug": "new-slug"})
+        response = client.patch(
+            f"/organizations/{actor.org_id}", json={"slug": "new-slug"}
+        )
         updated = response.json()
 
         # Slug should be unchanged (field not in update_schema)
-        assert updated["slug"] == "original-slug"
+        assert updated["slug"] == "acme"
 
 
 class TestTenantIsolation:

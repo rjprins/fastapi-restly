@@ -117,9 +117,9 @@ migrations.
 
 The auth check in `app/views.py` is a placeholder: nothing sets the identity
 on `request.state`, so the tenant routes answer 401 until you add real
-authentication. Deleting an organization requires a platform admin
-(`Current.is_admin`). Other organization routes and the country routes take
-no identity.
+authentication. Changing an organization requires its owner, and deleting one
+requires a platform admin (`Current.is_admin`). The routes that create or read
+an organization and the country routes take no identity.
 
 `UserView.authorize` in `app/users/views.py` decides who may change a user. An
 owner manages every user, and an admin manages admins and members. Only HR and

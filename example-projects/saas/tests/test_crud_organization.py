@@ -53,20 +53,48 @@ class TestOrganizationCRUD:
 
         assert len(orgs) >= 2
 
-    def test_update_organization(self, client):
-        """Test updating an organization."""
-        # Create
-        response = client.post(
-            "/organizations", json={"name": "Old Name", "slug": "old-slug"}
+    def test_update_organization(self, client, actor):
+        """The owner of an organization can change it."""
+        response = client.patch(
+            f"/organizations/{actor.org_id}", json={"name": "New Name"}
         )
-        org_id = response.json()["id"]
-
-        # Update
-        response = client.patch(f"/organizations/{org_id}", json={"name": "New Name"})
         org = response.json()
 
         assert org["name"] == "New Name"
-        assert org["slug"] == "old-slug"  # Unchanged
+        assert org["slug"] == "acme"  # Unchanged
+
+    def test_update_requires_authentication(self, client, actor, anonymous):
+        url = f"/organizations/{actor.org_id}"
+        with anonymous():
+            client.patch(url, json={"name": "Renamed"}, assert_status_code=401)
+        assert client.get(url).json()["name"] == "Acme"
+
+    @pytest.mark.parametrize(
+        "role", [role for role in UserRole if role != UserRole.OWNER]
+    )
+    def test_update_rejects_the_other_roles(self, client, actor, auth_context, role):
+        url = f"/organizations/{actor.org_id}"
+        with auth_context(role=role):
+            client.patch(url, json={"name": "Renamed"}, assert_status_code=403)
+        assert client.get(url).json()["name"] == "Acme"
+
+    @pytest.mark.parametrize("role", list(UserRole))
+    def test_update_rejects_another_organization(
+        self, client, auth_context, new_tenant, role
+    ):
+        """An owner is the owner of one organization, not of the others."""
+        url = f"/organizations/{new_tenant('beta').org_id}"
+        with auth_context(role=role):
+            client.patch(url, json={"name": "Renamed"}, assert_status_code=403)
+        assert client.get(url).json()["name"] == "Beta"
+
+    def test_admin_updates_another_organization(
+        self, client, actor, as_admin, new_tenant
+    ):
+        url = f"/organizations/{new_tenant('beta').org_id}"
+        with as_admin(actor.org_id):
+            client.patch(url, json={"name": "Renamed"})
+        assert client.get(url).json()["name"] == "Renamed"
 
     def test_delete_organization(self, client, actor, as_admin):
         """A platform admin can delete an empty organization."""
@@ -164,10 +192,6 @@ class TestOrganizationCRUD:
         ).json()
         restly_client.get("/organizations")
         restly_client.get(f"/organizations/{org['id']}")
-        updated = restly_client.patch(
-            f"/organizations/{org['id']}", json={"name": "Renamed"}
-        ).json()
-        assert updated["name"] == "Renamed"
 
 
 async def test_delete_handler_rejects_non_admin(async_client, async_actor):
