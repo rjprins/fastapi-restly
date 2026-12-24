@@ -8,6 +8,7 @@ import fastapi_restly as fr
 
 from ..current import Current, SetCurrentContextDep
 from ..users.roles import UserRole
+from ..views import FORBIDDEN
 from .models import Organization
 from .schemas import (
     OrganizationCreate,
@@ -59,8 +60,12 @@ class OrganizationView(fr.AsyncRestView[Organization]):
 
     # Bind the identity on the routes that change an existing organization. The
     # deletion also needs it for its relationship loads.
-    update_endpoint = fr.modify_route(dependencies=[SetCurrentContextDep])
-    delete_endpoint = fr.modify_route(dependencies=[SetCurrentContextDep])
+    update_endpoint = fr.modify_route(
+        dependencies=[SetCurrentContextDep], responses=FORBIDDEN
+    )
+    delete_endpoint = fr.modify_route(
+        dependencies=[SetCurrentContextDep], responses=FORBIDDEN
+    )
 
     async def authorize(
         self, action: str, obj: Organization | None = None, data: Any = None

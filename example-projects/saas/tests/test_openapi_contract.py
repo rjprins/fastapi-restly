@@ -92,6 +92,29 @@ def test_each_resource_has_one_type_in_openapi(restly_app: FastAPI) -> None:
     assert {f"{name}ListResponse" for name in resources} <= components
 
 
+def test_the_routes_that_refuse_a_role_document_the_403(restly_app: FastAPI) -> None:
+    """Restly documents the 403 of a scope, but not of an ``authorize``."""
+    documented = {
+        f"{method.upper()} {path}"
+        for path, operations in restly_app.openapi()["paths"].items()
+        if path.startswith(("/organizations", "/users", "/task-labels"))
+        for method, operation in operations.items()
+        if "403" in operation["responses"]
+    }
+    assert documented == {
+        "PATCH /organizations/{id}",
+        "DELETE /organizations/{id}",
+        "POST /users",
+        "PATCH /users/{id}",
+        "DELETE /users/{id}",
+        "POST /users/{id}/change-password",
+        "POST /task-labels",
+        "PATCH /task-labels/{id}",
+        "DELETE /task-labels/{id}",
+        "POST /task-labels/create-and-attach",
+    }
+
+
 @pytest.mark.parametrize(
     ("path", "method", "status", "name"),
     [

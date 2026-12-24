@@ -65,6 +65,10 @@ def check_api_key(request: fastapi.Request) -> None:
     pass  # Always passes in this example; replace with real auth logic
 
 
+# The ``responses`` of a route that ``authorize`` can refuse. Restly documents the
+# 403 of a scope by itself, but it cannot know what an ``authorize`` refuses.
+FORBIDDEN: dict[int | str, dict[str, Any]] = {403: {"description": "Forbidden"}}
+
 ModelT = TypeVar("ModelT")
 SoftDeletableT = TypeVar("SoftDeletableT", bound=SoftDeletable)
 
