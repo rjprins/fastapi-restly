@@ -5,8 +5,8 @@ the view's response, so Restly knows what to do with this value:
 
 | The endpoint method returns | Restly calls | Which gives |
 |---|---|---|
-| one ORM object | {meth}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>` | an instance of the response schema |
-| a {class}`ListResult <fastapi_restly.views.ListResult>` | {meth}`to_list_response(result) <fastapi_restly.views.BaseRestView.to_list_response>` | the list envelope, filled with instances of the response schema |
+| one ORM object | {meth}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>` | an instance of the response schema |
+| a {class}`ListResult <fastapi_restly.views.ListResult>` | {meth}`to_list_response(result) <fastapi_restly.views.RestView.to_list_response>` | the list envelope, filled with instances of the response schema |
 
 `DELETE` returns an empty `204 No Content` response.
 
@@ -235,7 +235,7 @@ class ProjectView(fr.AsyncRestView):
 ```
 
 Restly passes the row to
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`,
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`,
 as `PATCH /{id}` does. So an override of it changes this response too, and OpenAPI shows `ProjectResponse`.
 
 What Restly does depends on what the route declares, in its return
@@ -254,7 +254,7 @@ annotation or in `response_model=`:
 Each of these may allow `None`, as in `-> ViewResponse | None`, and a `None`
 goes out as `null`. Any other value goes out as it is: a dict, an instance
 of a schema, or a `fastapi.Response`. So a route that calls
-`self.to_single_response(row)` itself works the same way.
+`await self.to_single_response(row)` itself works the same way.
 
 A route that declares nothing shows an empty schema in OpenAPI. So declare the
 response when the route has one.
@@ -330,12 +330,12 @@ class UserView(fr.AsyncRestView):
     @fr.get("/{id}")
     async def get_one_endpoint(self, id: IDType) -> Data[ViewResponse]:
         obj = await self.handle_get_one(id)
-        return {"data": self.to_single_response(obj)}
+        return {"data": await self.to_single_response(obj)}
 
     @fr.post("/")
     async def create_endpoint(self, data: ViewCreate) -> Data[ViewResponse]:
         obj = await self.handle_create(data)
-        return {"data": self.to_single_response(obj)}
+        return {"data": await self.to_single_response(obj)}
 ```
 
 Call `to_single_response(obj)` before you put the object in the envelope.
@@ -354,7 +354,7 @@ A replacement for
 should keep the `list_params` parameter: Restly fills it with the filter, sort
 and page query parameters. To reuse the page numbers, pass the result of
 {meth}`handle_get_many <fastapi_restly.views.RestView.handle_get_many>` to
-{meth}`to_list_response(result) <fastapi_restly.views.BaseRestView.to_list_response>`.
+{meth}`to_list_response(result) <fastapi_restly.views.RestView.to_list_response>`.
 It returns an instance of the view's envelope model, so read its attributes:
 `page.data` and `page.total_count` with the default envelope.
 :::
@@ -371,12 +371,12 @@ class ApiView(fr.AsyncRestView):
     @fr.get("/{id}")
     async def get_one_endpoint(self, id: IDType) -> Data[ViewResponse]:
         obj = await self.handle_get_one(id)
-        return {"data": self.to_single_response(obj)}
+        return {"data": await self.to_single_response(obj)}
 
     @fr.post("/")
     async def create_endpoint(self, data: ViewCreate) -> Data[ViewResponse]:
         obj = await self.handle_create(data)
-        return {"data": self.to_single_response(obj)}
+        return {"data": await self.to_single_response(obj)}
 ```
 
 `Data` is the class from [Change the shape of one route](#one-route-shape). A
@@ -393,16 +393,25 @@ that endpoint method; see
 (to-single-response)=
 ## Change how one object is serialized
 
-{meth}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+{meth}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
 turns one ORM object into an instance of the response schema. It reads the
 attributes of the object and validates them with Pydantic. It runs for each
 row that a route returns, and for each item of a list.
+
+On an {class}`fr.AsyncRestView <fastapi_restly.views.AsyncRestView>`, it is
+`async def`, so an override can await, for example to read a value from the
+database. In a list, that query runs once for each row. Override it with
+`async def`. A route that calls it is also `async def`, and writes
+`await self.to_single_response(obj)`. On a
+{class}`fr.RestView <fastapi_restly.views.RestView>`, it is a plain `def`. The
+same holds for
+{meth}`to_list_response <fastapi_restly.views.RestView.to_list_response>`.
 
 Override it to send other values, or to build the response faster when you
 trust the data:
 
 ```python
-    def to_single_response(self, obj: User):
+    async def to_single_response(self, obj: User):
         return self.response_schema.model_construct(
             id=obj.id,
             name=obj.name,
@@ -428,13 +437,13 @@ schema. Only the fields of the response schema go out; see
 
 A value that needs no query, such as whether the caller may edit the row,
 goes in
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`.
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`.
 Every response of the view passes there: one row, each row of a list, the
 row after a write, and a custom route that returns the row:
 
 ```python
-    def to_single_response(self, obj):
-        response = super().to_single_response(obj)
+    async def to_single_response(self, obj):
+        response = await super().to_single_response(obj)
         return response.model_copy(update={"can_edit": obj.owner_id == Current.user_id()})
 ```
 
@@ -482,6 +491,11 @@ changes how the list params filter, sort and page
 ([Filtering, Sorting & Pagination](filtering.md)).
 {meth}`get_loader_options <fastapi_restly.views.BaseRestView.get_loader_options>`
 loads more for each row ([Relationships](#eager-load-extra-relationships)).
+
+A route that yields its rows is the exception: `to_single_response` does not
+run for them. FastAPI then filters each row by the type that the route
+declares, such as `-> AsyncIterable[ViewResponse]`, from version 0.141 on. A
+route that yields rows and declares no type sends every column.
 
 :::{admonition} Details
 :class: details

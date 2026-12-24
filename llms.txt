@@ -2,7 +2,7 @@
 
 > **Class-based REST resources for FastAPI and SQLAlchemy. Minimal boilerplate, full control.**
 
-The Guide has one page for each part of Restly, in five groups. Each page
+The Guide has one page for each part of Restly, in six groups. Each page
 starts with how that part works, then shows how to use it. If you are new to
 Restly, start with the tutorial, [Build a Blog API](https://www.fastapi-restly.org/tutorial.html).
 
@@ -15,8 +15,8 @@ reusable endpoints. It has no predefined routes. See
 [Group endpoints that are not CRUD](https://www.fastapi-restly.org/views.html#when-to-use-view-directly).
 
 `fr.RestView` is a view that already
-has five CRUD routes. You give it a SQLAlchemy model, and it serves routes to
-list, read, create, update and delete rows of that model. `RestView` has an
+has five CRUD routes. You give it a SQLAlchemy model and a schema, and it
+serves routes to list, read, create, update and delete rows of that model. `RestView` has an
 async version, `fr.AsyncRestView`.
 These docs say `RestView` for both.
 
@@ -25,6 +25,7 @@ These docs say `RestView` for both.
 class ProjectView(fr.AsyncRestView):
     prefix = "/projects"
     model = Project  # your SQLAlchemy model
+    schema = fr.schemas.ALL_COLUMNS  # or your Pydantic schema
 ```
 
 Each route of a `RestView` has two layers that you can change:
@@ -48,10 +49,11 @@ which ones you can override.
 Some things you write only once:
 
 - **Fields**: you list the fields that clients see in one Pydantic schema, and
-  Restly builds the create, update and response schemas from it. If you do not
-  write this schema, Restly makes one from the model.
+  Restly builds the create, update and response schemas from it. With
+  `fr.schemas.ALL_COLUMNS`, Restly makes this schema from the model.
 - **Access**: you write once which rows a caller can see, as a scope, and
-  Restly applies it to every read of the model.
+  Restly applies it to every read of the model, and to the row that a
+  create or an update saves.
 - **Shared behavior**: behavior that several views share goes in a base view
   that they inherit from.
 
@@ -104,7 +106,7 @@ FastAPI route next to your views.
 - [Request Context](https://www.fastapi-restly.org/context.html): bind the current user in a dependency, a script or a test.
 - [Authorization](https://www.fastapi-restly.org/authorization.html): allow or refuse each action, for each caller.
 - [Query Clauses](https://www.fastapi-restly.org/clauses.html): name a query rule once, then reuse and combine it.
-- [Scopes](https://www.fastapi-restly.org/scopes.html): hide rows from every read, show each user only their own rows, and soft-delete rows.
+- [Scopes](https://www.fastapi-restly.org/scopes.html): hide rows from every read, keep a create or an update inside the scope, show each user only their own rows, and soft-delete rows.
 - [Multi-Tenancy](https://www.fastapi-restly.org/tenancy.html): keep the rows of each tenant apart.
 
 ## Testing & Deploying

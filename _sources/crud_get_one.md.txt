@@ -22,7 +22,7 @@ route. For `GET /{id}`, these steps run:
           The error when no row matches: a 404 by default.
       - {override}`authorize("get_one", obj=obj) <fastapi_restly.views.RestView.authorize>`
         A refusal is a 403.
-    - {override}`to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+    - {override}`to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
       The response.
 :::
 
@@ -141,6 +141,7 @@ runs. Then the default item routes work for the model:
 class SeatView(fr.AsyncRestView):
     prefix = "/seats"
     model = Seat
+    schema = fr.schemas.ALL_COLUMNS
     id_type = str  # the id in the path is "3-7"
 
     def where_id(self, id: str) -> ColumnElement[bool]:
@@ -185,6 +186,7 @@ from fastapi_restly.views import IDType, ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/{id}")
     async def get_one_endpoint(self, id: IDType, response: Response) -> ViewResponse:

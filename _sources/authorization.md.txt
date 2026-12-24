@@ -28,6 +28,12 @@ A refusal from `authorize` is a 403: the caller can see the row, but may not
 do this. To hide a row, so that the caller gets a 404 as if the row did not
 exist, use a [scope](scopes.md) instead.
 
+`authorize` sees the row before the change. A rule about the row after the
+change, such as "a user cannot give a document to another user", belongs in
+the scope: a create or an update that would put the row outside the scope
+gets a 403 without code in `authorize`. See
+[Keep a write inside the scope](#write-scope-check).
+
 Restly does not check who the caller is. Your app does that with FastAPI's
 security tools, and binds the caller with
 [Request Context](#current-request-binding).

@@ -33,13 +33,18 @@ Below it, add a model and a view:
 ```{literalinclude} ../example-projects/blog/blog/part1.py
 :language: python
 :start-at: class Post(Base):
-:end-at: model = Post
+:end-at: schema = fr.schemas.ALL_COLUMNS
 ```
 
 `Post` is a normal SQLAlchemy model. `PostView` is the Restly part:
 {attr}`prefix <fastapi_restly.views.View.prefix>` is the URL, `model` is the
 table, and {func}`fr.include_view <fastapi_restly.views.include_view>` adds
-the view's routes to the app. Start the server:
+the view's routes to the app. A
+{attr}`schema <fastapi_restly.views.BaseRestView.schema>` says which fields
+the API accepts and returns. With
+{data}`fr.schemas.ALL_COLUMNS <fastapi_restly.schemas.ALL_COLUMNS>`, Restly
+generates the schema from the model, with a field for each column. Start the
+server:
 
 ```bash
 fastapi dev main.py
@@ -89,7 +94,7 @@ curl http://127.0.0.1:8000/posts
 }
 ```
 
-This is what Restly adds to FastAPI: a model and a four-line view class give
+This is what Restly adds to FastAPI: a model and a five-line view class give
 a complete, documented resource. [CRUD Routes](crud_routes.md) describes
 the full contract of these routes.
 
@@ -98,19 +103,9 @@ the full contract of these routes.
 Readers want to comment on a post. A comment belongs to one post, so the
 model has a foreign key. Add the model and its view at the end of the file:
 
-```python
-class Comment(Base):
-    __tablename__ = "comment"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    content: Mapped[str]
-    post_id: Mapped[int] = mapped_column(ForeignKey("post.id"))
-
-
-@fr.include_view(app)
-class CommentView(fr.AsyncRestView):
-    prefix = "/comments"
-    model = Comment
+```{literalinclude} ../example-projects/blog/blog/part1.py
+:language: python
+:start-at: class Comment(Base):
 ```
 
 The server restarts by itself when you save the file, and the comments
@@ -124,37 +119,12 @@ curl -X POST http://127.0.0.1:8000/comments \
 ```
 
 ```json
-{"detail": "Foreign key constraint violated"}
-```
-
-The status is `409 Conflict`. The database refused the row, and Restly turned
-the database error into an HTTP error. That is correct, but it comes after
-the insert was tried, and it does not say which field was wrong. A missing
-post should answer `404`, and name the field. So comments need to check the
-post before the insert.
-
-Until now, Restly generated the schema from the model. For comments we
-write the schema ourselves, and mark `post_id` as a checked reference. Put
-the schema above `CommentView`, and point the view at it:
-
-```{literalinclude} ../example-projects/blog/blog/part1.py
-:language: python
-:start-at: class CommentSchema(fr.IDSchema):
-```
-
-A {attr}`schema <fastapi_restly.views.BaseRestView.schema>` says which fields
-the API accepts and returns. {class}`fr.IDSchema <fastapi_restly.schemas.IDSchema>`
-adds the `id` field as read-only, so you do not declare it.
-{class}`fr.MustExist[int, Post] <fastapi_restly.schemas.MustExist>` is a
-plain integer in JSON, and Restly checks that a `Post` with that id exists
-before it writes the comment. Send the same request again:
-
-```json
 {"detail": "Id not found for post_id: 999"}
 ```
 
-The status is `404 Not Found`, and the message names the field. A comment on
-post `1` is accepted:
+The status is `404 Not Found`, and the message names the field. Restly found
+the foreign key on the model, so it checks that the post exists before it
+writes the comment. A comment on post `1` is accepted:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/comments \

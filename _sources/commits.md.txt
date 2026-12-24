@@ -487,8 +487,11 @@ the snapshot, and runs the change under `session.no_autoflush`. Then it
 saves: it flushes and refreshes the subject. Then one reload with the view's
 loader options covers the subject and the other written rows of the view's
 model. It does not apply the scope, so a row that the action moved out of it,
-such as a soft-deleted row, still comes back. Then it runs
-`before_action_commit`, the commit and `after_action_commit`. The outermost
+such as a soft-deleted row, still comes back. The create and update handlers
+then read the subject again through the scope, and a row that the scope
+hides ends the action with 403. A `write_action` block has no such read.
+Then the bracket runs `before_action_commit`, the commit and
+`after_action_commit`. The outermost
 bracket on a session owns the commit. So inside a `write_action` or a
 `shared_write_action_commit()` block, a bracket flushes instead of
 committing and queues its after-hook for the outermost block. A handler

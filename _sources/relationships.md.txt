@@ -115,7 +115,7 @@ On create and update, Restly checks that the `User` with id `1` exists. In
 your own code, such as `authorize`, `data.author_id` is a plain integer.
 
 The blog example runs the same pattern for the comments of a post, in
-[`blog/part1.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/blog/blog/part1.py).
+[`blog/main.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/blog/blog/main.py).
 
 (reference-exists)=
 ## Check that the referenced row exists
@@ -145,6 +145,17 @@ field and the id:
 - One query checks all the ids of one model. Restly checks only the fields
   that the client sent, and it skips a `null` value. In one write, Restly
   does not look up the same row twice.
+- On an update, through `PATCH`, `PUT` or `handle_update`, Restly does not
+  check a `MustExist` id that the row already has. So a client that sends a
+  whole row back, as react-admin does, can save it, also when a scope hides
+  the referenced row by now. Restly always checks an id that the row does
+  not have yet, an id in a field that the response of the view does not
+  show, such as a `WriteOnly` field or a field with `exclude=True`, an
+  `IDRef`, an `IDSchema`, and the data of a `write_action`. Restly reads this
+  from the response schema. So when your `to_single_response` hides the id of
+  a row, a client can still find it out: the id that the row has answers 200,
+  and another hidden id 404. To prevent this, leave the field out of the
+  response schema, or use an `IDRef`.
 - The check does not autoflush, so it never writes an object that your code
   is still building. So it also does not find a row that your code added
   and did not flush yet. Call `flush()` first for such a row.
@@ -158,9 +169,14 @@ field and the id:
   a value that your code sets in a `write_action` block without `data=`. The
   foreign key in the database still refuses an id that does not exist.
 - For another primary key type, name that type first:
-  `fr.MustExist[UUID, Account]`. Restly does not take the model from the
-  foreign key, because a schema can also write another model, and then the
-  check would use the wrong table.
+  `fr.MustExist[UUID, Account]`. In a schema that you write, you name the
+  model. Restly does not take it from the foreign key there, because a
+  schema can also write another model, and then the check would use the
+  wrong table.
+- A schema that Restly generates, with `fr.schemas.ALL_COLUMNS`, belongs to
+  one model. So there Restly takes the model from the foreign key, and uses
+  `MustExist` for the column; see
+  [How Restly generates a schema](#auto-generated-schemas).
 :::
 
 (visibility-and-multi-tenancy)=
@@ -591,7 +607,7 @@ async def attach(self, request: AttachRequest):
     return task_label
 ```
 
-{meth}`self.to_single_response(obj) <fastapi_restly.views.BaseRestView.to_single_response>`
+{meth}`self.to_single_response(obj) <fastapi_restly.views.RestView.to_single_response>`
 returns the response schema of the view, not this route's class. Use it only
 when the route returns the view's own response schema.
 :::
@@ -630,6 +646,10 @@ class ArticleSchema(fr.IDSchema):
     comments: fr.ReadOnly[list[CommentSchema]]
 ```
 
+Restly loads these rows through the relationship, so the
+[scope](#default-scope) of `Comment` does not apply to them. See
+[Rows that a scope does not reach](#scope-not-reached).
+
 :::{admonition} Details
 :class: details
 
@@ -664,7 +684,7 @@ to build the related objects yourself.
 
 Some code needs a relationship that is not part of the response: a
 `@property`, an `after_action_commit` hook, a value in
-{meth}`to_single_response <fastapi_restly.views.BaseRestView.to_single_response>`,
+{meth}`to_single_response <fastapi_restly.views.RestView.to_single_response>`,
 or a custom read that would otherwise run one query per row. Override
 {meth}`get_loader_options() <fastapi_restly.views.BaseRestView.get_loader_options>`
 and add to its result:

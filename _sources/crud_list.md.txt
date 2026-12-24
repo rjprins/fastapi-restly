@@ -24,9 +24,9 @@ route. For `GET /`, these steps run:
           The filters, the sort and the page.
         - {override}`count(stmt) <fastapi_restly.views.RestView.count>`
           The total, on a paginated view.
-    - {override}`to_list_response(result) <fastapi_restly.views.BaseRestView.to_list_response>`
+    - {override}`to_list_response(result) <fastapi_restly.views.RestView.to_list_response>`
       The list response.
-      - {override}`to_single_response(row) <fastapi_restly.views.BaseRestView.to_single_response>`
+      - {override}`to_single_response(row) <fastapi_restly.views.RestView.to_single_response>`
         The response of each row.
 :::
 
@@ -85,6 +85,7 @@ from fastapi_restly.views import ViewResponse
 class ProductView(fr.AsyncRestView):
     prefix = "/products"
     model = Product
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/")
     async def get_many_endpoint(self, list_params, response: Response) -> list[ViewResponse]:
@@ -141,6 +142,7 @@ from fastapi_restly.views import ViewListResponse
 class TaskView(fr.AsyncRestView):
     prefix = "/tasks"
     model = Task
+    schema = fr.schemas.ALL_COLUMNS
 
     @fr.get("/mine")
     async def mine(self, list_params) -> ViewListResponse:
