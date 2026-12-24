@@ -109,9 +109,13 @@ class InvoiceView(fr.AsyncRestView):
 ```
 
 [Declare dependencies as class attributes](#dependency-injection-on-class-attributes)
-explains `current_user`. A rule that needs the database can query
-`self.session`. In the SaaS example, a member may change the labels of a task
-only when the task is assigned to them
+explains `current_user`. The SaaS example has rules like these for the role and
+the salary of a user
+([`app/users/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/users/views.py)).
+
+A rule that needs the database can query `self.session`. In the SaaS example,
+a member may change the labels of a task only when the task is assigned to
+them
 ([`app/labels/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/labels/views.py)).
 :::
 

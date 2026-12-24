@@ -98,21 +98,24 @@ class TestPasswordHashing:
         assert user.password != "plain-new"
         assert verify_password("trustno1", user.password)
 
-    def test_change_password_requires_current(self, client):
+    def test_change_password_requires_current(self, client, auth_context):
         """The action route rejects a wrong current password with 403."""
         u = client.post(
             "/users",
             json={"email": "carol@example.com", "name": "Carol", "password": "old-pw"},
         ).json()
 
-        bad = client.post(
-            f"/users/{u['id']}/change-password",
-            json={"current_password": "wrong", "new_password": "x"},
-            assert_status_code=403,
-        )
+        with auth_context(user_id=u["id"], role=UserRole.MEMBER):
+            bad = client.post(
+                f"/users/{u['id']}/change-password",
+                json={"current_password": "wrong", "new_password": "x"},
+                assert_status_code=403,
+            )
         assert "incorrect" in bad.json()["detail"].lower()
 
-    async def test_change_password_swaps_hash(self, async_client, async_actor):
+    async def test_change_password_swaps_hash(
+        self, async_client, async_actor, auth_context
+    ):
         """Successful change replaces the stored digest."""
         from app.users.models import User
 
@@ -126,10 +129,11 @@ class TestPasswordHashing:
                 },
             )
         ).json()
-        await async_client.post(
-            f"/users/{u['id']}/change-password",
-            json={"current_password": "old-pw", "new_password": "new-pw"},
-        )
+        with auth_context(user_id=u["id"], role=UserRole.MEMBER):
+            await async_client.post(
+                f"/users/{u['id']}/change-password",
+                json={"current_password": "old-pw", "new_password": "new-pw"},
+            )
         async with _async_session(async_actor) as session:
             user = await session.get(User, u["id"])
         assert user is not None

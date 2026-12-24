@@ -16,10 +16,10 @@ class UserSchema(fr.TimestampsSchemaMixin, fr.IDSchema):
     ``UserUpdate``, leaves it out: a password changes only through the
     change-password action.
 
-    ``salary`` is write-only too. The create and update bodies take it, but
-    the CRUD routes and ``/users/me`` never return it, and a client cannot
-    filter or sort on it. HR and owners read it on
-    ``GET /users/{id}/with-permissions``.
+    ``salary`` is write-only too. The create and update bodies take it from
+    HR and owners (``UserView.authorize``), but the CRUD routes and
+    ``/users/me`` never return it, and a client cannot filter or sort on it.
+    HR and owners read it on ``GET /users/{id}/with-permissions``.
 
     Soft-delete + audit fields are ReadOnly so they appear in responses
     (e.g. ``deleted_at`` after a soft delete) but PATCH bodies can't spoof

@@ -35,7 +35,7 @@ class User(
     # shares the name; create swaps plaintext for digest before flush.
     password: orm.Mapped[str] = orm.mapped_column(default="")
     role: orm.Mapped[UserRole] = orm.mapped_column(default=UserRole.MEMBER)
-    # Sensitive field - only visible to HR role
+    # Sensitive: only HR and owners see and set it (UserView.authorize)
     salary: orm.Mapped[int | None] = orm.mapped_column(default=None)
 
     # Relationships

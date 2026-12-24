@@ -121,6 +121,10 @@ authentication. Deleting an organization requires a platform admin
 (`Current.is_admin`). Other organization routes and the country routes take
 no identity.
 
+`UserView.authorize` in `app/users/views.py` decides who may change a user. An
+owner manages every user, and an admin manages admins and members. Only HR and
+owners set a salary. Each user changes their own name, email and password.
+
 ## Work with migrations
 
 Run these commands from `example-projects/saas/` with the development database

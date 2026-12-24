@@ -8,7 +8,8 @@ class UserRole(str, Enum):
 
     ``MEMBER`` is the restricted role: a member sees the tasks assigned to
     them, every other role sees the organization's tasks. ``OWNER`` and
-    ``HR`` see salaries.
+    ``HR`` see and set salaries. ``OWNER`` manages every user, ``ADMIN`` only
+    admins and members (``UserView.authorize``).
     """
 
     OWNER = "owner"

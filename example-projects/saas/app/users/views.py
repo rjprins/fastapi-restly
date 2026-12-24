@@ -42,8 +42,9 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
     The session listener restricts reads to the tenant. ``UserClauses`` hides
     soft-deleted rows. ``User`` stamps its tenant and audit ids
     itself (``app.models``), and ``SoftDeleteMixin`` flips ``deleted_at``
-    on delete. This view keeps user-specific behavior: password hashing,
-    field-level permissions, /me routes, and change-password.
+    on delete. This view keeps user-specific behavior: who may change which
+    user, password hashing, field-level permissions, /me routes, and
+    change-password.
 
     ``update_schema`` leaves ``password`` out of the PATCH body. Otherwise a
     PATCH could set a password without the current-password check of
@@ -66,6 +67,56 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
     def _can_see_salary(self) -> bool:
         return Current.role() in (UserRole.HR, UserRole.OWNER)
 
+    def _can_manage(self, role: UserRole) -> bool:
+        """Whether the caller manages the users with this role.
+
+        An owner manages every user. An admin manages admins and members, but
+        not owners and HR, because those two roles see salaries. Otherwise an
+        admin could give themselves the HR role and read every salary.
+        """
+        if Current.role() == UserRole.ADMIN:
+            return role in (UserRole.ADMIN, UserRole.MEMBER)
+        return Current.role() == UserRole.OWNER
+
+    async def authorize(
+        self, action: str, obj: User | None = None, data: Any = None
+    ) -> None:
+        """Who may change which user. Reads stay open inside the organization.
+
+        - An owner or an admin creates, changes and deletes the users that
+          they manage (``_can_manage``). To change a role, they must manage
+          the old role and the new one.
+        - HR and owners set salaries, the same roles that see them.
+        - Each user changes their own name, email and password. Nobody
+          changes the password of another user.
+        """
+        if action in (fr.Action.GET_MANY, fr.Action.GET_ONE):
+            return
+
+        sent = data.model_fields_set if isinstance(data, BaseModel) else set()
+        # This also refuses the salary that the user already has. Otherwise
+        # the answer would tell the caller that they guessed it.
+        if "salary" in sent and not self._can_see_salary():
+            raise fr.exc.Forbidden("Only HR and owners set a salary")
+
+        own = obj is not None and obj.id == Current.user_id()
+        if action == self.Action.CHANGE_PASSWORD:
+            allowed = own
+        elif action == fr.Action.CREATE:
+            allowed = self._can_manage(data.role)
+        elif action == fr.Action.UPDATE and obj is not None:
+            new_role = data.role if "role" in sent else obj.role
+            allowed = (
+                sent == {"salary"}  # checked above
+                or (own and new_role == obj.role)
+                or (self._can_manage(obj.role) and self._can_manage(new_role))
+            )
+        else:
+            # a delete, and each action that is added later
+            allowed = obj is not None and self._can_manage(obj.role)
+        if not allowed:
+            raise fr.exc.Forbidden("Your role does not allow this change")
+
     async def create(self, data: Any) -> User:
         """Hash the password. The commit bracket saves the new row after this."""
         user = await super().create(data)
@@ -81,15 +132,16 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
 
         This is an action route because the payload differs from PATCH. The row
         is loaded through ``get_one`` and the mutation is gated and committed
-        by ``write_action``.
+        by ``write_action``. The password check is inside the block, so it
+        runs after ``authorize``: a caller cannot try passwords on the account
+        of another user.
         """
         user = await self.get_one(id)
-        if not verify_password(request.current_password, user.password):
-            raise fr.exc.Forbidden("Current password is incorrect")
-        if not request.new_password:
-            raise HTTPException(422, "new_password is required")
-
         async with self.write_action(self.Action.CHANGE_PASSWORD, obj=user):
+            if not verify_password(request.current_password, user.password):
+                raise fr.exc.Forbidden("Current password is incorrect")
+            if not request.new_password:
+                raise HTTPException(422, "new_password is required")
             user.password = hash_password(request.new_password)
         return user
 
