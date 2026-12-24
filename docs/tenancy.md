@@ -195,6 +195,36 @@ the rules in a scope, the other choice is a second admin view with
 its class what it can read. A second view does not change the tenant rule,
 because the rule lives on the session.
 
+(tenant-sign-up)=
+
+## Sign up a new tenant
+
+A sign-up runs before there is a tenant, so `Current.org_id` has no value. The
+insert default of the tenant column and the listener both read it, and the
+request then fails with a `LookupError`. `scope=fr.clauses.UNSCOPED` does not
+help, because the tenant rule is on the session. So save the organization
+first, and bind its id for the rest of the work:
+
+```python
+class SignUp(fr.BaseSchema):
+    organization: str
+    email: str
+
+
+@app.post("/signup", status_code=204)
+async def sign_up(data: SignUp, session: fr.AsyncSessionDep) -> None:
+    organization = Organization(name=data.organization)
+    session.add(organization)
+    await session.flush()  # the database gives the organization its id
+    with Current.bind(org_id=organization.id, is_admin=False):
+        session.add(User(email=data.email))
+        await session.commit()
+```
+
+`User` is a `TenantOwned` model, so its row gets the id of the new
+organization. Put this route on an app or a router that does not bind
+`Current` from the token, because the client has no token yet.
+
 (composing-on-a-view)=
 
 ## Put the parts together

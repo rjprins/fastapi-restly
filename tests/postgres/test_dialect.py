@@ -1392,7 +1392,7 @@ def test_a_write_that_leaves_the_scope_is_undone_and_the_transaction_goes_on(
         assert_status_code=403,
     )
     assert refused.json() == {
-        "detail": "This route does not show the PgMember that this request would save."
+        "detail": "This request would save a PgMember that you cannot read on this route."
     }
     assert all_members() == []
 

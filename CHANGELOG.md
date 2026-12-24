@@ -7,30 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.15.0] - 2026-12-23
+## [0.15.0] - 2026-12-24
 
 This release closes gaps in the access rules of a view. A view must set
-`schema`, and a create or an update cannot put a row outside the scope. To
+`schema`, and a create or an update cannot put a row outside the scope. On an
+async view, the methods that build the response are now `async def`. A new
+setting, `id_path_param`, names the id in the path of the item routes. To
 upgrade, work through these steps. A missed step fails with an error. A step
 marked "Silent" gives no error when you miss it.
 
 1. A view with a model must set `schema`. Add
    `schema = fr.schemas.ALL_COLUMNS` to a view without one, and Restly
-   generates the schema from the model, as before. Add it to the class that
-   sets `model`, also when that is a base view. On a subclass, it replaces a
-   `response_schema` that the base view sets, and the response then shows
-   every column. The error for a view without a schema names the class, and
-   lists the columns that a client can then read and write.
+   generates the schema from the model, as before. Set `schema` on the class
+   that sets `model`, also when that is a base view. On a subclass, `schema`
+   replaces the `response_schema`, the `create_schema` and the
+   `update_schema` that the base view sets. A client can then read or write
+   more columns, such as the role of a user. The error for a view without a
+   schema names the class, and lists the columns that a client can then read
+   and write.
    For a model with a column that a client must not see or set, such as a
    password hash or a role, write a schema class.
 2. A view with `fr.schemas.ALL_COLUMNS` fails when it registers, if a foreign
    key of its model names a table that is not defined yet. Import the model
-   of that table first.
+   of that table first. Two models that name each other must both be defined
+   before the view of either one. A direct call of `fr.schemas.derive_schema`
+   fails in the same way.
 3. Silent: a generated schema checks a foreign key column, as `fr.MustExist`
-   does. A missing id now answers `404` with the name of the field, not
-   `409`. An id of a row that the `default_scope` of its model hides answers
-   `404`; before, the write went through. The check reads that
-   `default_scope`, so bind the values that it reads, such as
+   does. A missing id now answers `404` with the name of the field, not `409`.
+   An id that does not fit the column, such as a number that is too large,
+   answers `404` too, not `422`. An id of a row that the `default_scope` of its
+   model hides answers `404`; before, the write went through. The check reads
+   that `default_scope`, so bind the values that it reads, such as
    `Current.user_id`, on the write routes too. A write runs one more `SELECT`
    for each model that its foreign keys name.
 4. Silent: a create or an update answers `403` when the saved row is outside
@@ -38,17 +45,25 @@ marked "Silent" gives no error when you miss it.
    of the model, and a rule on the session. The write is undone. This holds
    for `POST`, `PATCH`, the `PUT` of a react-admin view, and each route that
    calls `handle_create` or `handle_update`. Before, the write went through,
-   and the caller could not read the row again. A common case is a `PATCH`
-   that sets `archived` on a view that hides archived rows. For a route that
-   moves a row out of the scope on purpose, pass a scope to the handler:
-   `handle_update(id, data, scope=...)`, or `scope=fr.clauses.UNSCOPED`. A
-   delete and a `write_action` block are not checked. The check also reads
-   the values of the scope, such as `Current.user_id`, so bind them on the
-   write routes too: without a value, the request fails with `LookupError`. A
-   route without a caller, such as a sign-up, passes
-   `scope=fr.clauses.UNSCOPED`. The check runs before `before_action_commit`.
-   So add a row that the scope reads, such as the first member of a project,
-   in `create`.
+   and the caller could not read the row again. A delete and a `write_action`
+   block are not checked. Look at these four cases:
+   - A route that moves a row out of the scope on purpose, such as a `PATCH`
+     that sets `archived` on a view that hides archived rows. Pass the rules
+     that must still hold, such as the owner of the row:
+     `handle_update(id, data, scope=NoteClauses.mine)`. Do not pass
+     `fr.clauses.UNSCOPED` there. It also removes the owner rule, so each
+     user can then change the rows of other users.
+   - A route without a caller, such as a sign-up. The check reads the values
+     of the scope, such as `Current.user_id`, and without a value the request
+     fails with `LookupError`. Pass `scope=fr.clauses.UNSCOPED` to
+     `handle_create`. This does not remove a rule on the session, such as a
+     tenant rule. For that rule, see "Sign up a new tenant" on the
+     Multi-Tenancy page of the docs.
+   - A scope that reads another row, such as the members of a project. Add
+     the first member in `create`. The check runs before
+     `before_action_commit`, so there it is too late.
+   - A write route that does not bind the values of the scope yet. Bind them,
+     as on the read routes.
 5. Silent: a create or an update runs one more `SELECT`, of the primary key
    through the scope. A test that counts statements counts one more. A test
    that creates a hidden row through `POST` needs another way to create it,
@@ -59,7 +74,9 @@ marked "Silent" gives no error when you miss it.
    when Python creates the class. A route that calls these methods writes
    `await self.to_single_response(obj)`, so a plain `def` route that calls one
    becomes `async def`. Without `await`, the request fails, and Python warns
-   that the coroutine was never awaited. A sync `fr.RestView` does not change.
+   that the coroutine was never awaited. Also look at your hooks: without
+   `await` in `after_action_commit`, the request fails after the row is saved.
+   A sync `fr.RestView` does not change.
 7. A method of an `fr.RestView` or an `fr.AsyncRestView`, or of a mixin of one,
    must be `async def` where Restly awaits the method that it replaces, and a
    plain `def` where it does not. Another kind now fails when Python creates
@@ -69,26 +86,37 @@ marked "Silent" gives no error when you miss it.
    have either kind. A mixin that a sync and an async view share, and that
    overrides such a method, now needs two versions: one for each kind of view.
 8. A mixin must come before the view class in the bases when both have a
-   method of the same name: write
-   `class NoteView(EnvelopeMixin, fr.RestView)`. After the view class, Python
-   never calls the method of the mixin, and the view class now fails with an
-   error. Before, one case worked: a mixin that subclasses
-   `fr.views.BaseRestView` and overrides `to_single_response` or
-   `to_list_response`. It no longer works, because `fr.RestView` and
-   `fr.AsyncRestView` now define these two methods.
+   method or a setting of the same name: write
+   `class NoteView(EnvelopeMixin, fr.RestView)`. After the view class, the
+   method or the setting of the mixin has no effect, and the view class now
+   fails with an error. Before, there was no error: a `scope` in such a mixin
+   hid no rows, and `delete_endpoint = None` left the route in place. When the
+   error names a `scope`, check what your clients could read. One case worked
+   before: a mixin that subclasses `fr.views.BaseRestView` and overrides
+   `to_single_response` or `to_list_response`. Put it before the view class
+   too, because `fr.RestView` and `fr.AsyncRestView` now define these two
+   methods.
 9. A route that yields its rows fails when the view registers if it declares
    the response with `response_model=ViewResponse` or as
    `list[ViewResponse]`. Declare `-> AsyncIterable[ViewResponse]`, or
    `-> Iterable[ViewResponse]` for a plain `def`. FastAPI filters the items
    of a stream only from version 0.141 on. An older FastAPI sends every
    attribute of the row, also a `WriteOnly` column, so there, return a list
-   in place of a stream.
+   in place of a stream. Also check each route that yields rows without a
+   response type. Restly does not refuse it, and it sends every column, as
+   before.
 10. Silent: OpenAPI now lists `409` on each route of a CRUD view with a write
     method, and `403` on the create and update routes of a view with a
-    scope. Restly answered both before, and the spec did not show them. A
-    client that you generate from the spec gets the new responses, and a
-    test that compares the spec changes. To leave one out, set its status
-    code to `None`, as in `responses = {409: None}`.
+    scope. Restly answered the `409` before, and the spec did not show it.
+    The `403` is new; see step 4. A `POST` that takes a generated schema with
+    a foreign key lists `404` too. A client that you generate from the spec
+    gets the new responses, and a test that compares the spec changes. To
+    leave one out, set its status code to `None`, as in
+    `responses = {409: None}`. An error model that you document for the same
+    status on the app, the router or the view stays. With
+    `app.include_router(router, responses=...)`, set
+    `responses = {403: None, 404: None, 409: None}` on your base view to keep
+    that model.
 
 ### Added
 
@@ -118,8 +146,11 @@ marked "Silent" gives no error when you miss it.
   `PATCH` or `DELETE`, and `403` on the create and update routes of a view
   that reads with a scope. Before, it documented only `404`.
 - A view class fails when a mixin comes after the view class of Restly in
-  the bases, and both have a method of the same name. Before, the method of
-  the mixin did not run, and nothing said so.
+  the bases, and both have a method or a setting of the same name. Before,
+  the one of the mixin had no effect, and nothing said so.
+- Restly leaves out its own `404` in OpenAPI when the app, the router or the
+  view documents that status, or all errors with `"4XX"` or `"default"`.
+  Before, it replaced the `404` of the app or the router.
 
 ### Fixed
 
@@ -137,9 +168,10 @@ marked "Silent" gives no error when you miss it.
 - A view must set `schema`. Before, a view without one gave every column of
   its model to a client: to read, to write, to filter and to sort. This also
   held for a column that you added to the model later.
-- A generated schema checks a foreign key. Before, with a tenant rule on the
-  session, a client could create a row under a parent of another tenant, or
-  move a row there.
+- A generated schema checks a foreign key to the primary key of another
+  model. Before, with a tenant rule on the session, a client could create a
+  row under a parent of another tenant, or move a row there. The docs name
+  [the foreign keys without a check](https://www.fastapi-restly.org/schemas.html#auto-generated-schemas).
 - On a sync `fr.RestView`, an `async def authorize` refused no request, and
   Python only wrote a warning to the log. Now the view class fails.
 - A route that yields rows and has `response_model=ViewResponse` sent the

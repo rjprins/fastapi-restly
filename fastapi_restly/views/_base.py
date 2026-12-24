@@ -1104,7 +1104,7 @@ class BaseRestView(
         scope hides."""
         resource = _schema_resource_name(self.schema)
         return Forbidden(
-            f"This route does not show the {resource} that this request would save."
+            f"This request would save a {resource} that you cannot read on this route."
         )
 
     def _reject_unknown_query_params(self) -> None:
