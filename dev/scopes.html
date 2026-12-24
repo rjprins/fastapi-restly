@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Scopes &#8212; FastAPI-Restly 0.14.0 documentation</title>
+    <title>Scopes &#8212; FastAPI-Restly 0.15.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=9e420a66"></script>
+    <script src="_static/documentation_options.js?v=ef97403f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14" />
+  <meta name="docsearch:version" content="0.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -940,7 +940,7 @@ PATCH /documents/1  {"owner_id": 2}                    # 403
 </pre></div>
 </div>
 <p>The second request answers:</p>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"This route does not show the Document that this request would save."</span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"This request would save a Document that you cannot read on this route."</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>Let the server set a column such as <code class="docutils literal notranslate"><span class="pre">owner_id</span></code>, as in
@@ -1015,7 +1015,12 @@ them on the write routes too. Without a value, the request fails with
 that the scope of the view hides, such as a comment that waits for
 approval. It also serves a route without a caller, such as a sign-up on a
 view that shows each user only their own account:
-<code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">self.handle_create(data,</span> <span class="pre">scope=fr.clauses.UNSCOPED)</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">self.handle_create(data,</span> <span class="pre">scope=fr.clauses.UNSCOPED)</span></code>. A rule on the
+session still applies; see <a class="reference internal" href="tenancy.html#tenant-sign-up"><span class="std std-ref">Sign up a new tenant</span></a>.</p></li>
+<li><p>Take care with <code class="docutils literal notranslate"><span class="pre">scope=fr.clauses.UNSCOPED</span></code> on <code class="docutils literal notranslate"><span class="pre">handle_update</span></code>. It also
+removes the rule about the caller from the load, so each caller can then
+change each row. Pass the rules that must still hold, as <code class="docutils literal notranslate"><span class="pre">mine</span></code> in the
+example above.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">scope=</span></code> on <code class="docutils literal notranslate"><span class="pre">handle_delete</span></code> only changes the load. A route that removes a
 row from the trash passes the trash:
 <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">self.handle_delete(id,</span> <span class="pre">scope=ItemClauses.trashed)</span></code>.</p></li>

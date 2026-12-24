@@ -150,8 +150,12 @@ field and the id:
   whole row back, as react-admin does, can save it, also when a scope hides
   the referenced row by now. Restly always checks an id that the row does
   not have yet, an id in a field that the response of the view does not
-  show, such as a `WriteOnly` field, an `IDRef`, an `IDSchema`, and the data
-  of a `write_action`.
+  show, such as a `WriteOnly` field or a field with `exclude=True`, an
+  `IDRef`, an `IDSchema`, and the data of a `write_action`. Restly reads this
+  from the response schema. So when your `to_single_response` hides the id of
+  a row, a client can still find it out: the id that the row has answers 200,
+  and another hidden id 404. To prevent this, leave the field out of the
+  response schema, or use an `IDRef`.
 - The check does not autoflush, so it never writes an object that your code
   is still building. So it also does not find a row that your code added
   and did not flush yet. Call `flush()` first for such a row.

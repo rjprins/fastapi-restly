@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Schemas &amp; Validation &#8212; FastAPI-Restly 0.14.0 documentation</title>
+    <title>Schemas &amp; Validation &#8212; FastAPI-Restly 0.15.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=9e420a66"></script>
+    <script src="_static/documentation_options.js?v=ef97403f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14" />
+  <meta name="docsearch:version" content="0.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1900,10 +1900,12 @@ generates for the subclass is not a change of its own, so it does not replace
 a class that the base declares.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Set <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code> on the class that sets <code class="docutils literal notranslate"><span class="pre">model</span></code>. On a
-subclass of that view, it is a new <code class="docutils literal notranslate"><span class="pre">schema</span></code>. So it replaces a
-<code class="docutils literal notranslate"><span class="pre">response_schema</span></code> that the base view declares with one that has every column,
-also a column that the base view hides.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">schema</span></code> on the class that sets <code class="docutils literal notranslate"><span class="pre">model</span></code>, also when it is
+<code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>. On a subclass of that view, it is a new <code class="docutils literal notranslate"><span class="pre">schema</span></code>. So
+it replaces the <code class="docutils literal notranslate"><span class="pre">response_schema</span></code>, the <code class="docutils literal notranslate"><span class="pre">create_schema</span></code> and the <code class="docutils literal notranslate"><span class="pre">update_schema</span></code>
+that the base view declares. A client can then read a column that the base
+view hides, or write one that the base view protects, such as the role of a
+user.</p>
 </div>
 <p>The list params are also built from <code class="docutils literal notranslate"><span class="pre">pagination</span></code>, the list settings such as
 <code class="docutils literal notranslate"><span class="pre">include_filters</span></code> and <code class="docutils literal notranslate"><span class="pre">sort_query_param</span></code>, and the filter methods. A subclass

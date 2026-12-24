@@ -53,14 +53,20 @@ override, and they also hold for the other routes.
 
 Override {meth}`delete <fastapi_restly.views.RestView.delete>`. It gets the
 row. Call `super().delete()` to mark the row for deletion. This view refuses
-to delete an invoice that is paid:
+to delete an invoice that is paid. `paid` is `ReadOnly`, so a client cannot
+change it first with a `PATCH`:
 
 ```python
+class InvoiceSchema(fr.IDSchema):
+    number: str
+    paid: fr.ReadOnly[bool]
+
+
 @fr.include_view(app)
 class InvoiceView(fr.AsyncRestView):
     prefix = "/invoices"
     model = Invoice
-    schema = fr.schemas.ALL_COLUMNS
+    schema = InvoiceSchema
 
     async def delete(self, obj):
         if obj.paid:

@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>OpenAPI &#8212; FastAPI-Restly 0.14.0 documentation</title>
+    <title>OpenAPI &#8212; FastAPI-Restly 0.15.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=9e420a66"></script>
+    <script src="_static/documentation_options.js?v=ef97403f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14" />
+  <meta name="docsearch:version" content="0.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -581,8 +581,8 @@ router to the tags of the routes on it, so a tag from the prefix would put each
 route in a second group. Restly sees only the router that <code class="docutils literal notranslate"><span class="pre">fr.include_view</span></code>
 gets. Tags that you pass later, as in <code class="docutils literal notranslate"><span class="pre">app.include_router(router,</span> <span class="pre">tags=[...])</span></code>,
 still come in addition to the tag from the prefix.</p>
-<p>A route of a CRUD view documents three error responses by itself. Each one is
-on the routes where Restly can answer it without code of your own:</p>
+<p>A route of a CRUD view documents three error responses by itself. Restly
+adds them by the path, the method and the name of the route:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">404</span></code> when the path has a parameter, or when the request body holds a
 reference to a row. In both cases, the row can be missing.</p></li>
@@ -602,8 +602,21 @@ view with a scope: Restly does not see that call, so the route documents its
 <code class="docutils literal notranslate"><span class="pre">responses</span></code> of the view. So does the <code class="docutils literal notranslate"><span class="pre">403</span></code> of a view whose only rule is on
 the session, such as a <a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">tenant rule</span></a>: Restly does not
 see that rule when the view registers.</p>
+<p>Restly leaves out its own response when you document the same status code
+with <code class="docutils literal notranslate"><span class="pre">responses</span></code>: on the route, on the view, or on the app or router that
+<code class="docutils literal notranslate"><span class="pre">fr.include_view</span></code> gets. So an error model that you set for the whole app
+stays. A model for all errors, under <code class="docutils literal notranslate"><span class="pre">&quot;4XX&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;default&quot;</span></code>, leaves out all
+three. Restly does not see <code class="docutils literal notranslate"><span class="pre">responses</span></code> that you pass later, as in
+<code class="docutils literal notranslate"><span class="pre">app.include_router(router,</span> <span class="pre">responses=...)</span></code>. There, set
+<code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{403:</span> <span class="pre">None,</span> <span class="pre">404:</span> <span class="pre">None,</span> <span class="pre">409:</span> <span class="pre">None}</span></code> on your base view, and
+FastAPI adds the responses of the router.</p>
 <p>To leave a response out, set its status code to <code class="docutils literal notranslate"><span class="pre">None</span></code>. This works on a view,
-such as <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{404:</span> <span class="pre">None}</span></code>, and on the decorator of one route.</p>
+such as <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{404:</span> <span class="pre">None}</span></code>, and on the decorator of one route. An
+example is a <code class="docutils literal notranslate"><span class="pre">POST</span></code> that only reads, such as a search: it never answers
+<code class="docutils literal notranslate"><span class="pre">409</span></code>.</p>
+<p>Restly reads the scope of a view when the view registers. A <code class="docutils literal notranslate"><span class="pre">default_scope</span></code>
+that Python imports later still filters the rows, but the <code class="docutils literal notranslate"><span class="pre">403</span></code> is then not
+in the spec. So import the clauses of a model in the module of its view.</p>
 <p>The view’s <a class="reference internal" href="api/views.html#fastapi_restly.views.View.dependencies" title="fastapi_restly.views.View.dependencies"><code class="xref py py-attr docutils literal notranslate"><span class="pre">dependencies</span></code></a> also
 run on every route. A security dependency, such as an OAuth2 scheme, shows in
 the spec as it does in FastAPI. <a class="reference internal" href="views.html#share-behaviour-with-base-views"><span class="std std-ref">Views</span></a>

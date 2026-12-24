@@ -492,6 +492,11 @@ changes how the list params filter, sort and page
 {meth}`get_loader_options <fastapi_restly.views.BaseRestView.get_loader_options>`
 loads more for each row ([Relationships](#eager-load-extra-relationships)).
 
+A route that yields its rows is the exception: `to_single_response` does not
+run for them. FastAPI then filters each row by the type that the route
+declares, such as `-> AsyncIterable[ViewResponse]`, from version 0.141 on. A
+route that yields rows and declares no type sends every column.
+
 :::{admonition} Details
 :class: details
 

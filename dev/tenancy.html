@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Multi-Tenancy &#8212; FastAPI-Restly 0.14.0 documentation</title>
+    <title>Multi-Tenancy &#8212; FastAPI-Restly 0.15.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=9e420a66"></script>
+    <script src="_static/documentation_options.js?v=ef97403f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14" />
+  <meta name="docsearch:version" content="0.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -721,6 +721,32 @@ the rules in a scope, the other choice is a second admin view with
 its class what it can read. A second view does not change the tenant rule,
 because the rule lives on the session.</p>
 </section>
+<section id="tenant-sign-up">
+<span id="sign-up-a-new-tenant"></span><h2>Sign up a new tenant<a class="headerlink" href="#tenant-sign-up" title="Link to this heading">#</a></h2>
+<p>A sign-up runs before there is a tenant, so <code class="docutils literal notranslate"><span class="pre">Current.org_id</span></code> has no value. The
+insert default of the tenant column and the listener both read it, and the
+request then fails with a <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>. <code class="docutils literal notranslate"><span class="pre">scope=fr.clauses.UNSCOPED</span></code> does not
+help, because the tenant rule is on the session. So save the organization
+first, and bind its id for the rest of the work:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SignUp</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">BaseSchema</span><span class="p">):</span>
+    <span class="n">organization</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">email</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/signup"</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">204</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">sign_up</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">SignUp</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">AsyncSessionDep</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">organization</span> <span class="o">=</span> <span class="n">Organization</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">organization</span><span class="p">)</span>
+    <span class="n">session</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">organization</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">session</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>  <span class="c1"># the database gives the organization its id</span>
+    <span class="k">with</span> <span class="n">Current</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">org_id</span><span class="o">=</span><span class="n">organization</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">is_admin</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="n">session</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">User</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">email</span><span class="p">))</span>
+        <span class="k">await</span> <span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">User</span></code> is a <code class="docutils literal notranslate"><span class="pre">TenantOwned</span></code> model, so its row gets the id of the new
+organization. Put this route on an app or a router that does not bind
+<code class="docutils literal notranslate"><span class="pre">Current</span></code> from the token, because the client has no token yet.</p>
+</section>
 <section id="composing-on-a-view">
 <span id="put-the-parts-together"></span><h2>Put the parts together<a class="headerlink" href="#composing-on-a-view" title="Link to this heading">#</a></h2>
 <p>A project in the SaaS example follows three rules: the tenant rule, the audit
@@ -819,6 +845,7 @@ the tenant column read.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-the-listener-covers">What the listener covers</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tenant-listener-limits">What the listener does not cover</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tenant-admin-bypass">Let an admin read every tenant</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tenant-sign-up">Sign up a new tenant</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#composing-on-a-view">Put the parts together</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#see-also">See also</a></li>
 </ul>

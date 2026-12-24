@@ -447,7 +447,7 @@ PATCH /documents/1  {"owner_id": 2}                    # 403
 The second request answers:
 
 ```json
-{"detail": "This route does not show the Document that this request would save."}
+{"detail": "This request would save a Document that you cannot read on this route."}
 ```
 
 Let the server set a column such as `owner_id`, as in
@@ -527,7 +527,12 @@ and bring it back.
   that the scope of the view hides, such as a comment that waits for
   approval. It also serves a route without a caller, such as a sign-up on a
   view that shows each user only their own account:
-  `await self.handle_create(data, scope=fr.clauses.UNSCOPED)`.
+  `await self.handle_create(data, scope=fr.clauses.UNSCOPED)`. A rule on the
+  session still applies; see [Sign up a new tenant](#tenant-sign-up).
+- Take care with `scope=fr.clauses.UNSCOPED` on `handle_update`. It also
+  removes the rule about the caller from the load, so each caller can then
+  change each row. Pass the rules that must still hold, as `mine` in the
+  example above.
 - `scope=` on `handle_delete` only changes the load. A route that removes a
   row from the trash passes the trash:
   `await self.handle_delete(id, scope=ItemClauses.trashed)`.

@@ -50,8 +50,8 @@ route in a second group. Restly sees only the router that `fr.include_view`
 gets. Tags that you pass later, as in `app.include_router(router, tags=[...])`,
 still come in addition to the tag from the prefix.
 
-A route of a CRUD view documents three error responses by itself. Each one is
-on the routes where Restly can answer it without code of your own:
+A route of a CRUD view documents three error responses by itself. Restly
+adds them by the path, the method and the name of the route:
 
 - `404` when the path has a parameter, or when the request body holds a
   reference to a row. In both cases, the row can be missing.
@@ -72,8 +72,23 @@ view with a scope: Restly does not see that call, so the route documents its
 the session, such as a [tenant rule](#tenant-row-scoping): Restly does not
 see that rule when the view registers.
 
+Restly leaves out its own response when you document the same status code
+with `responses`: on the route, on the view, or on the app or router that
+`fr.include_view` gets. So an error model that you set for the whole app
+stays. A model for all errors, under `"4XX"` or `"default"`, leaves out all
+three. Restly does not see `responses` that you pass later, as in
+`app.include_router(router, responses=...)`. There, set
+`responses = {403: None, 404: None, 409: None}` on your base view, and
+FastAPI adds the responses of the router.
+
 To leave a response out, set its status code to `None`. This works on a view,
-such as `responses = {404: None}`, and on the decorator of one route.
+such as `responses = {404: None}`, and on the decorator of one route. An
+example is a `POST` that only reads, such as a search: it never answers
+`409`.
+
+Restly reads the scope of a view when the view registers. A `default_scope`
+that Python imports later still filters the rows, but the `403` is then not
+in the spec. So import the clauses of a model in the module of its view.
 
 The view's {attr}`dependencies <fastapi_restly.views.View.dependencies>` also
 run on every route. A security dependency, such as an OAuth2 scheme, shows in

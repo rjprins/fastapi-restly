@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Views &#8212; FastAPI-Restly 0.14.0 documentation</title>
+    <title>Views &#8212; FastAPI-Restly 0.15.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=9e420a66"></script>
+    <script src="_static/documentation_options.js?v=ef97403f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14" />
+  <meta name="docsearch:version" content="0.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -873,8 +873,9 @@ it needs from its view without breaking the view’s dependencies.</p>
 <span id="declare-what-a-mixin-needs-from-its-view"></span><h3>Declare what a mixin needs from its view<a class="headerlink" href="#mixin-type-stubs" title="Link to this heading">#</a></h3>
 <p>A mixin is a class that you list before the view class in the bases, as in
 <code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">ProjectView(SoftDeleteMixin,</span> <span class="pre">fr.AsyncRestView)</span></code>. After the view class,
-Python would never call a method of the mixin that the view class also has,
-so Restly raises an error when Python defines the class. When its methods read
+a method or a setting of the mixin that the view class also has, such as
+<code class="docutils literal notranslate"><span class="pre">delete</span></code> or <code class="docutils literal notranslate"><span class="pre">scope</span></code>, would have no effect. So Restly raises an error when
+Python defines the class. When the methods of a mixin read
 attributes of the view, declare them for type checkers with an annotation
 without a value. Such an annotation adds nothing to the class, so it hides
 nothing:</p>

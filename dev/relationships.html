@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Relationships &#8212; FastAPI-Restly 0.14.0 documentation</title>
+    <title>Relationships &#8212; FastAPI-Restly 0.15.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=9e420a66"></script>
+    <script src="_static/documentation_options.js?v=ef97403f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.14" />
+  <meta name="docsearch:version" content="0.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -698,8 +698,12 @@ check a <code class="docutils literal notranslate"><span class="pre">MustExist</
 whole row back, as react-admin does, can save it, also when a scope hides
 the referenced row by now. Restly always checks an id that the row does
 not have yet, an id in a field that the response of the view does not
-show, such as a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field, an <code class="docutils literal notranslate"><span class="pre">IDRef</span></code>, an <code class="docutils literal notranslate"><span class="pre">IDSchema</span></code>, and the data
-of a <code class="docutils literal notranslate"><span class="pre">write_action</span></code>.</p></li>
+show, such as a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field or a field with <code class="docutils literal notranslate"><span class="pre">exclude=True</span></code>, an
+<code class="docutils literal notranslate"><span class="pre">IDRef</span></code>, an <code class="docutils literal notranslate"><span class="pre">IDSchema</span></code>, and the data of a <code class="docutils literal notranslate"><span class="pre">write_action</span></code>. Restly reads this
+from the response schema. So when your <code class="docutils literal notranslate"><span class="pre">to_single_response</span></code> hides the id of
+a row, a client can still find it out: the id that the row has answers 200,
+and another hidden id 404. To prevent this, leave the field out of the
+response schema, or use an <code class="docutils literal notranslate"><span class="pre">IDRef</span></code>.</p></li>
 <li><p>The check does not autoflush, so it never writes an object that your code
 is still building. So it also does not find a row that your code added
 and did not flush yet. Call <code class="docutils literal notranslate"><span class="pre">flush()</span></code> first for such a row.</p></li>
