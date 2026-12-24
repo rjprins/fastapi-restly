@@ -11,6 +11,7 @@ import inspect
 from typing import Any
 
 import pytest
+from fastapi import Depends
 
 import fastapi_restly as fr
 from fastapi_restly.exc import RestlyConfigurationError
@@ -187,8 +188,8 @@ def test_a_method_of_a_mixin_after_the_view_class_fails():
             pass
 
     assert str(caught.value) == (
-        "NoteView.to_single_response: the method of EnvelopeMixin is never "
-        "called, because EnvelopeMixin comes after RestView, which defines "
+        "NoteView.to_single_response: the to_single_response of EnvelopeMixin "
+        "has no effect, because EnvelopeMixin comes after RestView, which has "
         "to_single_response too. Put EnvelopeMixin before the view class in "
         "the bases of NoteView."
     )
@@ -209,7 +210,7 @@ def test_a_plain_mixin_after_the_view_class_fails(base):
 
     with pytest.raises(
         RestlyConfigurationError,
-        match=r"NoteView\.delete: the method of SoftDeleteMixin is never called",
+        match=r"NoteView\.delete: the delete of SoftDeleteMixin has no effect",
     ):
         _view_of(base, SoftDeleteMixin)
 
@@ -222,9 +223,34 @@ def test_a_route_of_a_mixin_after_the_view_class_fails():
 
     with pytest.raises(
         RestlyConfigurationError,
-        match=r"NoteView\.get_many_endpoint: the method of ExportMixin is never",
+        match=r"NoteView\.get_many_endpoint: the get_many_endpoint of ExportMixin",
     ):
         _view_of(fr.RestView, ExportMixin)
+
+
+@pytest.mark.parametrize("base", VIEWS)
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("scope", fr.clauses.UNSCOPED),
+        ("delete_endpoint", None),
+        ("exclude_filters", ("email",)),
+        ("tags", ["notes"]),
+    ],
+)
+def test_a_setting_of_a_mixin_after_the_view_class_fails(base, name, value):
+    """The view would use the setting of Restly: with ``scope``, it would show
+    every row."""
+    mixin = type("RulesMixin", (), {name: value})
+
+    with pytest.raises(
+        RestlyConfigurationError,
+        match=rf"NoteView\.{name}: the {name} of RulesMixin has no effect, because "
+        "RulesMixin comes after",
+    ):
+        _view_of(base, mixin)
+
+    assert getattr(_view_of(mixin, base), name) is value
 
 
 def test_the_check_names_the_mixin_of_a_base_view():
@@ -240,12 +266,45 @@ def test_the_check_names_the_mixin_of_a_base_view():
             pass
 
 
+@pytest.mark.parametrize(
+    ("react_admin", "rest_view"),
+    [(fr.ReactAdminView, fr.RestView), (fr.AsyncReactAdminView, fr.AsyncRestView)],
+)
+def test_a_react_admin_view_may_come_before_a_base_view_of_the_app(
+    react_admin, rest_view
+):
+    """The list of the react-admin view wins on purpose. What the react-admin
+    view does not have, such as ``authorize``, comes from the base view."""
+    is_async = rest_view is fr.AsyncRestView
+    method = _coroutine if is_async else _plain
+    app_view = type(
+        "AppView",
+        (rest_view,),
+        {
+            "to_list_response": method,
+            "authorize": method,
+            "pagination": fr.OffsetPagination(),
+            "before_include_view": classmethod(
+                lambda cls: super(app_view, cls).before_include_view()
+            ),
+        },
+    )
+
+    view = _view_of(react_admin, app_view)
+
+    assert view.to_list_response is react_admin.to_list_response
+    assert view.authorize is method
+
+
 @pytest.mark.parametrize("base", VIEWS)
 def test_other_names_of_a_mixin_after_the_view_class_are_allowed(base):
-    """A method that Restly does not have, a setting, and a private name."""
+    """A method and a setting that Restly does not have, a private name, and
+    the two settings that each class adds to."""
 
     class AuditMixin:
         audit_table = "audit"
+        dependencies = [Depends(_plain)]
+        responses = {418: {"description": "Teapot"}}
 
         def audit(self) -> None:
             return None
@@ -256,6 +315,27 @@ def test_other_names_of_a_mixin_after_the_view_class_are_allowed(base):
     view = _view_of(base, AuditMixin)
 
     assert view.audit is AuditMixin.audit
+
+
+def test_a_mixin_on_the_shared_base_may_be_for_an_async_view():
+    """``BaseRestView`` has the plain ``def`` of a sync view. A mixin of it is
+    no sync view yet, so only the view that uses it is checked."""
+
+    class AsyncEnvelopeMixin(fr.views.BaseRestView):
+        async def to_single_response(self, obj: Any) -> Any:
+            return {"data": obj}
+
+    class NoteView(AsyncEnvelopeMixin, fr.AsyncRestView):
+        pass
+
+    assert NoteView.to_single_response is AsyncEnvelopeMixin.to_single_response
+
+    with pytest.raises(
+        RestlyConfigurationError, match="a sync view calls it without await"
+    ):
+
+        class SyncView(AsyncEnvelopeMixin, fr.RestView):
+            pass
 
 
 def _view_of(*bases: type) -> type:

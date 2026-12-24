@@ -181,32 +181,43 @@ def _check_load_hooks(cls: type) -> None:
                 )
 
 
-def _check_unused_methods(cls: type) -> None:
-    """Refuse a method that Python never calls, because its class comes after
-    a view class of Restly that defines the same method.
+# Each class of the hierarchy adds to these settings, so they also work on a
+# class that comes after the view class.
+_ADDED_SETTINGS = ("dependencies", "responses")
 
-    ``class NoteView(fr.RestView, EnvelopeMixin)`` uses
-    ``RestView.to_single_response``. The override of the mixin does not run,
-    and Python says nothing.
+
+def _check_unused_names(cls: type) -> None:
+    """Refuse a method or a setting that has no effect, because its class
+    comes after ``RestView`` or ``AsyncRestView``, which has the same name.
+
+    ``class NoteView(fr.RestView, OwnerMixin)`` uses the ``scope`` of
+    ``RestView``, which shows every row, and Python says nothing. A class
+    between ``fr.ReactAdminView`` and ``RestView`` is a base view of the app:
+    there, the react-admin methods win on purpose.
     """
     first: dict[str, type] = {}
+    after_view = False
     for klass in cls.__mro__:
         is_restly = klass.__module__.startswith("fastapi_restly.")
-        for name, value in vars(klass).items():
-            if name.startswith("_") or not inspect.isfunction(
-                getattr(value, "__func__", value)
-            ):
-                continue
-            if is_restly:
+        names = [
+            name
+            for name in vars(klass)
+            if not name.startswith("_") and name not in _ADDED_SETTINGS
+        ]
+        if is_restly:
+            after_view |= klass.__name__ in ("RestView", "AsyncRestView")
+            for name in names:
                 first.setdefault(name, klass)
-            elif name in first:
-                raise RestlyConfigurationError(
-                    f"{cls.__name__}.{name}: the method of {klass.__name__} is "
-                    f"never called, because {klass.__name__} comes after "
-                    f"{first[name].__name__}, which defines {name} too. Put "
-                    f"{klass.__name__} before the view class in the bases of "
-                    f"{cls.__name__}."
-                )
+        elif after_view:
+            for name in names:
+                if name in first:
+                    raise RestlyConfigurationError(
+                        f"{cls.__name__}.{name}: the {name} of {klass.__name__} "
+                        f"has no effect, because {klass.__name__} comes after "
+                        f"{first[name].__name__}, which has {name} too. Put "
+                        f"{klass.__name__} before the view class in the bases "
+                        f"of {cls.__name__}."
+                    )
 
 
 def _check_method_kinds(cls: type) -> None:
@@ -223,6 +234,8 @@ def _check_method_kinds(cls: type) -> None:
     restly_view = next(
         klass for klass in cls.__mro__ if klass.__module__.startswith("fastapi_restly.")
     )
+    if restly_view.__name__ == "BaseRestView":
+        return  # a mixin; the check runs on the view that uses it
     for name, awaited in _method_kinds(restly_view).items():
         method = getattr(cls, name)
         if (
