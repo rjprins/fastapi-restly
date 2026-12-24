@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 import pydantic
 import pytest
-from fastapi import Depends, FastAPI, Path
+from fastapi import APIRouter, Depends, FastAPI, Path
 from fastapi.testclient import TestClient
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
@@ -385,6 +385,75 @@ def test_none_leaves_out_a_403_and_a_409(Gadget):
         ("/gadgets", "post"),
         ("/gadgets/{id}", "patch"),
     }
+
+
+class Problem(pydantic.BaseModel):
+    title: str
+
+
+_PROBLEM = {"model": Problem, "description": "A problem"}
+
+
+def _models(app: FastAPI, path: str, method: str) -> dict[str, str | None]:
+    """``{status: name of the model}`` of a route, without the success."""
+    responses = app.openapi()["paths"][path][method]["responses"]
+    return {
+        status: response.get("content", {})
+        .get("application/json", {})
+        .get("schema", {})
+        .get("$ref", "")
+        .rpartition("/")[2]
+        for status, response in responses.items()
+        if not status.startswith("2")
+    }
+
+
+@pytest.mark.parametrize("on_router", [False, True])
+def test_the_error_model_of_the_app_or_the_router_stays(Gadget, on_router):
+    """Restly's own responses have no body. They do not replace the error
+    model that the app or the router documents for the same status."""
+
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        scope = fr.where_clause(Gadget.name != "hidden")
+
+    responses = {403: _PROBLEM, 404: _PROBLEM, "409": _PROBLEM}
+    if on_router:
+        app = FastAPI()
+        router = APIRouter(responses=responses)
+        fr.include_view(router, GadgetView)
+        app.include_router(router)
+    else:
+        app = FastAPI(responses=responses)
+        fr.include_view(app, GadgetView)
+
+    models = _models(app, "/gadgets/{id}", "patch")
+
+    assert (models["403"], models["404"], models["409"]) == ("Problem",) * 3
+
+
+@pytest.mark.parametrize("status", ["4XX", "default"])
+def test_a_model_for_all_errors_leaves_out_the_own_responses(Gadget, status):
+    """A single status wins over a range, so a client that is generated from
+    the spec would get no error model for a 409. FastAPI leaves out its own
+    422 for the same reason."""
+
+    class GadgetView(fr.RestView):
+        prefix = "/gadgets"
+        model = Gadget
+        schema = GadgetSchema
+        scope = fr.where_clause(Gadget.name != "hidden")
+        responses = {status: _PROBLEM}
+
+    app = FastAPI()
+    fr.include_view(app, GadgetView)
+
+    models = _models(app, "/gadgets/{id}", "patch")
+
+    assert not {"403", "404", "409"} & set(models)
+    assert "Problem" in models.values()
 
 
 def test_a_status_set_to_none_on_a_view_is_left_out(Gadget):

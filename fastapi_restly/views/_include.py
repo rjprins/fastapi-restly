@@ -185,7 +185,9 @@ def _init_view_cls_and_add_to_router(
             )
         return
     _prepare_view_class(view_cls)
-    api_router = _init_api_router(view_cls, tagged=bool(holder.tags))
+    api_router = _init_api_router(
+        view_cls, tagged=bool(holder.tags), parent_responses=holder.responses
+    )
     # Only an app builds a spec. fr.configure(app) covers views on an APIRouter.
     if isinstance(parent_router, fastapi.FastAPI):
         _ensure_patched(parent_router)
@@ -913,9 +915,14 @@ def _reject_markers_in_fields(where: str, annotations: Iterable[Any]) -> None:
             )
 
 
-def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIRouter:
+def _init_api_router(
+    view_cls: type[View],
+    tagged: bool = False,
+    parent_responses: Mapping[Any, Any] | None = None,
+) -> fastapi.APIRouter:
     """The router of the view. ``tagged`` is true when the router that the
-    view goes on has tags of its own."""
+    view goes on has tags of its own, and ``parent_responses`` are the
+    responses that it documents."""
     # Also for a plain View, which _check_renamed_names does not see.
     _check_removed_settings(view_cls)
     # Each level of the class hierarchy adds to these, base first: a subclass
@@ -984,15 +991,14 @@ def _init_api_router(view_cls: type[View], tagged: bool = False) -> fastapi.APIR
                 ),
             }
         route_kwargs = {**defaults, **route_kwargs}
-        route_kwargs["responses"] = _merged_responses(
-            (
-                _own_responses(view_cls, name, prefix, path, endpoint, route_kwargs)
-                if is_rest_view
-                else {}
-            ),
-            responses,
-            route_kwargs.get("responses") or {},
-        )
+        route_responses = route_kwargs.get("responses") or {}
+        own: dict[int | str, dict[str, Any]] = {}
+        if is_rest_view:
+            own = _without_documented(
+                _own_responses(view_cls, name, prefix, path, endpoint, route_kwargs),
+                (*(parent_responses or ()), *responses, *route_responses),
+            )
+        route_kwargs["responses"] = _merged_responses(own, responses, route_responses)
         if is_rest_view:
             endpoint, route_kwargs = _with_view_response(
                 view_cls, endpoint, route_kwargs
@@ -1063,6 +1069,21 @@ def _own_responses(
     if methods & _WRITE_METHODS:
         own[409] = {"description": "Conflict"}
     return own
+
+
+def _without_documented(
+    own: Mapping[int | str, dict[str, Any]], documented: Iterable[Any]
+) -> dict[int | str, dict[str, Any]]:
+    """The responses ``own`` of Restly without the ones that the user
+    documents: on the view, on the route or on the router that the view goes
+    on, for the status itself or for all errors, as ``"4XX"`` or
+    ``"default"``. Else a response without a body would take the place of the
+    error model of the app. FastAPI treats its own 422 in the same way."""
+    # str() of an http.HTTPStatus is its number
+    statuses = {str(status) for status in documented}
+    if statuses & {"4XX", "default"}:
+        return {}
+    return {status: own[status] for status in own if str(status) not in statuses}
 
 
 _CRUD_ROUTE_METADATA = {
