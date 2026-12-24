@@ -153,14 +153,14 @@ class ProjectView(TrashView[Project]):
         """Archive a project (prevents new task creation).
 
         Loads through ``get_one``; ``write_action(self.Action.ARCHIVE)`` gates the
-        action and commits the status change. The status changes, so
-        ``before_action_commit`` writes a ``project.status_changed`` event.
+        action and commits the status change. The check of the status is
+        inside the block, so it runs after ``authorize``. The status changes,
+        so ``before_action_commit`` writes a ``project.status_changed`` event.
         """
         project = await self.get_one(id)
-        if project.status == ProjectStatus.ARCHIVED:
-            raise HTTPException(status_code=400, detail="Project is already archived")
-
         async with self.write_action(self.Action.ARCHIVE, obj=project):
+            if project.status == ProjectStatus.ARCHIVED:
+                raise HTTPException(400, "Project is already archived")
             project.status = ProjectStatus.ARCHIVED
         return project
 

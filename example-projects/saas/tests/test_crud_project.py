@@ -1,7 +1,10 @@
 """CRUD tests for projects, including lifecycle, clone, and nested routes."""
 
 import pytest
+from app.projects.views import ProjectView
 from app.users.roles import UserRole
+
+import fastapi_restly as fr
 
 
 class TestProjectCRUD:
@@ -324,6 +327,19 @@ class TestProjectLifecycle:
         )
         error = response.json()
         assert "already archived" in error["detail"]
+
+    def test_archive_asks_authorize_before_it_checks_the_status(
+        self, client, monkeypatch
+    ):
+        """A refused caller gets the 403, not the status of the project."""
+        project_id = client.post("/projects", json={"name": "Archived"}).json()["id"]
+        client.post(f"/projects/{project_id}/archive")
+
+        async def refuse(self, action, obj=None, data=None):
+            raise fr.exc.Forbidden("No")
+
+        monkeypatch.setattr(ProjectView, "authorize", refuse)
+        client.post(f"/projects/{project_id}/archive", assert_status_code=403)
 
     def test_create_task_in_archived_project_fails(self, client):
         """Test that creating a task in an archived project fails."""

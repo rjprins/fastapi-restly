@@ -192,7 +192,11 @@ class TaskView(TrashView[Task]):
     async def _transition_task(
         self, id: int, source_status: TaskStatus, target_status: TaskStatus, action: str
     ) -> Task:
-        """Run a status transition through a named write action."""
+        """Run a status transition through a named write action.
+
+        The check of the current status is inside the block, so it runs after
+        ``authorize``.
+        """
         if target_status not in VALID_TRANSITIONS.get(source_status, []):
             raise RuntimeError(
                 f"Invalid task transition definition: {source_status.value} -> {target_status.value}"
@@ -200,16 +204,15 @@ class TaskView(TrashView[Task]):
 
         # Scoped load + 404; ``write_action`` below gates the action.
         task = await self.get_one(id)
-        if task.status != source_status:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Cannot {action} task with status '{task.status.value}'. "
-                    f"Must be '{source_status.value}'."
-                ),
-            )
-
         async with self.write_action(action, obj=task):
+            if task.status != source_status:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"Cannot {action} task with status '{task.status.value}'. "
+                        f"Must be '{source_status.value}'."
+                    ),
+                )
             task.status = target_status
             task.version += 1
         return task

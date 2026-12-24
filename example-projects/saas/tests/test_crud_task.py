@@ -1,5 +1,10 @@
 """CRUD tests for the Task model — basic CRUD, polymorphism, bulk ops, soft-delete, optimistic locking, computed fields, and workflow."""
 
+import pytest
+from app.tasks.views import TaskView
+
+import fastapi_restly as fr
+
 
 class TestTaskCRUD:
     """Test Task CRUD operations."""
@@ -777,3 +782,19 @@ class TestTaskWorkflow:
         response = client.post(f"/tasks/{task_id}/reopen", assert_status_code=400)
         error = response.json()
         assert "todo" in error["detail"]
+
+    @pytest.mark.parametrize("action", ["complete", "reopen"])
+    def test_a_transition_asks_authorize_before_it_checks_the_status(
+        self, client, monkeypatch, action
+    ):
+        """A refused caller gets the 403, not the status of the task."""
+        project_id = client.post("/projects", json={"name": "Refused"}).json()["id"]
+        task_id = client.post(
+            "/tasks", json={"title": "Still todo", "project_id": project_id}
+        ).json()["id"]
+
+        async def refuse(self, action, obj=None, data=None):
+            raise fr.exc.Forbidden("No")
+
+        monkeypatch.setattr(TaskView, "authorize", refuse)
+        client.post(f"/tasks/{task_id}/{action}", assert_status_code=403)
