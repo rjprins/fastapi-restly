@@ -173,7 +173,7 @@ rows exist, so a hidden row gives 404.
 - [Request Context](context.md): bind the current user in a
   dependency, a script or a test.
 - [Authorization](authorization.md): allow or refuse each action, for each
-  caller.
+  caller, and decide who may set a field.
 - [Query Clauses](clauses.md): name a query rule once, then reuse and
   combine it.
 - [Scopes](scopes.md): hide rows from every read, keep a create or an update

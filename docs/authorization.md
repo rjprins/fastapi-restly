@@ -81,42 +81,93 @@ exceptions that Restly provides.
 :::{admonition} Details
 :class: details
 
-A rule can also read the request body in `data`. On an update,
-`data.model_fields_set` names the fields that the client sent. This view gets
-the caller from a class attribute dependency, which works as well as
-`Current`:
+A rule that needs the database can query `self.session`. In the SaaS example,
+a member may change the labels of a task only when the task is assigned to
+them
+([`app/labels/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/labels/views.py)).
+:::
+
+(authorize-field)=
+## Decide who may set a field
+
+A rule can be about one field of the request body. `authorize` gets the
+validated body as `data`, and `data.model_fields_set` names the fields that
+the client sent. In this view, HR and admins may change users. But only HR
+sets a salary, and only HR gives or takes away the HR role:
 
 ```python
 from typing import Annotated
 from fastapi import Depends
 
 
+class UserSchema(fr.IDSchema):
+    name: str
+    role: str
+    salary: fr.WriteOnly[int | None] = None
+
+
 @fr.include_view(app)
-class InvoiceView(fr.AsyncRestView):
-    prefix = "/invoices"
-    model = Invoice
-    schema = InvoiceSchema
+class UserView(fr.AsyncRestView):
+    prefix = "/users"
+    model = User
+    schema = UserSchema
     current_user: Annotated[User, Depends(get_current_user)]
 
     async def authorize(self, action, obj=None, data=None):
         if action in (fr.Action.GET_MANY, fr.Action.GET_ONE):
             return
-        if not self.current_user.is_staff:
-            raise fr.exc.Forbidden("Only staff can change invoices")
-        if action == fr.Action.UPDATE and "amount" in data.model_fields_set:
-            if not self.current_user.is_manager:
-                raise fr.exc.Forbidden("Only a manager can change the amount")
+        if self.current_user.role == "hr":
+            return
+        if self.current_user.role != "admin":
+            raise fr.exc.Forbidden("Only HR and admins can change a user")
+
+        # From here on, the caller is an admin.
+        sent = data.model_fields_set if data is not None else set()
+        if "salary" in sent:
+            raise fr.exc.Forbidden("Only HR can set a salary")
+        old_role = obj.role if obj is not None else None
+        new_role = data.role if "role" in sent else old_role
+        if new_role != old_role and "hr" in (old_role, new_role):
+            raise fr.exc.Forbidden("Only HR can give or take away the HR role")
 ```
 
-[Declare dependencies as class attributes](#dependency-injection-on-class-attributes)
-explains `current_user`. The SaaS example has rules like these for the role and
-the salary of a user
+The two fields need different rules, because an admin can read the role but
+not the salary:
+
+- **A field that the caller can read:** let an unchanged value pass. A form
+  often sends all its fields back, also the ones that nobody changed. So
+  compare the new value with the one in `obj`, as the rule about `role` does.
+  Without this, an admin who corrects the name of an HR user in such a form
+  gets a 403.
+- **A field that the caller cannot read:** refuse it whenever the client
+  sends it, also when the value is the same. `salary` is `WriteOnly`, so no
+  response shows it. If the same value passed, an admin could find a salary
+  by guessing: a wrong value gets a 403, and the right one a 200. This rule
+  does not break a form, because a form cannot send back a salary that it
+  never got.
+
+A rule about a role often needs both the old and the new value. If this rule
+read only the new role, an admin could take the HR role away from a user. If
+it read only the old role, an admin could give the HR role to anyone.
+
+The SaaS example has rules like these for the role and the salary of a user,
+in `UserView.authorize`
 ([`app/users/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/users/views.py)).
 
-A rule that needs the database can query `self.session`. In the SaaS example,
-a member may change the labels of a task only when the task is assigned to
-them
-([`app/labels/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/labels/views.py)).
+:::{admonition} Details
+:class: details
+
+`data` is `None` on a delete, and `obj` is `None` on a create. That is why the
+example checks both before it reads them.
+
+`current_user` is a dependency that the view declares as a class attribute;
+see
+[Declare dependencies as class attributes](#dependency-injection-on-class-attributes).
+`Current` works as well here.
+
+A field that no client may set needs no rule in `authorize`. Mark it
+`ReadOnly`; see
+[Hide a field from requests or from responses](#readonly-and-writeonly).
 :::
 
 (action-names)=
@@ -204,7 +255,9 @@ A custom route reaches `authorize` in one of these ways:
   calls `authorize("publish", obj=post, data=None)`. For a new object, such as the
   copy that a clone route creates, `authorize` gets `obj=None`, as on
   `POST /`; pass the request as `data=`, so a create rule sees what is
-  created. If `authorize` raises, the block does not run.
+  created. If `authorize` raises, the block does not run. But a check before
+  the block has then already run, so
+  [put a check that reads the row inside the block](#check-inside-the-block).
 - A handler that the route calls authorizes its CRUD action, also under
   another path. `handle_update(...)` calls `authorize("update", ...)`, and
   {meth}`handle_get_one <fastapi_restly.views.RestView.handle_get_one>` calls

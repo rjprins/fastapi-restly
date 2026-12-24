@@ -320,7 +320,8 @@ Each kind of rule has one place:
 
 Whether the caller may run the action at all is not validation. It is a
 policy, and it goes in
-[`authorize`](#authorize-gate), which answers with 403.
+[`authorize`](#authorize-gate), which answers with 403. A rule about
+[who may set a field](#authorize-field) goes there too.
 
 ### Value validation
 

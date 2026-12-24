@@ -46,6 +46,7 @@ code than an override, and they also hold for the other routes.
 | Check one value | [A validator](#validation) |
 | Keep a new row in the scope | [`scope`](#write-scope-check) |
 | Who may create | [`authorize`](#authorize-gate) |
+| Who may set one field | [`authorize`](#authorize-field) |
 | A value that every write sets | [A column default](#write-path-values) |
 | What the create does | [`create`](#create-method) |
 | Work before the commit | [`before_action_commit`](#transaction-hooks) |
