@@ -70,6 +70,8 @@ from ..objects import _async_refresh_saved, _refresh_saved
 from ..schemas._base import (
     _async_check_body_references,
     _check_body_references,
+    _excluded_if,
+    _hides_value,
     _remember_checked_references,
 )
 
@@ -549,9 +551,14 @@ def _shown_fields(host: Any) -> frozenset[str]:
 
     An update skips the check of a ``MustExist`` id that the row already has
     only in these fields. In another field, the skip would confirm an id that
-    the client cannot read.
+    the client cannot read. A field with ``exclude=True`` is in the schema,
+    but no response shows it.
     """
-    return frozenset(type(host).response_schema.model_fields)
+    return frozenset(
+        name
+        for name, field in type(host).response_schema.model_fields.items()
+        if not _hides_value(field) and not _excluded_if(field)
+    )
 
 
 @contextlib.asynccontextmanager

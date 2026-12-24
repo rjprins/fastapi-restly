@@ -15,6 +15,7 @@ import asyncio
 from typing import get_args
 from uuid import UUID, uuid4
 
+import pydantic
 import pytest
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import JSON, ForeignKey, Uuid, event
@@ -271,10 +272,17 @@ def test_an_update_skips_an_id_that_the_row_already_has():
         ("post_ids", 2, True),
         ("post_ids", 3, True),
     ]
-    assert _ref_exists_fields(same, pin) == {Post: [("post_ids", 3, True)]}
-    assert _ref_exists_fields(other, pin) == {Post: [("post_id", 2, False)]}
-    assert [reference.id for reference in _body_references(same, pin)] == [3]
-    assert [reference.id for reference in _body_references(same)] == [1, 2, 3]
+
+    def checked(data, stored=None, shown=()) -> list[int]:
+        references = _body_references(data, stored, shown)
+        return sorted(ref.id for ref in references if not ref.kept)
+
+    assert checked(same, pin, {"post_id", "post_ids"}) == [3]
+    assert checked(other, pin, {"post_id", "post_ids"}) == [2]
+    # only in a field that the response shows, and only with the row
+    assert checked(same, pin, {"post_id"}) == [2, 3]
+    assert checked(same, pin) == [1, 2, 3]
+    assert checked(same) == [1, 2, 3]
 
 
 def _restrict_to_tenant(model, tenant: int):
@@ -724,3 +732,103 @@ def test_update_checks_an_id_that_the_response_does_not_show(base, request):
     client.patch("/tickets/1", json={"backup_id": 2}, assert_status_code=404)
     # the response shows agent_id, so the client may send it back
     client.patch("/tickets/1", json={"title": "b", "agent_id": 1})
+
+
+@pytest.mark.parametrize("base", [fr.RestView, fr.AsyncRestView])
+def test_no_route_confirms_a_stored_id_that_the_client_cannot_read(base, request):
+    """A field with ``exclude=True`` is in the response schema, but no response
+    shows it. And code that saves with ``self.update`` or with
+    ``fr.objects.update_object`` does not say which fields the response
+    shows. In both, each id is checked, also the stored one."""
+
+    class Agent(fr.IDMixin, SharedBase):
+        active: Mapped[bool]
+
+    class AgentClauses(fr.ClauseNamespace):
+        model = Agent
+        default_scope = fr.where_clause(Agent.active.is_(True))
+
+    class Ticket(fr.IDMixin, SharedBase):
+        title: Mapped[str]
+        agent_id: Mapped[int] = mapped_column(ForeignKey(Agent.id))
+
+    class TicketSchema(fr.IDSchema):
+        title: str
+        agent_id: fr.MustExist[int, Agent] = pydantic.Field(exclude=True)
+
+    class Assign(fr.BaseSchema):
+        agent_id: fr.MustExist[int, Agent]
+
+    class Action(fr.Action):
+        ASSIGN = "assign"
+
+    if base is fr.RestView:
+        engine, _ = request.getfixturevalue("sync_db")
+
+        @fr.post("/{id}/assign", status_code=204)
+        def assign(self, id: int, data: Assign) -> None:
+            ticket = self.get_one(id)
+            with self.write_action(Action.ASSIGN, obj=ticket):
+                self.update(ticket, data)
+
+        @fr.post("/{id}/assign-directly", status_code=204)
+        def assign_directly(self, id: int, data: Assign) -> None:
+            fr.objects.update_object(self.session, self.get_one(id), data)
+            self.session.commit()
+
+    else:
+        request.getfixturevalue("restly_client")
+        engine = None
+
+        @fr.post("/{id}/assign", status_code=204)
+        async def assign(self, id: int, data: Assign) -> None:
+            ticket = await self.get_one(id)
+            async with self.write_action(Action.ASSIGN, obj=ticket):
+                await self.update(ticket, data)
+
+        @fr.post("/{id}/assign-directly", status_code=204)
+        async def assign_directly(self, id: int, data: Assign) -> None:
+            ticket = await self.get_one(id)
+            await fr.objects.async_update_object(self.session, ticket, data)
+            await self.session.commit()
+
+    app = FastAPI()
+    fr.include_view(app)(
+        type(
+            "TicketView",
+            (base,),
+            {
+                "prefix": "/tickets",
+                "model": Ticket,
+                "schema": TicketSchema,
+                "Action": Action,
+                "assign": assign,
+                "assign_directly": assign_directly,
+            },
+        )
+    )
+
+    @fr.include_view(app)
+    class AgentView(base):
+        prefix = "/agents"
+        model = Agent
+        schema = fr.schemas.ALL_COLUMNS
+        scope = fr.clauses.UNSCOPED
+
+    if engine is None:
+        create_tables()
+    else:
+        SharedBase.metadata.create_all(engine)
+    client = RestlyTestClient(app)
+    for _ in range(3):
+        client.post("/agents/", json={"active": True})
+    ticket = client.post("/tickets/", json={"title": "a", "agent_id": 2}).json()
+    assert "agent_id" not in ticket
+    for agent_id in (1, 2, 3):
+        client.patch(f"/agents/{agent_id}", json={"active": False})
+
+    for agent_id in (1, 2, 3):
+        body = {"agent_id": agent_id}
+        client.patch("/tickets/1", json=body, assert_status_code=404)
+        client.post("/tickets/1/assign", json=body, assert_status_code=404)
+        client.post("/tickets/1/assign-directly", json=body, assert_status_code=404)

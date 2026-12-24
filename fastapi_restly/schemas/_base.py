@@ -774,6 +774,8 @@ class _BodyReference:
     row: bool
     #: One id of a list of references, such as ``tags: list[IDRef[Tag]]``.
     listed: bool = False
+    #: The row already has this id, so the check runs no query for it.
+    kept: bool = False
 
 
 def _stored_value(stored: Any, name: str) -> Any:
@@ -781,22 +783,6 @@ def _stored_value(stored: Any, name: str) -> Any:
     or ``_NO_ROW``. It starts no load."""
     state = sa_inspect(stored, raiseerr=False) if stored is not None else None
     return getattr(state, "dict", {}).get(name, _NO_ROW)
-
-
-def _compared_row(
-    stored: Any, name: str, field_info: FieldInfo, shown: Collection[str] | None
-) -> Any:
-    """The row ``stored`` when an update may skip the ``MustExist`` field
-    ``name``, else ``None``.
-
-    The skip confirms an id that the row has. So a field that the client
-    cannot read is always checked: a ``WriteOnly`` field, and with ``shown``,
-    the names of the fields that the response shows, a field that is not in
-    it.
-    """
-    if _is_writeonly(field_info) or (shown is not None and name not in shown):
-        return None
-    return stored
 
 
 def _keeps_stored_id(stored: Any, name: str, id_: Any, listed: bool = False) -> bool:
@@ -815,16 +801,18 @@ def _keeps_stored_id(stored: Any, name: str, id_: Any, listed: bool = False) -> 
 
 
 def _body_references(
-    data: Any, stored: Any = None, shown: Collection[str] | None = None
+    data: Any, stored: Any = None, shown: Collection[str] = ()
 ) -> list[_BodyReference]:
     """Every reference in ``data``, in the order of the fields.
 
     ``data`` is a schema object, or a list, tuple or dict of them. The walk
     goes into the fields that hold other schema objects, so a reference in
     an order line is found too. It reads only the fields that were set, and
-    skips ``None``. With ``stored``, the row that an update changes, it also
-    skips a ``MustExist`` id of ``data`` that the row already has; see
-    :func:`_keeps_stored_id` and, for ``shown``, :func:`_compared_row`.
+    skips ``None``. With ``stored``, the row that an update changes, it marks
+    a ``MustExist`` id of ``data`` that the row already has as ``kept``; see
+    :func:`_keeps_stored_id`. It does so only for the fields in ``shown``, the
+    ones that the response shows: in another field, a check that passes would
+    confirm an id that the client cannot read.
     """
     references: list[_BodyReference] = []
     seen: set[int] = set()
@@ -850,7 +838,7 @@ def _collect_model_references(
     references: list[_BodyReference],
     seen: set[int],
     stored: Any = None,
-    shown: Collection[str] | None = None,
+    shown: Collection[str] = (),
 ) -> None:
     if id(obj) in seen:
         return
@@ -871,16 +859,24 @@ def _collect_model_references(
         here = f"{path}.{public_name}" if path else public_name
         marker = _ref_exists_marker(field_info)
         listed = _listed_ref_exists_marker(field_info) if marker is None else None
-        row = _compared_row(stored, name, field_info, shown)
+        row = stored if name in shown else None
         if marker is not None:
-            if not _keeps_stored_id(row, name, value):
-                references.append(_BodyReference(here, marker.model, value, row=False))
+            kept = _keeps_stored_id(row, name, value)
+            references.append(
+                _BodyReference(here, marker.model, value, row=False, kept=kept)
+            )
         elif listed is not None:
             references.extend(
-                _BodyReference(here, listed.model, item, row=False, listed=True)
+                _BodyReference(
+                    here,
+                    listed.model,
+                    item,
+                    row=False,
+                    listed=True,
+                    kept=_keeps_stored_id(row, name, item, listed=True),
+                )
                 for item in value
                 if item is not None
-                and not _keeps_stored_id(row, name, item, listed=True)
             )
         else:
             _collect_value_references(value, here, references, seen)
@@ -923,6 +919,8 @@ def _reference_lookups(
     whether a reference to it needs the rows."""
     lookups: dict[type[Any], tuple[dict[Any, None], bool]] = {}
     for reference in references:
+        if reference.kept:
+            continue
         ids, rows = lookups.get(reference.model, ({}, False))
         ids[reference.id] = None
         lookups[reference.model] = (ids, rows or reference.row)
@@ -994,7 +992,7 @@ def _raise_for_missing_references(
     missing: dict[str, dict[Any, None]] = {}
     listed: set[str] = set()
     for reference in references:
-        if (reference.model, reference.id) in found:
+        if reference.kept or (reference.model, reference.id) in found:
             continue
         missing.setdefault(reference.path, {})[reference.id] = None
         if reference.listed:
@@ -1004,14 +1002,19 @@ def _raise_for_missing_references(
         raise NotFound(f"Id not found for {path}: {shown}")
 
 
-def _check_body_references(
-    session: SA_Session,
-    data: Any,
-    stored: Any = None,
-    shown: Collection[str] | None = None,
+def _kept_references(
+    references: list[_BodyReference],
 ) -> dict[tuple[type[Any], Any], Any]:
-    """Check every reference in ``data``, and return what was found as
-    ``{(model, id): row}``.
+    """The ids that the row already has, as checked: the builder reads them
+    from the record of the write action, and does not check them again."""
+    return {(ref.model, ref.id): _NO_ROW for ref in references if ref.kept}
+
+
+def _check_body_references(
+    session: SA_Session, data: Any, stored: Any = None, shown: Collection[str] = ()
+) -> dict[tuple[type[Any], Any], Any]:
+    """Check every reference in ``data``, and return what the write action may
+    use without a new check, as ``{(model, id): row}``.
 
     One query per referenced model (in chunks for a long list). A reference
     to a row that the model's ``default_scope`` or the session hides is a
@@ -1029,14 +1032,11 @@ def _check_body_references(
                 results = session.scalars(stmt).unique()
                 found.update(_found_references(model, ids, rows, key, results))
     _raise_for_missing_references(references, found)
-    return found
+    return {**_kept_references(references), **found}
 
 
 async def _async_check_body_references(
-    session: SA_AsyncSession,
-    data: Any,
-    stored: Any = None,
-    shown: Collection[str] | None = None,
+    session: SA_AsyncSession, data: Any, stored: Any = None, shown: Collection[str] = ()
 ) -> dict[tuple[type[Any], Any], Any]:
     """Async twin of :func:`_check_body_references`."""
     references = _body_references(data, stored, shown)
@@ -1048,7 +1048,7 @@ async def _async_check_body_references(
                 results = (await session.scalars(stmt)).unique()
                 found.update(_found_references(model, ids, rows, key, results))
     _raise_for_missing_references(references, found)
-    return found
+    return {**_kept_references(references), **found}
 
 
 def _id_schema_fields(
@@ -1277,13 +1277,12 @@ def _listed_ref_exists_marker(field_info: FieldInfo) -> RefExists | None:
 
 
 def _ref_exists_fields(
-    schema_obj: pydantic.BaseModel, stored: Any = None
+    schema_obj: pydantic.BaseModel,
 ) -> dict[type[Any], list[tuple[str, Any, bool]]]:
     """``{model: [(label, id, listed), ...]}`` for the ``MustExist``
     fields that the client sent with a value other than ``None``. ``label`` is
     the name that the client sends. A list of ids gives one entry for each
-    id, with ``listed`` set. An id that the row ``stored`` already has is
-    left out; see :func:`_keeps_stored_id`."""
+    id, with ``listed`` set."""
     by_target: dict[type[Any], list[tuple[str, Any, bool]]] = {}
     model_fields = type(schema_obj).model_fields
     for field_name in schema_obj.model_fields_set:
@@ -1294,33 +1293,26 @@ def _ref_exists_fields(
         if value is None:
             continue
         label = _client_name(field_name, field_info)
-        row = _compared_row(stored, field_name, field_info, None)
         marker = _ref_exists_marker(field_info)
         if marker is not None:
-            if not _keeps_stored_id(row, field_name, value):
-                by_target.setdefault(marker.model, []).append((label, value, False))
+            by_target.setdefault(marker.model, []).append((label, value, False))
             continue
         listed = _listed_ref_exists_marker(field_info)
         if listed is not None:
             by_target.setdefault(listed.model, []).extend(
-                (label, item, True)
-                for item in value
-                if item is not None
-                and not _keeps_stored_id(row, field_name, item, listed=True)
+                (label, item, True) for item in value if item is not None
             )
     return by_target
 
 
 def _unchecked_ref_exists_fields(
-    session: SA_Session | SA_AsyncSession,
-    schema_obj: pydantic.BaseModel,
-    stored: Any = None,
+    session: SA_Session | SA_AsyncSession, schema_obj: pydantic.BaseModel
 ) -> dict[type[Any], list[tuple[str, Any, bool]]]:
     """:func:`_ref_exists_fields` without the ids that the running write
     action has checked."""
     checked = _checked_references(session)
     unchecked: dict[type[Any], list[tuple[str, Any, bool]]] = {}
-    for model, items in _ref_exists_fields(schema_obj, stored).items():
+    for model, items in _ref_exists_fields(schema_obj).items():
         items = [item for item in items if (model, item[1]) not in checked]
         if items:
             unchecked[model] = items
@@ -1345,19 +1337,15 @@ def _raise_for_missing_refs(
         raise NotFound(f"Id not found for {field_name}: {shown}")
 
 
-def _check_ref_exists(
-    session: SA_Session, schema_obj: pydantic.BaseModel, stored: Any = None
-) -> None:
+def _check_ref_exists(session: SA_Session, schema_obj: pydantic.BaseModel) -> None:
     """Check that every ``MustExist`` id of ``schema_obj`` exists (sync).
 
     One ``SELECT pk WHERE pk IN (...)`` per referenced model (no N+1); raises
     ``NotFound`` (404) naming the field and id on a miss. The model's
     ``default_scope`` applies, so a row the scope hides is a miss. Inside a
     write action, an id that the action already checked is not queried again.
-    ``stored`` is the row that an update changes: an id that it already has
-    is not checked.
     """
-    unchecked = _unchecked_ref_exists_fields(session, schema_obj, stored)
+    unchecked = _unchecked_ref_exists_fields(session, schema_obj)
     for model, items in unchecked.items():
         ids = list(dict.fromkeys(value for _, value, _ in items))
         found: set[Any] = set()
@@ -1367,10 +1355,10 @@ def _check_ref_exists(
 
 
 async def _async_check_ref_exists(
-    session: SA_AsyncSession, schema_obj: pydantic.BaseModel, stored: Any = None
+    session: SA_AsyncSession, schema_obj: pydantic.BaseModel
 ) -> None:
     """Async twin of :func:`_check_ref_exists`."""
-    unchecked = _unchecked_ref_exists_fields(session, schema_obj, stored)
+    unchecked = _unchecked_ref_exists_fields(session, schema_obj)
     for model, items in unchecked.items():
         ids = list(dict.fromkeys(value for _, value, _ in items))
         found: set[Any] = set()
