@@ -1345,10 +1345,12 @@ generates for the subclass is not a change of its own, so it does not replace
 a class that the base declares.
 
 :::{warning}
-Set `schema = fr.schemas.ALL_COLUMNS` on the class that sets `model`. On a
-subclass of that view, it is a new `schema`. So it replaces a
-`response_schema` that the base view declares with one that has every column,
-also a column that the base view hides.
+Set `schema` on the class that sets `model`, also when it is
+`fr.schemas.ALL_COLUMNS`. On a subclass of that view, it is a new `schema`. So
+it replaces the `response_schema`, the `create_schema` and the `update_schema`
+that the base view declares. A client can then read a column that the base
+view hides, or write one that the base view protects, such as the role of a
+user.
 :::
 
 The list params are also built from `pagination`, the list settings such as

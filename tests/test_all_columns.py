@@ -92,8 +92,8 @@ def test_a_view_without_a_schema_fails_when_it_registers(api):
 
 
 def test_the_error_names_the_class_that_sets_the_model(api):
-    """On a subclass, ``ALL_COLUMNS`` would replace the narrow response schema
-    of the base view. On the class that sets ``model``, that schema stays."""
+    """On a subclass, ``schema`` would replace the narrow response schema of
+    the base view. On the class that sets ``model``, that schema stays."""
 
     class Account(fr.IDMixin, SharedBase):
         email: Mapped[str]
@@ -113,9 +113,11 @@ def test_the_error_names_the_class_that_sets_the_model(api):
         fr.include_view(FastAPI(), AccountView)
 
     message = str(caught.value)
-    assert (
-        "set `schema = fr.schemas.ALL_COLUMNS` on AccountBase, which sets the model,"
-    ) in message
+    assert message.startswith(
+        "AccountView has no schema. Set `schema` on AccountBase, which sets the "
+        "model, to a Pydantic class with the fields of the resource. Or set "
+        "`schema = fr.schemas.ALL_COLUMNS` there, and Restly generates"
+    )
     # the view has its own response schema, so a client reads no other column
     assert "can read" not in message
     assert message.endswith("a client can write: email, hashed_password.")
@@ -185,6 +187,46 @@ def test_a_view_with_every_other_schema_still_names_its_main_schema(api):
         "NoteView has no schema. Set `schema` to the Pydantic class that names "
         "the resource, such as the response schema of the view."
     )
+
+
+def test_the_error_keeps_the_write_schemas_of_a_base_view(api, request):
+    """The base view sets the schema of each role. On a subclass, ``schema``
+    would replace them, and a client could then write ``role``. So the error
+    names the base view, and there the write schemas stay."""
+
+    class Account(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        role: Mapped[str] = mapped_column(default="member")
+
+    class AccountPublic(fr.IDSchema):
+        name: str
+        role: str
+
+    class AccountIn(fr.BaseSchema):
+        name: str
+
+    class AccountBase(api.view_base):
+        model = Account
+        response_schema = AccountPublic
+        create_schema = AccountIn
+        update_schema = AccountIn
+
+    class AccountView(AccountBase):
+        prefix = "/accounts"
+
+    with pytest.raises(RestlyConfigurationError) as caught:
+        fr.include_view(FastAPI(), AccountView)
+
+    assert str(caught.value) == (
+        "AccountView has no schema. Set `schema` on AccountBase, which sets the "
+        "model, to the Pydantic class that names the resource, such as the "
+        "response schema of the view."
+    )
+
+    AccountBase.schema = AccountPublic
+    fr.include_view(FastAPI(), AccountView)
+    assert AccountView.create_schema is AccountIn
+    assert AccountView.update_schema is AccountIn
 
 
 def test_all_columns_needs_a_model():

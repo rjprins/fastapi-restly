@@ -240,25 +240,26 @@ def _missing_schema_message(view: Any) -> str:
     """The error for a view with a model and no main schema. It lists the
     columns that :data:`ALL_COLUMNS` would give to a client.
 
-    It names the class that sets ``model`` as the place for ``ALL_COLUMNS``. On
-    a subclass, ``ALL_COLUMNS`` is a new schema, so it would replace a narrow
-    ``response_schema`` of the base view with one that has every column.
+    It names the class that sets ``model`` as the place for ``schema``. On a
+    subclass, ``schema`` is a new schema: it would replace the other schemas of
+    the base view, such as an ``update_schema`` without the role of a user.
     """
     model = view.model
     owner = _owner(view, "model")
-    place = "" if owner is view else f" on {owner.__name__}, which sets the model"
+    place = "" if owner is view else f" on {owner.__name__}, which sets the model,"
+    there = "" if owner is view else " there"
     roles = ("response_schema", "create_schema", "update_schema")
     if not any(_uses_default(view, role) for role in roles):
         # the view sets the schema of each role, so `schema` only names the
         # resource
         return (
-            f"{view.__name__} has no schema. Set `schema` to the Pydantic class "
-            "that names the resource, such as the response schema of the view."
+            f"{view.__name__} has no schema. Set `schema`{place} to the Pydantic "
+            "class that names the resource, such as the response schema of the view."
         )
     message = (
-        f"{view.__name__} has no schema. Set `schema` to a Pydantic class with "
-        "the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`"
-        f"{place}, and Restly generates the class from {model.__name__}."
+        f"{view.__name__} has no schema. Set `schema`{place} to a Pydantic class "
+        "with the fields of the resource. Or set `schema = fr.schemas.ALL_COLUMNS`"
+        f"{there}, and Restly generates the class from {model.__name__}."
     )
     try:
         generated = derive_schema(model)
