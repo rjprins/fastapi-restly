@@ -1,6 +1,9 @@
 """Run consumer suites to check generator overrides and rollback isolation."""
 
+from inspect import signature
+
 import pytest
+from fastapi import Depends
 
 pytest_plugins = ["pytester"]
 
@@ -18,13 +21,26 @@ pytest_plugins = ["pytester"]
     ],
 )
 @pytest.mark.parametrize(
-    "with_factory", [False, True], ids=["generator-only", "factory"]
+    ("with_factory", "options"),
+    [
+        pytest.param(False, "", id="generator-only"),
+        pytest.param(True, "", id="factory"),
+        pytest.param(
+            False,
+            ', scope="function"',
+            id="alias-with-scope",
+            marks=pytest.mark.skipif(
+                "scope" not in signature(Depends).parameters,
+                reason="Depends(scope=...) needs FastAPI 0.121",
+            ),
+        ),
+    ],
 )
 def test_generator_requests_share_the_isolated_session_source(
-    pytester, asynchronous, async_client, managed, with_factory
+    pytester, asynchronous, async_client, managed, with_factory, options
 ):
     if asynchronous:
-        database_setup = """
+        database_setup = f"""
 engine = create_async_engine("sqlite+aiosqlite:///test.db")
 factory = async_sessionmaker(engine, expire_on_commit=False)
 
@@ -34,8 +50,8 @@ async def get_db():
         await session.execute(text("SELECT 1"))
         yield session
 
-fr.configure(async_session_generator=get_db, **({"async_make_session": factory} if WITH_FACTORY else {}))
-SessionType = AsyncSession
+Native = Annotated[AsyncSession, Depends(get_db{options})]
+fr.configure(async_session_generator={"Native" if options else "get_db"}, **({{"async_make_session": factory}} if WITH_FACTORY else {{}}))
 ViewBase = fr.AsyncRestView
 """
         create_method = """
@@ -46,8 +62,8 @@ ViewBase = fr.AsyncRestView
         session_fixture = "restly_async_session"
         dispose = "asyncio.run(engine.dispose())"
     else:
-        database_setup = """
-engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        database_setup = f"""
+engine = create_engine("sqlite://", connect_args={{"check_same_thread": False}}, poolclass=StaticPool)
 factory = sessionmaker(engine, expire_on_commit=False)
 
 def get_db():
@@ -56,8 +72,8 @@ def get_db():
         session.execute(text("SELECT 1"))
         yield session
 
-fr.configure(session_generator=get_db, **({"make_session": factory} if WITH_FACTORY else {}))
-SessionType = Session
+Native = Annotated[Session, Depends(get_db{options})]
+fr.configure(session_generator={"Native" if options else "get_db"}, **({{"make_session": factory}} if WITH_FACTORY else {{}}))
 ViewBase = fr.RestView
 """
         create_method = """
@@ -124,7 +140,7 @@ class NoteView(ViewBase):
     prefix = "/notes"
     model = Note
     schema = NoteSchema
-    native: Annotated[SessionType, Depends(get_db)]
+    native: Native
 {create_method}
 
 schema_engine = create_engine("sqlite:///test.db") if {asynchronous!r} else engine

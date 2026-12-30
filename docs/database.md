@@ -28,7 +28,8 @@ argument:
 Pass a URL when Restly may own the engine. Pass your engine or your
 sessionmaker when your application already builds one. Pass a generator when
 your routes already get their session from one, such as `get_db`, or when
-sessions must be built in a special way. An application that has both
+sessions must be built in a special way. If your routes use an alias of that
+generator, such as `SessionDep`, pass the alias. An application that has both
 async and sync views passes one async and one sync source.
 
 For each request, a view gets a session from that source. An
@@ -104,11 +105,15 @@ setup, such as scoped sessions, routing to a database per tenant, or
 instrumentation. The generator builds a session, yields it, and cleans it up.
 It must not commit: the view commits its write actions.
 
-For async views, pass an async generator:
+For async views, write an async generator. Give it an `Annotated` alias, as
+FastAPI's own docs do. Use that alias in your routes, and pass it to
+`fr.configure()`:
 
 ```python
 from collections.abc import AsyncIterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import fastapi_restly as fr
@@ -119,15 +124,19 @@ async def my_get_db() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+SessionDep = Annotated[AsyncSession, Depends(my_get_db)]
+
 # Before you register views or routes.
-fr.configure(async_session_generator=my_get_db)
+fr.configure(async_session_generator=SessionDep)
 ```
 
-For sync views, pass a sync generator:
+For sync views, write a sync generator:
 
 ```python
 from collections.abc import Iterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy.orm import Session
 
 import fastapi_restly as fr
@@ -138,9 +147,15 @@ def my_get_db() -> Iterator[Session]:
         yield session
 
 
+SessionDep = Annotated[Session, Depends(my_get_db)]
+
 # Before you register views or routes.
-fr.configure(session_generator=my_get_db)
+fr.configure(session_generator=SessionDep)
 ```
+
+If your code has no alias, pass the generator itself, as in
+`session_generator=my_get_db`. That is the same as an alias with
+`Depends(my_get_db)`.
 
 Many `get_db` generators commit after the `yield`. Such a commit saves
 changes that should be rolled back: changes that no write action committed,
@@ -162,24 +177,6 @@ Give your sessions the same option as Restly's own factories:
 that writes through such a session;
 [Session factory defaults](#session-factory-defaults) explains why.
 
-(session-generator-scope)=
-
-FastAPI has a `scope` argument for a dependency, which decides when its
-cleanup runs. It is not the scope of a view. FastAPI shares a session only
-between dependencies with the same `scope`. So when your own dependencies use
-`Depends(my_get_db, scope="function")`, give Restly the same:
-
-```python
-from fastapi import Depends
-
-fr.configure(async_session_generator=Depends(my_get_db, scope="function"))
-```
-
-With another `scope`, a request would get two sessions, and the view would not
-commit what your dependencies change in theirs. So Restly raises
-{class}`RestlyConfigurationError <fastapi_restly.exc.RestlyConfigurationError>`
-at the first request of such a route.
-
 To use the generator outside a request, with
 [`fr.open_session()`](#session-off-request), it must take no arguments. In
 tests, Restly's fixtures can replace the generator;
@@ -193,6 +190,34 @@ Configure the generator before you register any route that uses
 FastAPI fixes the dependencies of a route when you register it. For this
 reason, a call that sets or replaces the generator after that raises
 {class}`RestlyConfigurationError <fastapi_restly.exc.RestlyConfigurationError>`.
+
+(session-generator-scope)=
+
+FastAPI has a `scope` argument for a dependency, which decides when its
+cleanup runs. (It has nothing to do with [the scope of a view](#view-scope).)
+FastAPI shares a session only between dependencies with the same `scope`. An
+alias with `Depends(my_get_db, scope="function")` tells Restly which one you
+use. If you have no alias, pass the `Depends(...)` itself:
+
+```python
+fr.configure(async_session_generator=Depends(my_get_db, scope="function"))
+```
+
+When one of your dependencies uses another `scope` than Restly, the request
+gets two sessions. A commit on one does not save what the other changed. So a
+route that uses Restly's session then raises
+{class}`RestlyConfigurationError <fastapi_restly.exc.RestlyConfigurationError>`
+at its first request. The error names the dependency and says what to change.
+Use one `scope` everywhere in your application.
+
+Routes with `Security(..., scopes=[...])` can get two sessions too, and then
+Restly raises the same error. FastAPI opens a session for each set of scopes
+when the generator depends on a security scheme, such as
+`OAuth2PasswordBearer`. This is also so when another dependency is in between,
+such as a `current_user`. So when your generator needs the token, for example to
+find the tenant, let it read the token from the
+{class}`Request <fastapi.Request>` and check it there. FastAPI before 0.123
+opens those sessions for every generator, so upgrade it.
 :::
 
 (share-request-session)=
@@ -226,12 +251,18 @@ that were not committed, as they do on a view.
 
 When you configure your own generator, your existing `Depends(my_get_db)`
 gives the same session as the view's `self.session`. FastAPI runs the
-generator once per request, and cleans it up once. FastAPI's own caching rules
-still apply: a dependency with `use_cache=False` gets its own session, and
-[the FastAPI scope](#session-generator-scope) must be the same. For the
+generator once per request, and cleans it up once.
+[The FastAPI scope](#session-generator-scope) must be the same. For the
 same reason, an override of `my_get_db` in `app.dependency_overrides` also
 gives the views their session, so a test setup that overrides it keeps
 working.
+
+When a dependency needs a session of its own, for example to save a log entry
+also when the request fails, open one in the dependency with
+[`fr.open_async_session()` or `fr.open_session()`](#session-off-request), and
+commit it there. If your generator takes arguments, these helpers cannot call
+it. Then open the session from your own sessionmaker. Do not use `use_cache=False` for this. FastAPI can then still
+give the session of that dependency to the view, and the view commits it.
 :::
 
 (session-dependency-one-view)=

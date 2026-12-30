@@ -84,6 +84,7 @@ nitpick_ignore = [
     ("py:class", "Path"),
     ("py:class", "fastapi.params.Depends"),
     ("py:class", "starlette.datastructures.QueryParams"),
+    ("py:class", "typing_extensions.TypeForm"),
     # The bounds of a Pydantic field, in the signature of a model.
     ("py:class", "annotated_types.Ge"),
     ("py:class", "annotated_types.Le"),

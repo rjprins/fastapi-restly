@@ -33,11 +33,11 @@ from fastapi import APIRouter, Depends, FastAPI
 import fastapi_restly as fr
 
 from .auth import require_login       # the login check your routes already use
-from .db import get_db                # the session generator your routes already use
+from .db import SessionDep            # the database session your routes already use
 from .orders import router as orders_router
 
 app = FastAPI()
-fr.configure(app, async_session_generator=get_db)
+fr.configure(app, async_session_generator=SessionDep)
 
 api = APIRouter(prefix="/api")
 
@@ -62,18 +62,21 @@ stay hand-written, and the users routes come from `UserView`. If you add a
 
 `require_login` runs before every route of the view; see
 [Run a dependency on every route](#run-a-dependency-on-every-route).
+
+`SessionDep` is the alias from FastAPI's own docs:
+`SessionDep = Annotated[AsyncSession, Depends(get_db)]`. Here `get_db` is the
+function that yields your database session. If your code uses
+`Depends(get_db)` without an alias, pass `get_db` itself:
+`async_session_generator=get_db`. A sync app passes its alias or its `get_db`
+as `session_generator`, and its views are `fr.RestView`. Before you pass one
+of them, check the two rules for `get_db` in the next section.
+
 FastAPI calls `get_db` once for each request, so the view and your
-dependencies that use `Depends(get_db)`, such as `require_login`, get the
-same session. An override of `get_db` in `app.dependency_overrides` gives the
+dependencies that use the same alias, such as `require_login`, get the same
+session. An override of `get_db` in `app.dependency_overrides` gives the
 views their session too, so a test setup that overrides `get_db` keeps
 working; see
 [Use the view's session in your own dependencies](#share-request-session).
-If your routes use `Depends(get_db, scope="function")`, pass that to
-`fr.configure()` in place of `get_db`; see
-[A generator with another FastAPI scope](#session-generator-scope).
-A sync app passes its generator as `session_generator`, and its views
-are `fr.RestView`. Before you pass `get_db`, check the two rules in the next
-section.
 
 :::{admonition} Details
 :class: details

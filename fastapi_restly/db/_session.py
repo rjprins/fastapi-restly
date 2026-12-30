@@ -10,8 +10,9 @@ from inspect import (
     signature,
     unwrap,
 )
-from typing import Annotated, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, cast, get_args, get_origin
 
+import typing_extensions
 from fastapi import Depends, FastAPI
 from fastapi.params import Depends as DependsParam
 from sqlalchemy import Connection, Engine, MetaData, create_engine, event
@@ -26,7 +27,7 @@ from sqlalchemy.orm import DeclarativeBase, SessionTransaction, sessionmaker
 from sqlalchemy.orm import Session as SA_Session
 from starlette.requests import HTTPConnection
 
-from .._routes import dependants, iter_routes, matched_route
+from .._routes import dependants, iter_routes, matched_route, sharing_key
 from ..exc import (
     RestlyConfigurationError,
     RestlyExpireOnCommitWarning,
@@ -34,6 +35,12 @@ from ..exc import (
 )
 from ._config import _fr_config
 from ._engine_defaults import apply_connect_hooks, engine_options
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeForm
+else:
+    # The type of an Annotated alias. typing_extensions has it since 4.13.
+    TypeForm = getattr(typing_extensions, "TypeForm", type)
 
 
 def _setup_async_database_connection(
@@ -131,16 +138,37 @@ def _is_generator(call: Any, check: Callable[[Any], bool]) -> bool:
     return False
 
 
-def _generator_of(name: str, given: Any) -> Any:
-    """The generator in ``given``: a generator, or a ``Depends(...)`` of one."""
-    if not isinstance(given, DependsParam):
-        return given
-    if given.dependency is None:
+def _session_source(name: str, given: Any) -> tuple[Any, Any]:
+    """The generator in ``given``, and the ``Depends(...)`` around it or ``None``.
+
+    ``given`` is what ``fr.configure()`` got: a generator, a ``Depends(...)``,
+    or an ``Annotated`` alias with a ``Depends(...)``. The ``Depends(...)`` is
+    kept as it is, so Restly depends on the session as the application does.
+    """
+    depends = getattr(given, "__value__", given)  # type SessionDep = Annotated[...]
+    if get_origin(depends) is Annotated:
+        found = [item for item in get_args(depends) if isinstance(item, DependsParam)]
+        depends = found[-1] if found else DependsParam()  # the last, as in FastAPI
+    if not isinstance(depends, DependsParam):
+        return given, None
+    if depends.dependency is None:
         raise TypeError(
-            f"fr.configure({name}=Depends()) needs the generator: "
-            f"fr.configure({name}=Depends(get_db))."
+            f"fr.configure({name}=...) got {given!r}, which has no Depends(...) "
+            "with your session generator in it."
         )
-    return given.dependency
+    if isinstance(depends.dependency, _SyncSessionDependency | _AsyncSessionDependency):
+        raise TypeError(
+            f"fr.configure({name}=...) got the session dependency of Restly, "
+            "fr.SessionDep or fr.AsyncSessionDep. Pass the one of your own "
+            "application: it tells Restly where the sessions come from."
+        )
+    if not depends.use_cache:
+        raise TypeError(
+            f"fr.configure({name}=...) got a Depends(..., use_cache=False), so a "
+            "view could not share its session with your dependencies. Pass one "
+            "without use_cache=False."
+        )
+    return depends.dependency, depends
 
 
 def configure(
@@ -153,8 +181,11 @@ def configure(
     engine: Engine | None = None,
     make_session: sessionmaker[Any] | None = None,
     async_session_generator: Callable[..., AsyncIterator[SA_AsyncSession]]
+    | TypeForm[SA_AsyncSession]
     | None = None,
-    session_generator: Callable[..., Iterator[SA_Session]] | None = None,
+    session_generator: Callable[..., Iterator[SA_Session]]
+    | TypeForm[SA_Session]
+    | None = None,
     warn_on_misuse: bool | None = None,
     warn_on_uncommitted: bool | None = None,
     health: str | None = None,
@@ -183,11 +214,13 @@ def configure(
 
     Configure custom generators before registering routes that use ``SessionDep``
     or ``AsyncSessionDep``. FastAPI resolves the generator as a sub-dependency,
-    sharing its cached session with the application's ``Depends(get_db)``.
-    FastAPI shares it only within one ``scope``. So when the application uses
-    ``Depends(get_db, scope="function")``, pass that same ``Depends(...)`` in
-    place of the generator. A request that gets two sessions from the generator
-    raises :class:`~fastapi_restly.exc.RestlyConfigurationError`.
+    sharing its cached session with the application's own dependencies. For
+    FastAPI, ``Depends(get_db)`` and ``Depends(get_db, scope="function")`` are
+    two sessions. So pass what the application uses: its ``Annotated`` alias,
+    such as ``SessionDep``, or the same ``Depends(...)``. A route that uses the
+    session of Restly raises
+    :class:`~fastapi_restly.exc.RestlyConfigurationError` at a request that
+    gets two sessions from the generator.
     Explicit view dependencies remain as declared. Generators used outside a
     request through ``open_session()`` or ``open_async_session()`` must be callable
     without arguments.
@@ -208,11 +241,13 @@ def configure(
     :param engine: Sync engine to use as given.
     :param make_session: ``sessionmaker`` to use as given.
     :param async_session_generator: Callable yielding the
-        :class:`~sqlalchemy.ext.asyncio.AsyncSession` for each request, or a
-        ``Depends(...)`` of it.
+        :class:`~sqlalchemy.ext.asyncio.AsyncSession` for each request, a
+        ``Depends(...)`` of it, or an ``Annotated`` alias with that
+        ``Depends(...)``.
     :param session_generator: Callable yielding the
-        :class:`~sqlalchemy.orm.Session` for each request, or a
-        ``Depends(...)`` of it.
+        :class:`~sqlalchemy.orm.Session` for each request, a
+        ``Depends(...)`` of it, or an ``Annotated`` alias with that
+        ``Depends(...)``.
     :param warn_on_misuse: Emit
         :class:`~fastapi_restly.exc.RestlyMisuseWarning` when ``include_view``
         registers a view with an endpoint method override that calls neither
@@ -234,7 +269,9 @@ def configure(
         Readiness is a separate endpoint of your own, not a mode of this one.
     :raises TypeError: No setup argument was given, or a generator was passed
         to the parameter of the other kind: async to ``session_generator`` or
-        sync to ``async_session_generator``, or a ``Depends()`` without one.
+        sync to ``async_session_generator``. Or an alias or a ``Depends(...)``
+        has no generator in it, is the one of Restly, or has
+        ``use_cache=False``.
     :raises RestlyConfigurationError: ``health`` is not an absolute path or was
         passed without ``app``, a generator changed after route registration, or
         the database configuration changed after ``configure_tests()`` recorded it.
@@ -274,18 +311,12 @@ def configure(
     ):
         raise TypeError("fr.configure() requires at least one setup argument.")
 
-    session_depends = {
-        name: given
-        for name, given in (
-            ("async_session_generator", async_session_generator),
-            ("session_generator", session_generator),
-        )
-        if isinstance(given, DependsParam)
-    }
-    async_session_generator = _generator_of(
+    async_session_generator, async_depends = _session_source(
         "async_session_generator", async_session_generator
     )
-    session_generator = _generator_of("session_generator", session_generator)
+    session_generator, sync_depends = _session_source(
+        "session_generator", session_generator
+    )
 
     # Before 0.13, session_generator was the async parameter. An async
     # generator passed to it now would otherwise fail only at the first request.
@@ -303,17 +334,17 @@ def configure(
             "AsyncSession. Pass a sync generator as session_generator."
         )
 
-    for name, generator in (
-        ("async_session_generator", async_session_generator),
-        ("session_generator", session_generator),
-    ):
+    session_sources = {
+        "async_session_generator": (async_session_generator, async_depends),
+        "session_generator": (session_generator, sync_depends),
+    }
+    for name, (generator, depends) in session_sources.items():
         if (
             generator is not None
             and name in _fr_config.registered_session_dependencies
             and (
-                generator is not getattr(_fr_config, name)
-                or _scope_of(session_depends.get(name))
-                != _scope_of(_fr_config.session_depends.get(name))
+                generator != getattr(_fr_config, name)
+                or _scope_of(depends) != _scope_of(_fr_config.session_depends.get(name))
             )
         ):
             raise RestlyConfigurationError(
@@ -355,14 +386,10 @@ def configure(
         _setup_database_connection(
             database_url=database_url, engine=engine, make_session=make_session
         )
-    for name, generator in (
-        ("async_session_generator", async_session_generator),
-        ("session_generator", session_generator),
-    ):
+    for name, (generator, depends) in session_sources.items():
         if generator is not None:
             setattr(_fr_config, name, generator)
-            _fr_config.session_depends.pop(name, None)
-    _fr_config.session_depends.update(session_depends)
+            _fr_config.session_depends[name] = depends
     if app is not None:
         from ..views._openapi_names import _ensure_patched
 
@@ -622,50 +649,94 @@ def _generate_session() -> Iterator[SA_Session]:
 
 
 def _scope_of(depends: Any) -> str:
-    """The scope of a ``Depends(...)``, or of FastAPI's record of one.
-
-    FastAPI before 0.121 has no scopes, and there every dependency lives as
-    long as the request."""
+    """The FastAPI scope of a ``Depends(...)``, or of FastAPI's record of one.
+    ``None``, for a plain generator, has FastAPI's default."""
     return getattr(depends, "scope", None) or "request"
 
 
-def _require_one_scope(connection: HTTPConnection, generator_name: str) -> None:
+def _require_one_session(connection: HTTPConnection, generator_name: str) -> None:
     """Refuse a request that gets two sessions from the configured generator.
 
-    FastAPI keeps one result per function and scope. When the application uses
-    the generator with another scope than Restly, the dependencies of the
-    application get one session and the view another. The view then commits
-    without the changes of the dependencies.
+    The dependencies of the application then have one session and the view
+    another, and the view commits without the changes of the dependencies.
 
     It runs at the request, because only then the route has the dependencies
-    of the app and of every router. A ``Depends(..., use_cache=False)`` asks
-    for a session of its own, so it does not count.
+    of the app and of every router. ``Depends(..., use_cache=False)`` asks for
+    a session of its own, so it does not count.
     """
     source = getattr(_fr_config, generator_name)
-    if source is None:
+    route = matched_route(connection.scope)
+    dependant = getattr(route, "dependant", None)
+    if source is None or dependant is None:
         return
-    dependant = getattr(matched_route(connection.scope), "dependant", None)
-    if dependant is None:
-        return
-    scopes = {
-        _scope_of(current)
-        for current in dependants(dependant)
-        if current.call is source and current.use_cache
-    }
-    if len(scopes) < 2:
-        return
+    # For each session: the dependencies that use it.
+    sessions: dict[Any, list[tuple[Any, Any]]] = {}
+    for user in dependants(dependant):
+        for use in user.dependencies:
+            if use.call == source and use.use_cache:
+                sessions.setdefault(sharing_key(use), []).append((use, user.call))
+    if len(sessions) > 1:
+        raise RestlyConfigurationError(
+            _two_sessions_message(generator_name, route, list(sessions.values()))
+        )
 
-    name = getattr(source, "__name__", None) or repr(source)
-    configured = _scope_of(_fr_config.session_depends.get(generator_name))
-    plain, function = f"Depends({name})", f'Depends({name}, scope="function")'
-    setting = name if configured == "function" else function
-    raise RestlyConfigurationError(
-        f"{name} gives this route two sessions: one for {plain} and one for "
-        f"{function}. FastAPI shares a session only between dependencies with the "
-        "same scope. So the view does not commit what your own dependencies "
-        "change in their session. Give Restly the scope that your dependencies "
-        f"use: fr.configure({generator_name}={setting}). If your dependencies "
-        "use both scopes, choose one of them first."
+
+def _two_sessions_message(
+    generator_name: str, route: Any, sessions: list[list[tuple[Any, Any]]]
+) -> str:
+    def name_of(function: Any) -> str:
+        # The name inside a function is create_app.<locals>.get_db.
+        return getattr(function, "__qualname__", "").rpartition("<locals>.")[2]
+
+    def written(scope: str) -> str:
+        return f"Depends({generator or '...'}" + (
+            ")" if scope == "request" else f', scope="{scope}")'
+        )
+
+    generator = name_of(getattr(_fr_config, generator_name))
+    given = _fr_config.session_depends.get(generator_name)
+    restly_scope = _scope_of(given)
+    # The sessions without Restly. There is none when the application uses
+    # fr.SessionDep below a Security(...).
+    restly = (_SyncSessionDependency, _AsyncSessionDependency)
+    others = [
+        users[0]
+        for users in sessions
+        if not any(isinstance(user, restly) for _, user in users)
+    ]
+    # Another scope first: the Security scopes only matter within one scope.
+    others.sort(key=lambda other: _scope_of(other[0]) == restly_scope)
+    use, user = others[0] if others else (given, None)
+    scope, owner = _scope_of(use), name_of(user) or "a dependency of your own"
+    start = (
+        f"The route {getattr(route, 'path', '')} gets two sessions from "
+        f"{generator or 'your session generator'}: one for Restly, and one for "
+        f"{owner}. A commit on one does not save what the other changed."
+    )
+    if scope == restly_scope:
+        return (
+            f"{start} The cause is a Security(..., scopes=[...]): FastAPI can open "
+            "one session for each set of scopes. With FastAPI before 0.123, upgrade "
+            f"FastAPI. Get the session with {written(scope)}, not with Security(...). "
+            "Your session generator must also not depend on a security scheme, such "
+            "as OAuth2PasswordBearer, or on SecurityScopes, not even through another "
+            "dependency. It can read the token from the request and check it there."
+        )
+    start = (
+        f"{start} Restly uses {written(restly_scope)}, and {owner} uses "
+        f"{written(scope)}. FastAPI shares a session only between dependencies "
+        "with the same scope."
+    )
+    if given is not None:
+        return (
+            f"{start} Use the same one in both places: change {owner}, or change "
+            f"what you pass to fr.configure({generator_name}=...)."
+        )
+    return (
+        f"{start} Pass to fr.configure() what your own code uses: the Annotated "
+        f"alias of your session, as in {generator_name}=SessionDep, or "
+        f"{generator_name}={written(scope)}. If your code uses both scopes, use one "
+        "of them everywhere."
     )
 
 
@@ -677,7 +748,7 @@ class _SyncSessionDependency:
     def __call__(
         self, session: SA_Session, connection: HTTPConnection
     ) -> Iterator[SA_Session]:
-        _require_one_scope(connection, "session_generator")
+        _require_one_session(connection, "session_generator")
         _arm_uncommitted_warning(session)
         yield session
         _warn_if_uncommitted(session)
@@ -693,7 +764,7 @@ class _AsyncSessionDependency:
     async def __call__(
         self, session: SA_AsyncSession, connection: HTTPConnection
     ) -> AsyncIterator[SA_AsyncSession]:
-        _require_one_scope(connection, "async_session_generator")
+        _require_one_session(connection, "async_session_generator")
         _arm_uncommitted_warning(session)
         yield session
         _warn_if_uncommitted(session)
@@ -705,10 +776,9 @@ def _session_signature(
     """Bind the source when FastAPI builds a route's dependency graph.
 
     The public alias keeps one callable identity. Its source is a sub-dependency,
-    so an application's Depends(get_db) shares the same cached session when both
-    have the same scope. Reading the active context here also keeps app factories
-    from mutating a global function signature when they configure different
-    generators.
+    so FastAPI shares its cached session with the application. Reading the active
+    context here also keeps app factories from mutating a global function
+    signature when they configure different generators.
     """
     _fr_config.registered_session_dependencies.add(generator_name)
     source = getattr(_fr_config, generator_name)

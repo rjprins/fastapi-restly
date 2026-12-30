@@ -32,28 +32,35 @@ when you miss it.
    `403` on the app, the router, the view or the route stays. With
    `app.include_router(router, responses=...)`, set `responses = {403: None}`
    on your base view to keep that model.
-
-3. A route now fails with `RestlyConfigurationError` when it gets two sessions
-   from the generator that you pass to `fr.configure()`. This happens when your
-   own dependencies use `Depends(get_db, scope="function")` and you pass
-   `get_db`. Pass the same `Depends(...)` in place of `get_db`:
-   `fr.configure(async_session_generator=Depends(get_db, scope="function"))`.
-   Before, there was no error: the view did not commit what your dependencies
-   changed in their session. If a dependency needs a session of its own, give
-   it `use_cache=False`.
+3. A route that uses Restly's session now fails with
+   `RestlyConfigurationError` when a request gets two sessions from the
+   generator that you pass to `fr.configure()`. This happens when your own
+   dependencies use `Depends(get_db, scope="function")` and you pass `get_db`.
+   Pass the alias of your session instead:
+   `fr.configure(async_session_generator=SessionDep)`. If you have no alias,
+   pass the same `Depends(...)`. It can also happen with
+   `Security(..., scopes=[...])`; the error says what to do. Before, there was
+   no error: the view did not commit what your dependencies changed in their
+   session. If a dependency needs a session of its own, open one there with
+   `fr.open_async_session()` or `fr.open_session()`.
 
 ### Added
 
 - `async_session_generator` and `session_generator` of `fr.configure()` also
-  take a `Depends(...)`, so a view can share the session of an application
-  that uses `Depends(get_db, scope="function")`.
+  take the `Annotated` alias of your session, such as FastAPI's `SessionDep`,
+  or a `Depends(...)`. So a view can share the session of an application that
+  uses `Depends(get_db, scope="function")`.
 
 ### Fixed
 
 - A write of one of your dependencies was lost without an error when your
-  application used the session generator with `scope="function"`. The view had
-  a session of its own, and committed only that one. Restly now raises at the
-  first request, and the error says what to pass to `fr.configure()`.
+  application used the session generator with `scope="function"`, or in some
+  cases with `Security(..., scopes=[...])`. The view had a session of its own,
+  and committed only that one. Restly now raises at the first request, and the
+  error names the dependency and says what to change.
+- A second `fr.configure()` with the same session generator no longer raises
+  after you registered a view, when the generator is a method, such as
+  `db.session`.
 
 ### Changed
 
