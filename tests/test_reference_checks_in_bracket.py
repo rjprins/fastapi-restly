@@ -812,6 +812,7 @@ def test_a_list_of_checked_ids_in_a_schema_and_in_the_builders(sync_db):
 
     class Board(fr.IDMixin, SharedBase):
         project_ids: Mapped[list[int]] = mapped_column(JSON)
+        extra: Mapped[list[int] | None] = mapped_column(JSON, default=None)
 
     class BoardIn(fr.BaseSchema):
         project_ids: list[fr.MustExist[int, models.Project]]

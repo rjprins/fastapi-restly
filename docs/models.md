@@ -320,8 +320,8 @@ To decide where a value is set, ask which write paths must set it:
   `fr.objects` helpers. Put the value on the model, as a column default or a
   mapper event.
 - **Only the HTTP API**: put the value in the view's
-  [`create` or `update`](#business-methods), such as a password hash from the
-  request body.
+  [`create` or `update`](#business-methods), such as the rows that it finds
+  by the names in the request body.
 
 A view cannot set a value for every write path. A `create` override often
 builds the row itself, without `super()`. Then a value that a view mixin sets
@@ -370,6 +370,90 @@ query on `connection` that keeps the slug unique, in
 The story-point total of a project comes from a `before_flush` event that
 reads the changes of each task, in
 [`app/tasks/models.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/tasks/models.py).
+:::
+
+(password-hash-example)=
+
+## Store a hash of a password
+
+The client sends a password, and the table stores only its hash. Give the
+model a column for the hash, and a property `password` with a setter that
+fills it:
+
+```python
+from pydantic import Field
+from sqlalchemy.orm import Mapped, mapped_column
+
+import fastapi_restly as fr
+
+from app.auth import hash_password  # your own function
+
+
+class User(fr.IDMixin, Base):
+    email: Mapped[str]
+    password_hash: Mapped[str] = mapped_column(init=False)
+
+    @property
+    def password(self) -> str:
+        raise AttributeError("Only the hash of the password is stored")
+
+    @password.setter
+    def password(self, value: str) -> None:
+        self.password_hash = hash_password(value)
+
+
+class UserSchema(fr.IDSchema):
+    email: str
+    password: fr.WriteOnly[str] = Field(min_length=12)
+
+
+@fr.include_view(app)
+class UserView(fr.AsyncRestView):
+    prefix = "/users"
+    model = User
+    schema = UserSchema
+```
+
+Restly sets each field of the request body on the attribute with the same
+name. So `POST` and `PATCH` both call the setter, and the view needs no code.
+{data}`fr.WriteOnly <fastapi_restly.schemas.WriteOnly>` keeps the password out
+of every response. A script that sets `user.password` stores a hash too.
+
+With this schema, a caller who may update a user can set a new password
+without the old one. To ask for the old password, leave `password` out of an
+[update schema of your own](#explicit-write-schemas), and change it in a
+separate route. That route compares the old password with
+`user.password_hash`, and then sets `user.password` to the new one, not to
+its hash.
+
+To show a user inside another resource, such as the author of an article, do
+not nest `UserSchema` itself. Its `password` is a required field, and the row
+has no password to read, so the response would fail after the commit. Nest
+the class without the `WriteOnly` fields, which
+{func}`derive_response_schema <fastapi_restly.schemas.derive_response_schema>`
+builds:
+
+```python
+UserPublic = fr.schemas.derive_response_schema(UserSchema)
+
+
+class ArticleSchema(fr.IDSchema):
+    title: str
+    author: fr.ReadOnly[UserPublic]
+```
+
+:::{admonition} Details
+:class: details
+
+`init=False` keeps `password_hash` out of the constructor. On a base with
+`fr.ModelDefaults`, the constructor would otherwise require it. Leave it out
+on a model that is not a dataclass, because SQLAlchemy refuses it there.
+
+A property with a setter works for each field whose value goes into other
+columns. For example, a field `background` can fill a column for a color and
+a column for an image. When the setter would need the database or the
+request, let the view write the field; see
+[Write a field with your own code](#custom-write).
 :::
 
 (server-stamped-fields)=

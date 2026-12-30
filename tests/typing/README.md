@@ -57,6 +57,7 @@ Coverage checklist:
 - [x] UUID / non-int primary key flows
 - [x] SQLModel table as a view's `model`
 - [x] A view's own `response_schema`, and `derive_response_schema` / `derive_list_response_schema` in custom routes
+- [x] `fr.CustomWrite` keeps the type of the field, also inside `fr.WriteOnly`
 - [x] The markers of `fastapi_restly.views` (`IDType`, `ViewResponse`, ...) in a base view and in a concrete view
 - [x] Keyword-only dataclass models: a required column after a defaulted one
 - [x] `fr.query.FilterKey` and `fr.query.SortKey` in list params of your own, also with a SQLModel table, and `fr.in_utc`

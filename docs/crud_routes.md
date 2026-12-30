@@ -616,10 +616,11 @@ it, as [Set a value on every write path](#write-path-values) explains:
 
 The common cases:
 
-- **Hash a password:** in `create`. The plain password arrives in the request
-  body, and only the route has it. A script that also gets plain passwords
-  calls the same function: see
+- **Find rows by the names in the request body**, such as tags: in `create`
+  and `update`. A script that gets the same names calls the same function: see
   [Run the same logic in a script or a worker](#logic-outside-a-view).
+- **Hash a password:** on the model, with a property. Then each write path
+  stores a hash; see [Store a hash of a password](#password-hash-example).
 - **Make a slug from the title:** on the model. Every new row needs a slug,
   whichever path writes it.
 - **Keep a total on a parent row up to date**, such as the story points of a

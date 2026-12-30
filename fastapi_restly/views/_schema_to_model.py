@@ -7,6 +7,7 @@ its relationship in one body name the same row.
 """
 
 import dataclasses
+import inspect
 from typing import Any, Iterator, Protocol, cast
 
 import fastapi
@@ -25,35 +26,106 @@ from ..schemas._base import (
     _client_name,
     _json_data,
     get_writable_inputs,
-    is_readonly_field,
     is_reference_field,
+    is_written_by_restly,
 )
-from ..schemas._generator import _required_init_params
-
-
-def _accepts_init_kwarg(model_cls: type, attr_name: str) -> bool:
-    """Return True if attr_name can be passed as a keyword argument to model_cls.__init__.
-
-    Non-dataclass models (DeclarativeBase subclasses using mapped_column) accept all
-    kwargs. Dataclass-based models may have fields with init=False, in which case
-    passing the attribute to __init__ raises TypeError.
-    """
-    if not dataclasses.is_dataclass(model_cls):
-        return True
-    dc_fields = {f.name: f for f in dataclasses.fields(model_cls)}
-    return attr_name not in dc_fields or dc_fields[attr_name].init
+from ..schemas._generator import _init_params, _required_init_params
+from ._unwritable import fields_of_other_classes
 
 
 def _requires_init_kwarg(model_cls: type, attr_name: str) -> bool:
-    if not dataclasses.is_dataclass(model_cls):
-        return False
-    dc_fields = {f.name: f for f in dataclasses.fields(model_cls)}
-    field = dc_fields.get(attr_name)
-    if field is None or not field.init:
-        return False
+    return attr_name in _required_init_params(model_cls)
+
+
+def _is_own_name(model_cls: type[Any], name: str) -> bool:
+    """Whether ``name`` is a field of a SQLModel table. Its constructor ignores
+    a ``backref``, a synonym and a hybrid property, and its ``__setattr__``
+    refuses them. True for a model of SQLAlchemy itself."""
     return (
-        field.default is dataclasses.MISSING
-        and field.default_factory is dataclasses.MISSING
+        not issubclass(model_cls, pydantic.BaseModel) or name in model_cls.model_fields
+    )
+
+
+def _goes_to_constructor(model_cls: type[Any], name: str) -> bool:
+    """Whether a create passes ``name`` to ``model_cls(...)``. It sets any
+    other field on the new object after that.
+
+    A property is always set after that, unless the constructor names it. So
+    its setter finds the columns filled, and it runs for a constructor that
+    does not pass its keywords on.
+    """
+    params = _init_params(model_cls)
+    if name in params.names:
+        return True
+    if sa_inspect(model_cls).has_property(name):
+        # A **kwargs of a dataclass model often goes on to the constructor that
+        # SQLAlchemy made, which refuses an ``init=False`` field.
+        field = getattr(model_cls, "__dataclass_fields__", {}).get(name)
+        in_init = field is None or field.init
+        return params.takes_any and in_init and _is_own_name(model_cls, name)
+    # An extra field that the model lacks: the constructor refuses it.
+    return inspect.getattr_static(model_cls, name, None) is None
+
+
+def _set_attribute(obj: Any, name: str, value: Any) -> None:
+    if _is_own_name(type(obj), name) or not hasattr(type(obj), name):
+        setattr(obj, name, value)
+    else:
+        object.__setattr__(obj, name, value)
+
+
+def _defaults(schema_obj: pydantic.BaseModel, name: str) -> Iterator[Any]:
+    """The default of a field, as the class writes it and as it comes back from
+    a client: Pydantic validates the value of a client and not the default. The
+    update schema that Restly generates has ``None`` as each default, and its
+    base classes have the real one. A factory that reads the other fields is
+    left out."""
+    for cls in type(schema_obj).__mro__:
+        field = getattr(cls, "model_fields", {}).get(name)
+        if field is None or field.is_required():
+            continue
+        if field.default_factory_takes_validated_data:
+            continue
+        default = field.get_default(call_default_factory=True)
+        yield default
+        row = cls.model_construct(**schema_obj.__dict__)
+        try:
+            cls.__pydantic_validator__.validate_assignment(row, name, default)
+        except pydantic.ValidationError:
+            continue
+        yield getattr(row, name)
+
+
+def _is_for_another_class(
+    schema_obj: pydantic.BaseModel, name: str, others: frozenset[str]
+) -> bool:
+    """Whether a write leaves out ``name``, because only another class of the
+    polymorphic hierarchy has it; see :func:`fields_of_other_classes`.
+
+    A client that sends a whole row back also sends such a field, with the
+    default that the response showed.
+
+    :raises RequestValidationError: the client sent another value.
+    """
+    if name not in others:
+        return False
+    schema_cls = type(schema_obj)
+    value = getattr(schema_obj, name)
+    if (
+        name not in schema_obj.model_fields_set
+        or value is None
+        or any(value == default for default in _defaults(schema_obj, name))
+    ):
+        return True
+    raise RequestValidationError(
+        [
+            {
+                "type": "value_error",
+                "loc": ("body", _client_name(name, schema_cls.model_fields[name])),
+                "msg": "This kind of row does not have this field",
+                "input": value,
+            }
+        ]
     )
 
 
@@ -70,10 +142,6 @@ class _HasID(Protocol):
     keys are named ``id``; ``IDMixin`` declares one but isn't required."""
 
     id: Any
-
-
-def _has_model_attr(model_cls: type[Any], attr_name: str) -> bool:
-    return hasattr(model_cls, attr_name)
 
 
 def _get_relationship_property(model_cls: type[Any], relation_name: str) -> Any | None:
@@ -359,15 +427,16 @@ def iter_creatable_fields(schema_obj: pydantic.BaseModel) -> Iterator[tuple[str,
     """Iterate over (field_name, value) pairs that should be used to construct a new
     ORM object from ``schema_obj``.
 
-    Fields marked as ``ReadOnly`` are skipped. Unlike :func:`get_writable_inputs`,
-    this also includes fields that were not explicitly provided, so that
-    schema-level defaults end up on the new object. :func:`build_create_plan`
-    does not pass a field that the client left out with the value ``None``,
-    unless the constructor requires it, so the model's default applies.
+    Fields marked as ``ReadOnly`` or ``CustomWrite`` are skipped. Unlike
+    :func:`get_writable_inputs`, this also includes fields that were not
+    explicitly provided, so that schema-level defaults end up on the new
+    object. :func:`build_create_plan` does not pass a field that the client
+    left out with the value ``None``, unless the constructor requires it, so
+    the model's default applies.
     """
     schema_cls = type(schema_obj)
     for field_name, value in schema_obj:
-        if is_readonly_field(schema_cls, field_name):
+        if not is_written_by_restly(schema_cls, field_name):
             continue
         yield field_name, value
 
@@ -388,16 +457,12 @@ def _add_null_reference_to_create_plan(
     not supply is left to :func:`build_create_plan`, which passes None only
     where ``__init__`` requires it and has it unset after construction.)
     """
-    relationship = _get_relationship_property(model_cls, field_name)
-    if relationship is None and not _is_mapped_column(model_cls, field_name):
-        return  # unmapped reference name; nothing to write
-
-    if _accepts_init_kwarg(model_cls, field_name):
+    if _goes_to_constructor(model_cls, field_name):
         plan.kwargs.setdefault(field_name, None)
-    elif _has_model_attr(model_cls, field_name):
+    else:
         plan.post_assignments.setdefault(field_name, None)
 
-    if relationship is None:
+    if _get_relationship_property(model_cls, field_name) is None:
         return
 
     # A required-init partner FK column must be constructed even for a null
@@ -434,18 +499,18 @@ def _add_resolved_reference_to_create_plan(
         # init kwarg (consistent ids), or instead of it when it isn't.
         if fk_name and _requires_init_kwarg(model_cls, fk_name):
             plan.kwargs[fk_name] = ref.id
-            if _accepts_init_kwarg(model_cls, relation_name):
+            if _goes_to_constructor(model_cls, relation_name):
                 plan.kwargs[relation_name] = value
             else:
                 plan.post_assignments[relation_name] = value
             return
 
-        if _accepts_init_kwarg(model_cls, relation_name):
+        if _goes_to_constructor(model_cls, relation_name):
             plan.kwargs[relation_name] = value
             _add_assignment(plan.post_assignments, fk_name, ref.id)
             return
 
-        if fk_name and _accepts_init_kwarg(model_cls, fk_name):
+        if fk_name and _goes_to_constructor(model_cls, fk_name):
             plan.kwargs[fk_name] = ref.id
             plan.post_assignments[relation_name] = value
             return
@@ -455,16 +520,19 @@ def _add_resolved_reference_to_create_plan(
         return
 
     if not _is_mapped_column(model_cls, field_name):
-        # Reference field that maps to neither a relationship nor a column;
-        # there is nothing to write (matches the relationship branch's drop of
-        # unmapped names).
+        # Neither a relationship nor a column, such as a property with a
+        # setter: it gets the row.
+        if _goes_to_constructor(model_cls, field_name):
+            plan.kwargs[field_name] = value
+        else:
+            plan.post_assignments[field_name] = value
         return
 
     fk_name = field_name
     relation_name = _relationship_name_for_fk(model_cls, fk_name)
 
     if relation_name is None:
-        if _accepts_init_kwarg(model_cls, fk_name):
+        if _goes_to_constructor(model_cls, fk_name):
             plan.kwargs[fk_name] = ref.id
         else:
             plan.post_assignments[fk_name] = ref.id
@@ -472,7 +540,7 @@ def _add_resolved_reference_to_create_plan(
 
     # A partner relationship exists; keep the FK column and the relationship
     # object consistent, honoring dataclass init requirements on either side.
-    accepts_relation = _accepts_init_kwarg(model_cls, relation_name)
+    accepts_relation = _goes_to_constructor(model_cls, relation_name)
     relation_required = _requires_init_kwarg(model_cls, relation_name)
 
     if (
@@ -489,7 +557,7 @@ def _add_resolved_reference_to_create_plan(
         plan.post_assignments[fk_name] = ref.id
         return
 
-    if _accepts_init_kwarg(model_cls, fk_name):
+    if _goes_to_constructor(model_cls, fk_name):
         plan.kwargs[fk_name] = ref.id
         plan.post_assignments[relation_name] = value
         return
@@ -519,21 +587,27 @@ def build_create_plan(
     resolved = resolved or {}
 
     plan = _CreatePlan(kwargs={}, post_assignments={})
+    others = fields_of_other_classes(schema_cls, model_cls, create=True)
     for field_name, value in iter_creatable_fields(schema_obj):
+        if _is_for_another_class(schema_obj, field_name, others):
+            continue
         if field_name in resolved:
             value = resolved[field_name]
+        left_out = value is None and field_name not in schema_obj.model_fields_set
         if isinstance(value, IDSchema) and _is_mapped_column(model_cls, field_name):
-            if _accepts_init_kwarg(model_cls, field_name):
+            if _goes_to_constructor(model_cls, field_name):
                 plan.kwargs[field_name] = value.id
             else:
                 plan.post_assignments[field_name] = value.id
             continue
-        left_out = value is None and field_name not in schema_obj.model_fields_set
         if (
             value is None
             and is_reference_field(schema_cls, field_name)
-            # A left-out reference on a column is left to the model's default.
-            and not (left_out and _is_mapped_column(model_cls, field_name))
+            and (
+                _get_relationship_property(model_cls, field_name) is not None
+                # A left-out reference on a column is left to the model's default.
+                or (not left_out and _is_mapped_column(model_cls, field_name))
+            )
         ):
             _add_null_reference_to_create_plan(plan, model_cls, field_name)
             continue
@@ -549,16 +623,16 @@ def build_create_plan(
         value = _collection_ready(
             model_cls, field_name, _json_ready(model_cls, field_name, value)
         )
-        if _accepts_init_kwarg(model_cls, field_name):
+        if _goes_to_constructor(model_cls, field_name):
             plan.kwargs[field_name] = value
-        elif _has_model_attr(model_cls, field_name):
+        else:
             plan.post_assignments[field_name] = value
 
     plan.unsupplied_relationships = [
         name
         for name in _many_to_one_names(model_cls)
         if name not in schema_obj.model_fields_set
-        or is_readonly_field(schema_cls, name)
+        or not is_written_by_restly(schema_cls, name)
     ]
     for name in plan.unsupplied_relationships:
         # __init__ demands the argument; the None is unset after construction.
@@ -580,7 +654,7 @@ def apply_create_assignments(obj: Any, plan: _CreatePlan) -> None:
     2.1 treats dataclass defaults. A ``null`` the client sent stays.
     """
     for field_name, value in plan.post_assignments.items():
-        setattr(obj, field_name, value)
+        _set_attribute(obj, field_name, value)
     loaded = sa_inspect(obj).dict
     for name in plan.unsupplied_relationships:
         if name in loaded and loaded[name] is None:
@@ -595,18 +669,19 @@ def _apply_resolved_reference_update(obj: Any, field_name: str, value: Any) -> N
         # Scalar FK column: write the id, and mirror onto the partner
         # relationship (derived from the mapper) when there is one.
         if not _is_mapped_column(model_cls, field_name):
+            _set_attribute(obj, field_name, value)  # such as a property
             return
-        setattr(obj, field_name, ref.id)
+        _set_attribute(obj, field_name, ref.id)
         relation_name = _relationship_name_for_fk(model_cls, field_name)
         if relation_name is not None:
-            setattr(obj, relation_name, value)
+            _set_attribute(obj, relation_name, value)
         return
 
     # Relationship field: assign the object, mirror onto the local FK if any.
-    setattr(obj, field_name, value)
+    _set_attribute(obj, field_name, value)
     fk_name = _get_unambiguous_local_fk_name(model_cls, field_name)
     if fk_name:
-        setattr(obj, fk_name, ref.id)
+        _set_attribute(obj, fk_name, ref.id)
 
 
 def apply_update_to_object(
@@ -621,15 +696,19 @@ def apply_update_to_object(
     """
     schema_cls = type(schema_obj)
     resolved = resolved or {}
+    others = fields_of_other_classes(schema_cls, type(obj), create=False)
     for field_name, value in get_writable_inputs(schema_obj).items():
+        if _is_for_another_class(schema_obj, field_name, others):
+            continue
         if field_name in resolved:
             value = resolved[field_name]
         if isinstance(value, IDSchema) and _is_mapped_column(type(obj), field_name):
-            setattr(obj, field_name, value.id)
+            _set_attribute(obj, field_name, value.id)
             continue
         if is_mapped_instance(value) and is_reference_field(schema_cls, field_name):
             _apply_resolved_reference_update(obj, field_name, value)
             continue
         value = _column_ready(type(obj), schema_cls, field_name, _revealed(value))
         value = _json_ready(type(obj), field_name, value)
-        setattr(obj, field_name, _collection_ready(type(obj), field_name, value))
+        value = _collection_ready(type(obj), field_name, value)
+        _set_attribute(obj, field_name, value)

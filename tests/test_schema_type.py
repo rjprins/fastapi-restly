@@ -595,7 +595,7 @@ def test_a_model_whose_related_class_comes_later(client):
 def test_a_schema_with_a_forward_ref_to_a_later_class(client, Lamp):
     class ShelfSchema(fr.IDSchema):
         name: str
-        label: Optional["ShelfLabel"] = None
+        label: fr.CustomWrite[Optional["ShelfLabel"]] = None
 
     class ShelfView(fr.AsyncRestView):
         prefix = "/shelves"

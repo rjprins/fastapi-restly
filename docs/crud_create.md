@@ -58,50 +58,80 @@ code than an override, and they also hold for the other routes.
 | The same create on another path | [`handle_create`](#create-from-custom-route) |
 
 (create-method)=
-(password-hash-example)=
 ## Change what the create does
 
 Override {meth}`create <fastapi_restly.views.RestView.create>`. It gets the
 request body. It builds the new object and returns it. Call
 `super().create()` to build the object from the fields that the client sent,
-and change it after that call. This view stores a hash of the password, not
-the password:
+and change it after that call. In this view, a client sends the tags of an
+article by name, and `create` finds the tags:
 
 ```python
 import fastapi_restly as fr
-from sqlalchemy.orm import Mapped
+from fastapi import HTTPException
+from sqlalchemy import Column, ForeignKey, Table, select
+from sqlalchemy.orm import Mapped, relationship
 
-from .auth import hash_password
-from .models import Base
+article_tag = Table(
+    "article_tag",
+    Base.metadata,
+    Column("article_id", ForeignKey("article.id"), primary_key=True),
+    Column("tag_id", ForeignKey("tag.id"), primary_key=True),
+)
 
 
-class User(fr.IDMixin, Base):
-    email: Mapped[str]
-    password: Mapped[str]  # stores the hash. UserView.create writes it
+class Tag(fr.IDMixin, Base):
+    name: Mapped[str]
 
 
-class UserSchema(fr.IDSchema):
-    email: str
-    password: fr.WriteOnly[str]  # accepted on input, never in a response
+class Article(fr.IDMixin, Base):
+    title: Mapped[str]
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=article_tag, default_factory=list
+    )
+
+
+class TagSchema(fr.IDSchema):
+    name: str
+
+
+class ArticleSchema(fr.IDSchema):
+    title: str
+    tags: fr.ReadOnly[list[TagSchema]]
+    tag_names: fr.WriteOnly[fr.CustomWrite[list[str]]]
 
 
 @fr.include_view(app)
-class UserView(fr.AsyncRestView):
-    prefix = "/users"
-    model = User
-    schema = UserSchema
+class ArticleView(fr.AsyncRestView):
+    prefix = "/articles"
+    model = Article
+    schema = ArticleSchema
+
+    async def find_tags(self, names):
+        stmt = select(Tag).where(Tag.name.in_(names))
+        tags = list(await self.session.scalars(stmt))
+        if len(tags) < len(set(names)):
+            raise HTTPException(422, "A tag does not exist")
+        return tags
 
     async def create(self, data):
-        user = await super().create(data)
-        user.password = hash_password(data.password)
-        return user
+        article = await super().create(data)
+        article.tags = await self.find_tags(data.tag_names)
+        return article
+
+    async def update(self, obj, data):
+        article = await super().update(obj, data)
+        if "tag_names" in data.model_fields_set:
+            article.tags = await self.find_tags(data.tag_names)
+        return article
 ```
 
-The default `create` passes each field that the client sent to the model's
-constructor. So the plain password goes into `password` first, and the
-override replaces it with the hash. The save comes after `create` returns,
-so the database only gets the hash. `fr.WriteOnly` keeps the field out of
-every response.
+`Article` has no attribute `tag_names`.
+{data}`fr.CustomWrite <fastapi_restly.schemas.CustomWrite>` says that the view
+writes this field, so `super().create()` leaves it alone; see
+[Write a field with your own code](#custom-write). `PATCH` takes the field
+too, so [`update`](#update-method) needs the same code. Without it, new tags
+in a `PATCH` would be lost.
 
 When `create` runs, you can rely on these things:
 
@@ -115,8 +145,8 @@ When `create` runs, you can rely on these things:
   in every method of the view.
 
 The default `create` builds a new object of the view's model from the fields
-that the client sent, except the `ReadOnly` fields, and adds it to the
-session. It does not flush and does not commit. After `create` returns the
+that the client sent, except the `ReadOnly` and `CustomWrite` fields, and adds
+it to the session. It does not flush and does not commit. After `create` returns the
 object, the handler saves it, runs `before_action_commit`, commits and runs
 `after_action_commit`. When `create` raises, nothing is saved, and the client
 gets the error. [Errors](errors.md) lists the exceptions that you can raise.
@@ -128,23 +158,9 @@ gets the error. [Errors](errors.md) lists the exceptions that you can raise.
 `handle_create`. A script or a worker does not run it; see
 [Run the same logic in a script or a worker](#logic-outside-a-view).
 
-The generated update schema takes `password` too. Without more code,
-`PATCH /users/{id}` stores a new password as plain text. So hash it in
-`update` as well:
-
-```python
-    async def update(self, obj, data):
-        user = await super().update(obj, data)
-        if "password" in data.model_fields_set:
-            user.password = hash_password(data.password)
-        return user
-```
-
-The other way is an [update schema of your own](#explicit-write-schemas)
-without `password`, and a separate route that changes the password. The SaaS
-example does this: its change-password route checks the current password
-first
-([`app/users/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/users/views.py)).
+A value that goes into another column of the same row needs no `create`, such
+as the hash of a password. A property on the model does it for each write; see
+[Store a hash of a password](#password-hash-example).
 
 `create` must return the object. When it returns `None`, Restly raises
 `TypeError`.
@@ -205,10 +221,25 @@ To build the object in another way, build it yourself and return it. You do
 not need to add it to the session: the save does that.
 
 ```python
+class ProductSchema(fr.IDSchema):
+    name: fr.ReadOnly[str]
+    catalog_entry: fr.WriteOnly[fr.CustomWrite[CatalogEntry]]
+
+
+@fr.include_view(app)
+class ProductView(fr.AsyncRestView):
+    prefix = "/products"
+    model = Product
+    schema = ProductSchema
+    update_endpoint = None
+
     async def create(self, data):
         # this model's constructor takes the values in another form
         return Product.from_catalog_entry(data.catalog_entry)
 ```
+
+`Product` has no attribute `catalog_entry`, so the schema marks the field as
+{data}`fr.CustomWrite <fastapi_restly.schemas.CustomWrite>`.
 
 The handler has already checked the references in `data` (`fr.IDRef` and
 `fr.MustExist`; see [Relationships](relationships.md)). So an object that you
@@ -275,8 +306,8 @@ class UserView(fr.AsyncRestView):
 ```
 
 `authorize`, your `create` and the commit run as on `POST /users`. So with
-the `create` from [Change what the create does](#create-method), both routes
-store a hash of the password. The handler also takes `scope=`, for a route
+the model from [Store a hash of a password](#password-hash-example), both
+routes store a hash. The handler also takes `scope=`, for a route
 that creates a row that the scope of the view hides; see
 [Keep a write inside the scope](#write-scope-check).
 

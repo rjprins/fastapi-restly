@@ -108,7 +108,7 @@ When `update` runs, you can rely on these things:
   in every method of the view.
 
 The default `update` writes each field that the client sent onto the row,
-except the `ReadOnly` fields. It does not flush and does not commit. After
+except the `ReadOnly` and `CustomWrite` fields. It does not flush and does not commit. After
 `update` returns the row, the handler saves it, runs `before_action_commit`,
 commits and runs `after_action_commit`. When `update` raises, nothing is saved, and the client gets the
 error. [Errors](errors.md) lists the exceptions that you can raise.
@@ -138,9 +138,9 @@ When a client sends `null` for a field whose type allows `None`, the column
 becomes `NULL`. A field that the client leaves out keeps its value.
 
 The generated update schema takes every field that the main schema does not
-mark `ReadOnly`, also a `WriteOnly` field such as a password. To hash a new
-password in `update`, see the Details of
-[Change what the create does](#password-hash-example).
+mark `ReadOnly`, also a `WriteOnly` field such as a password.
+[Store a hash of a password](#password-hash-example) shows a model that
+hashes a new password in a create and in an update.
 
 `update` must return the row. When it returns `None`, Restly raises
 `TypeError`.

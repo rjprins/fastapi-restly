@@ -15,7 +15,7 @@ import fastapi
 import pydantic
 import pytest
 from pydantic.alias_generators import to_camel
-from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import Mapped, mapped_column
 
 import fastapi_restly as fr
 from fastapi_restly.exc import RestlyDuplicateSchemaNameWarning
@@ -38,11 +38,11 @@ def _body_ref(app_or_spec: fastapi.FastAPI | Spec, path: str, method: str) -> st
 def test_openapi_shows_only_the_generated_names():
     class User(fr.IDMixin, SharedBase):
         name: Mapped[str]
-        password_hash: Mapped[str] = ""
+        password_hash: Mapped[str] = mapped_column(default="")
 
     class UserSchema(fr.IDSchema):
         name: str
-        password: fr.WriteOnly[str]
+        password: fr.WriteOnly[fr.CustomWrite[str]]
 
     app = fastapi.FastAPI()
 
@@ -497,7 +497,7 @@ def test_a_create_body_that_a_subclass_sets_is_its_own():
 
     class Item(fr.IDMixin, SharedBase):
         name: Mapped[str]
-        note: Mapped[str] = ""
+        note: Mapped[str] = mapped_column(default="")
 
     class ItemSchema(fr.IDSchema):
         name: str
@@ -544,7 +544,7 @@ def test_a_create_body_that_a_subclass_sets_is_its_own():
 def test_a_class_that_only_a_webhook_uses_is_checked():
     class Order(fr.IDMixin, SharedBase):
         number: Mapped[str]
-        note: Mapped[str] = ""
+        note: Mapped[str] = mapped_column(default="")
 
     class OrderSchema(fr.IDSchema):
         number: str
@@ -585,7 +585,7 @@ def test_a_view_with_its_own_schema_name_does_not_clash():
 def _order_app(*, set_on_view: bool) -> fastapi.FastAPI:
     class Order(fr.IDMixin, SharedBase):
         number: Mapped[str]
-        note: Mapped[str] = ""
+        note: Mapped[str] = mapped_column(default="")
 
     class OrderSchema(fr.IDSchema):
         number: str

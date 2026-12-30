@@ -425,34 +425,45 @@ When a script or a worker must run the same logic, move it into a plain
 function and call it from both:
 
 ```python
+from fastapi import HTTPException
 from fastapi_restly.objects import async_make_new_object, async_save_object
+from sqlalchemy import select
 
 
-def set_password(user: User, raw_password: str) -> None:
-    user.password = hash_password(raw_password)
+async def find_tags(session, names: list[str]) -> list[Tag]:
+    stmt = select(Tag).where(Tag.name.in_(names))
+    tags = list(await session.scalars(stmt))
+    if len(tags) < len(set(names)):
+        raise HTTPException(422, "A tag does not exist")
+    return tags
 
 
-class UserView(fr.AsyncRestView):
-    prefix = "/users"
-    model = User
-    schema = UserSchema
+class ArticleView(fr.AsyncRestView):
+    prefix = "/articles"
+    model = Article
+    schema = ArticleSchema  # tag_names is an fr.CustomWrite field
 
     async def create(self, data):
-        user = await super().create(data)
-        set_password(user, data.password)
-        return user
+        article = await super().create(data)
+        article.tags = await find_tags(self.session, data.tag_names)
+        return article
+
+    # update finds the tags in the same way
 
 
-async def import_user(session, payload) -> User:
-    user = await async_make_new_object(session, User, payload)
-    set_password(user, payload.password)
-    await async_save_object(session, user)
+async def import_article(session, payload) -> Article:
+    tags = await find_tags(session, payload.tag_names)
+    article = await async_make_new_object(session, Article, payload)
+    article.tags = tags
+    await async_save_object(session, article)
     await session.commit()
-    return user
+    return article
 ```
 
-The script has no handler, so it saves and commits itself. Do not move logic
-out of the view before there is a second caller.
+The script has no handler, so it saves and commits itself. It finds the tags
+first, because a query writes the objects that are pending in the session. A
+view turns this off while `create` runs. Do not move logic out of the view
+before there is a second caller.
 
 A value that every write path must set does not need this. Put it on the
 model ([Models](#write-path-values)), and every path gets it.

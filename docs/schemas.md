@@ -43,6 +43,7 @@ Find the section for your goal:
 | An input field that responses never show | [`WriteOnly`](#readonly-and-writeonly) |
 | A field that the server owns and clients cannot set | [`ReadOnly`](#readonly-and-writeonly) |
 | A field set on create and frozen afterwards | [Your own create and update schemas](#explicit-write-schemas) |
+| An input field that is not a column | [A property, or `CustomWrite`](#custom-write) |
 | A rule that a value must follow | [Validation](#validation) |
 | Times from clients in other time zones | [`UTCDatetime`](#utc-times) |
 | Other field names in the JSON | [Aliases](#field-aliases) |
@@ -196,7 +197,8 @@ checks that the markers are used in the right place; see
 
 A create or update schema that you set on the view can also be a plain
 `pydantic.BaseModel`. Its fields can still use `ReadOnly`,
-`WriteOnly` and {class}`fr.MustExist <fastapi_restly.schemas.MustExist>`.
+`WriteOnly`, `CustomWrite` and
+{class}`fr.MustExist <fastapi_restly.schemas.MustExist>`.
 
 `fr.IDSchema[User]`, with the model as a type parameter, gives the schema the
 model's type; [Type Annotations](typing.md) explains when that helps.
@@ -266,6 +268,77 @@ A JSON column has its own rules for `ReadOnly` and `WriteOnly` fields; see
 [Store a Pydantic model in a JSON column](#json-document-columns).
 :::
 
+(custom-write)=
+## Write a field with your own code
+
+Restly sets each field of a request body on the attribute of the model with
+the same name. When the schema has a field that the model cannot store, the
+view does not register, and the error names the field. Otherwise, the value
+that a client sends for it would be lost without an error.
+
+{data}`fr.CustomWrite[T] <fastapi_restly.schemas.CustomWrite>` marks a field
+that your own code writes. Restly checks the value and leaves the rest to
+you. Here, a client sends the tags of an article by name:
+
+```python
+class ArticleSchema(fr.IDSchema):
+    title: str
+    tags: fr.ReadOnly[list[TagSchema]]
+    tag_names: fr.WriteOnly[fr.CustomWrite[list[str]]]
+```
+
+The `create` and the `update` of the view then find the tags and set them; see
+[Change what the create does](#create-method). Write both. Restly does not
+check that your code does something with the field, so a field that only
+`create` handles is lost in a `PATCH`.
+
+Your `update` replaces a collection, such as `tags`. On an async session, the
+old collection must be loaded before that, or SQLAlchemy raises
+`MissingGreenlet`. Here it is loaded, because the schema shows `tags` in the
+response. If your schema does not show it, load it first with
+`await self.session.refresh(article, ["tags"])`.
+
+When the value only goes into other columns of the same row, you do not need
+the marker. Give the model a property with a setter, as in
+[Store a hash of a password](#password-hash-example).
+
+:::{admonition} Details
+:class: details
+
+`CustomWrite` changes only what Restly writes. The field stays in the
+create, update and response schemas, and OpenAPI shows it as any other field.
+A response reads the field from the row, so the model needs an attribute to
+read, such as a property. If it has none, add `WriteOnly`, as `tag_names`
+does.
+
+The error also comes for an attribute that cannot be set:
+
+- a column that the database computes, or a `column_property` with a SQL
+  expression
+- a relationship with `viewonly=True`
+- a property or a hybrid property without a setter
+- a class attribute that is not a column, such as `note: Mapped[str] = ""` on
+  a dataclass model: SQLAlchemy makes a column of it only with
+  `mapped_column(default="")`
+
+Mark such a field `ReadOnly` when a client may not send it.
+
+An argument that only the constructor takes, such as a dataclass `InitVar`,
+works in a create. An update does not call the constructor, so there the
+field is an error. A name that a constructor takes out of its `**kwargs` does
+not count: name it as an argument.
+
+A custom route can pass a body of its own to `handle_create` or
+`handle_update`. Restly checks that body on each request, and raises the same
+error. So do the functions in {mod}`fr.objects <fastapi_restly.objects>`.
+
+The rows of one view can have different classes, as with single table
+inheritance. Then a field of the schema can belong to one subclass, such as
+`Dog`. For a row of another subclass, Restly leaves the field out when its
+value is `null` or its default. Any other value is a 422. So give such a field
+`None` as its default, not a factory that makes a new value each time.
+:::
+
 (explicit-write-schemas)=
 ## Write the create and update schemas yourself
 
@@ -273,8 +346,8 @@ A {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` or
 {attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` that
 you set on the view is the whole contract for its request. Restly writes every
 field that it declares, except the fields that the class itself marks
-`ReadOnly`. The markers on the main schema only shape the bodies that Restly
-generates.
+`ReadOnly` or `CustomWrite`. The markers on the main schema only shape the
+bodies that Restly generates.
 
 So you can set a field on create and freeze it afterwards. Mark it `ReadOnly`
 on the main schema, and declare it in your own create schema:
@@ -1269,8 +1342,9 @@ use them.
 
 ### How the markers work
 
-`ReadOnly` and `WriteOnly` are `typing.Annotated` aliases. Each one adds a
-marker object and a Pydantic `Field` to the type:
+`ReadOnly`, `WriteOnly` and `CustomWrite` are `typing.Annotated` aliases. Each
+one adds a marker object to the type, and the first two also add a Pydantic
+`Field`:
 
 - `ReadOnly[T]` is `T` with the read-only marker and a `readOnly` flag for
   the JSON schema.
@@ -1279,6 +1353,8 @@ marker object and a Pydantic `Field` to the type:
   every serialization of the schema. A value can only leak through a response
   that never passes through the schema, such as a raw dict or ORM object that
   a route returns without a `response_model`.
+- `CustomWrite[T]` is `T` with the custom-write marker. Restly skips the field
+  when it copies the request body onto the row.
 
 Restly finds a marker in the field's top-level metadata. That is why a marker
 inside a union or a container is rejected. `BaseSchema` checks this when the

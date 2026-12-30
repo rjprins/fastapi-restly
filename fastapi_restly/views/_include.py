@@ -42,11 +42,14 @@ from ..db._config import _fr_config
 from ..exc import RestlyConfigurationError, RestlyMisuseWarning
 from ..schemas._base import IDSchema, RefExists, _alias_value, _reject_buried_markers
 from ._base import (
+    _WRITE_SCHEMA_ROUTES,
     BaseRestView,
     ListResult,
     View,
     _added_dependencies,
     _ModifiedRoute,
+    _serves_route,
+    _uses_default,
     resolve_scope,
 )
 from ._class_based_view import (
@@ -77,6 +80,7 @@ from ._schema_types import (
     _view_id_type,
     _without_none,
 )
+from ._unwritable import reject_unwritable_fields
 
 V = TypeVar("V", bound=type[View])
 
@@ -217,6 +221,38 @@ def _reject_buried_markers_in_view_schemas(view_cls: type[View]) -> None:
         _reject_buried_markers(schema)
 
 
+def _reject_unwritable_fields_in_view_schemas(view_cls: Any) -> None:
+    """Raise when a create or update schema of the view has a field that
+    Restly cannot write onto the model. A schema that no CRUD route of the view
+    takes is left out, such as when the view has its own ``create_endpoint``
+    with a body of its own. The write checks that body."""
+    for name, routes in _WRITE_SCHEMA_ROUTES:
+        schema = getattr(view_cls, name)
+        endpoints = [getattr(view_cls, r) for r in routes if _serves_route(view_cls, r)]
+        if any(_takes_body(endpoint, schema) for endpoint in endpoints):
+            # Restly generates the write schemas from ``schema``.
+            source = "schema" if _uses_default(view_cls, name) else name
+            reject_unwritable_fields(
+                schema,
+                view_cls.model,
+                f"{view_cls.__name__}.{source}",
+                create=name == "create_schema",
+            )
+
+
+def _takes_body(endpoint: Callable, schema: type) -> bool:
+    """Whether a parameter of a route has the type ``schema``. The route has
+    that type in the place of a marker such as ``ViewCreate`` by now."""
+
+    def holds(annotation: Any) -> bool:
+        return annotation is schema or any(map(holds, get_args(annotation)))
+
+    return any(
+        holds(_evaluated(p.annotation, endpoint))
+        for p in inspect.signature(endpoint).parameters.values()
+    )
+
+
 def _prepare_view_class(view_cls: type[View]) -> None:
     """Run the one-time class-level setup for a View.
 
@@ -235,6 +271,8 @@ def _prepare_view_class(view_cls: type[View]) -> None:
     _init_all_endpoints(view_cls)
     view_cls.before_include_view()
     _reject_buried_markers_in_view_schemas(view_cls)
+    if issubclass(view_cls, BaseRestView) and hasattr(view_cls, "model"):
+        _reject_unwritable_fields_in_view_schemas(view_cls)
     _init_class_based_view(view_cls)
     view_cls._fr_initialised = True  # type: ignore[attr-defined]
 

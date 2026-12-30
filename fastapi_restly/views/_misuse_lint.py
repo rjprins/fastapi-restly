@@ -18,7 +18,7 @@ from sqlalchemy import inspect as sa_inspect
 from ..exc import RestlyMisuseWarning
 from ..schemas._base import (
     _generated_primary_key_fields,
-    _is_readonly,
+    is_written_by_restly,
     reference_origin_and_target,
 )
 from ._base import _WRITE_SCHEMA_ROUTES, BaseRestView, View, _serves_route
@@ -284,9 +284,9 @@ def _warn_writable_model_set_fields(view_cls: type[View]) -> None:
         elif not _generates_schema(view_cls):
             write_classes.setdefault(view_cls.schema, True)
     for cls, derived in write_classes.items():
-        for field_name, field_info in cls.model_fields.items():
+        for field_name in cls.model_fields:
             column = model_set.get(field_name)
-            if column is None or _is_readonly(field_info):
+            if column is None or not is_written_by_restly(cls, field_name):
                 continue
             through = (
                 ""

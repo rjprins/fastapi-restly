@@ -43,6 +43,27 @@ when you miss it.
    no error: the view did not commit what your dependencies changed in their
    session. If a dependency needs a session of its own, open one there with
    `fr.open_async_session()` or `fr.open_session()`.
+4. A view does not register when a client can send a field that Restly cannot
+   write onto the model. Restly writes a column, a relationship, and any
+   attribute with a setter, such as a property. The error names the field.
+   Before, the value was often lost without an error. For each field, choose
+   one:
+   - The client may not send it, such as a computed total: mark it
+     `fr.ReadOnly`.
+   - Your `create` or `update` handles it: mark it `fr.CustomWrite`. Do this
+     too when your method builds the object itself.
+   - It goes into other columns: give the model a property with a setter.
+   - It is a mistake, such as a typing error in the name: correct it. On a
+     dataclass model, `note: Mapped[str] = ""` is not a column. Write
+     `note: Mapped[str] = mapped_column(default="")`.
+
+   The same error comes on a request when a custom route passes a body of its
+   own to `handle_create` or `handle_update`, and from the functions in
+   `fr.objects`. It comes on each request, so call each of these routes once.
+5. A view on a model with subclasses, as with single table inheritance,
+   answers 422 when a client sets a field that the class of the row does not
+   have. Before, an update lost the value, and a create failed with a
+   `TypeError`. `null` and the default of the field are still accepted.
 
 ### Added
 
@@ -50,6 +71,9 @@ when you miss it.
   take the `Annotated` alias of your session, such as FastAPI's `SessionDep`,
   or a `Depends(...)`. So a view can share the session of an application that
   uses `Depends(get_db, scope="function")`.
+- `fr.CustomWrite[T]` marks a field that your own `create` or `update`
+  writes, such as tags that a client sends by name. Restly checks the value
+  and does not copy it onto the model.
 
 ### Fixed
 
@@ -61,6 +85,17 @@ when you miss it.
 - A second `fr.configure()` with the same session generator no longer raises
   after you registered a view, when the generator is a method, such as
   `db.session`.
+- A value from a client was lost without an error when the model had no
+  attribute for the field: in an update, and on a SQLModel table in a create.
+  A value for a `column_property` with a SQL expression was lost too. Now the
+  view does not register.
+- `fr.schemas.ALL_COLUMNS` marks a `Computed` column `ReadOnly`. Before, a
+  client could send it, and the database refused the write.
+- A create sets a property with a setter on every kind of model. Before, it
+  failed with a `TypeError` on a dataclass model, such as each model on
+  `fr.ModelDefaults`, and lost the value on a SQLModel table.
+- An `fr.IDRef` or `fr.IDSchema` field with the name of a property with a
+  setter gives the row to the setter. Before, Restly dropped it.
 
 ### Changed
 

@@ -13,7 +13,7 @@ from .schemas._base import (
     _check_ref_exists,
     _resolve_ids_to_sqlalchemy_objects,
 )
-from .schemas._base import get_writable_inputs as _get_writable_inputs
+from .schemas._base import is_readonly_field as _is_readonly_field
 
 _T = _TypeVar("_T")
 
@@ -32,8 +32,11 @@ def make_new_object(
     calls this with the view's model.
 
     The schema of ``data`` decides what is written: every field it
-    declares, except those it marks ``ReadOnly``. A time gets the form of its
-    column; see :ref:`utc-times`.
+    declares, except those it marks ``ReadOnly`` or ``CustomWrite``. A time
+    gets the form of its column; see :ref:`utc-times`.
+
+    :raises RestlyConfigurationError: ``model`` has no attribute for a field,
+        or one that cannot be set; see :ref:`custom-write`.
     """
     from .views._schema_to_model import (
         apply_create_assignments,
@@ -56,9 +59,12 @@ def update_object(session: _Session, obj: _T, data: _pydantic.BaseModel) -> _T:
 
     This is the schema-to-ORM update primitive. It resolves Restly reference
     fields and applies only writable inputs: the fields the client sent that
-    the schema of ``data`` does not mark ``ReadOnly``. A time gets the form of
-    its column, as in :func:`make_new_object`. It does not flush. The default
-    ``update`` of a view calls this.
+    the schema of ``data`` does not mark ``ReadOnly`` or ``CustomWrite``. A
+    time gets the form of its column, as in :func:`make_new_object`. It does
+    not flush. The default ``update`` of a view calls this.
+
+    :raises RestlyConfigurationError: the model has no attribute for a field,
+        or one that cannot be set; see :ref:`custom-write`.
     """
     from .views._schema_to_model import (
         apply_update_to_object,
@@ -192,7 +198,8 @@ async def async_update_object(
 
 def _unloaded_written_collections(obj: object, data: _pydantic.BaseModel) -> list[str]:
     """The collections that ``data`` writes and that are not loaded on
-    ``obj``. The update loads them first.
+    ``obj``. The update loads them first, also for a ``CustomWrite`` field:
+    the code of the view sets that one after the update.
 
     To replace a collection, SQLAlchemy first reads the old one. On an async
     session it cannot read inside the assignment and fails with
@@ -214,8 +221,9 @@ def _unloaded_written_collections(obj: object, data: _pydantic.BaseModel) -> lis
     unloaded = state.unloaded
     return [
         name
-        for name in _get_writable_inputs(data)
+        for name in data.model_fields_set
         if name in relationships
+        and not _is_readonly_field(data, name)
         and name in unloaded
         and (relationships[name].uselist or relationships[name].active_history)
     ]

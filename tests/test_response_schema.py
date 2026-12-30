@@ -55,7 +55,7 @@ def test_derive_response_schema_returns_the_class_the_view_uses():
 
     class AccountSchema(fr.IDSchema):
         name: str
-        password: fr.WriteOnly[str]
+        password: fr.WriteOnly[fr.CustomWrite[str]]
 
     AccountResponse = fr.schemas.derive_response_schema(AccountSchema)
 
@@ -127,7 +127,7 @@ def test_only_the_envelope_of_the_pagination_matters():
 def test_a_custom_route_that_names_the_classes_shows_one_type_per_resource():
     class Task(fr.IDMixin, SharedBase):
         title: Mapped[str]
-        archived: Mapped[bool] = False
+        archived: Mapped[bool] = mapped_column(default=False)
 
     class TaskSchema(fr.IDSchema):
         title: str
@@ -568,7 +568,7 @@ def test_a_sqlmodel_table_row_goes_out_as_an_orm_object():
         name: str
 
     class HeroSchema(fr.IDSchema):
-        title: str = pydantic.Field(alias="name")
+        title: fr.ReadOnly[str] = pydantic.Field(alias="name")
 
     class HeroView(fr.RestView):
         prefix = "/heroes"

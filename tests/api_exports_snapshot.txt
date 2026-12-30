@@ -7,6 +7,7 @@ fastapi_restly:
   - ClauseNamespace
   - ContextNamespace
   - ContextParam
+  - CustomWrite
   - IDMixin
   - IDRef
   - IDSchema
@@ -136,6 +137,7 @@ fastapi_restly.query:
 fastapi_restly.schemas:
   - ALL_COLUMNS
   - BaseSchema
+  - CustomWrite
   - IDRef
   - IDSchema
   - MustExist

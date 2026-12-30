@@ -620,42 +620,53 @@ the owner id, use a column default on the model, as
 ### Share a business method
 
 A base view can override a business method once for all its subclasses.
-Here, two resources store a password hash:
+Here, a client sends the tags of two resources by name:
 
 ```python
-class PasswordHashingView(fr.AsyncRestView):
-    """Base for resources that store a password hash. Never registered."""
+from fastapi import HTTPException
+from sqlalchemy import select
+
+
+class TaggedView(fr.AsyncRestView):
+    """Base for resources that take their tags by name. Never registered."""
+
+    async def find_tags(self, names):
+        stmt = select(Tag).where(Tag.name.in_(names))
+        tags = list(await self.session.scalars(stmt))
+        if len(tags) < len(set(names)):
+            raise HTTPException(422, "A tag does not exist")
+        return tags
 
     async def create(self, data):
         obj = await super().create(data)
-        obj.password = hash_password(data.password)
+        obj.tags = await self.find_tags(data.tag_names)
         return obj
 
     async def update(self, obj, data):
         obj = await super().update(obj, data)
-        if "password" in data.model_fields_set:
-            obj.password = hash_password(data.password)
+        if "tag_names" in data.model_fields_set:
+            obj.tags = await self.find_tags(data.tag_names)
         return obj
 
 
 @fr.include_view(app)
-class UserView(PasswordHashingView):
-    prefix = "/users"
-    model = User
-    schema = UserSchema
+class ArticleView(TaggedView):
+    prefix = "/articles"
+    model = Article
+    schema = ArticleSchema
 
 
 @fr.include_view(app)
-class ServiceAccountView(PasswordHashingView):
-    prefix = "/service-accounts"
-    model = ServiceAccount
-    schema = ServiceAccountSchema
+class VideoView(TaggedView):
+    prefix = "/videos"
+    model = Video
+    schema = VideoSchema
 ```
 
-Here, only the HTTP routes receive a plain password, so the hash belongs in
-`create` and `update`. The generated update schema accepts `password` too, so
-without the `update` override a `PATCH` request would store the new password
-without a hash. [Hash a password](#password-hash-example) explains these
+Both schemas mark `tag_names` as
+{data}`fr.CustomWrite <fastapi_restly.schemas.CustomWrite>`, because the view
+writes it. Both also show `tags` in the response, so the view has loaded them
+before `update` replaces them. [Change what the create does](#create-method) explains these
 overrides for one view.
 
 A subclass can override the same method again. Its version then replaces the

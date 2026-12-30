@@ -67,7 +67,7 @@ class RestView(
       returns the domain object. Call it from a custom route to run the
       same steps. You cannot override it.
     * ``create`` / ``update`` / ``delete``: the business method. Auth-free,
-      commit-free; the common override point (hash a password, ...). It
+      commit-free; the common override point (find rows by name, ...). It
       changes objects in the session and does not flush: the commit bracket
       saves.
 
@@ -494,8 +494,8 @@ class RestView(
         default is ``fr.objects.make_new_object`` with the view's
         model: it adds the object to the session, without a flush, so the
         object has no id yet. Override to change the object before the save
-        (hash a password from the request): call ``super().create()``, change
-        the object, and return it.
+        (set the tags that a client sends by name): call
+        ``super().create()``, change the object, and return it.
 
         Nothing is written until the save after this method: the handler runs
         it under ``session.no_autoflush``, so a query here does not flush the

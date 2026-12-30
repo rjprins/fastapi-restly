@@ -11,7 +11,7 @@ import types
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Any, ForwardRef, Union, get_args, get_origin
+from typing import Any, ForwardRef, NamedTuple, Union, get_args, get_origin
 from uuid import UUID
 
 import pydantic
@@ -149,9 +149,17 @@ def _model_annotations(model_cls: type, keys: Collection[str]) -> dict[str, Any]
 _DONT_SET = getattr(LoaderCallableStatus, "DONT_SET", None)
 
 
+class _InitParams(NamedTuple):
+    """The keyword parameters of ``model_cls(...)``."""
+
+    names: frozenset[str]
+    required: frozenset[str]  # without a default
+    takes_any: bool  # has a **kwargs
+
+
 @functools.cache
-def _required_init_params(model_cls: type) -> frozenset[str]:
-    """The keyword parameters of ``model_cls(...)`` that have no default.
+def _init_params(model_cls: type) -> _InitParams:
+    """What the constructor of ``model_cls`` takes.
 
     Reads the signature of ``__init__``, so it also sees a hand-written
     ``__init__`` and a dataclass ``InitVar``, which ``dataclasses.fields()``
@@ -163,14 +171,20 @@ def _required_init_params(model_cls: type) -> frozenset[str]:
     try:
         signature = inspect.signature(model_cls.__init__)
     except (TypeError, ValueError):
-        return frozenset()
+        return _InitParams(frozenset(), frozenset(), True)
     parameters = list(signature.parameters.values())[1:]  # without self
-    keyword = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
-    return frozenset(
-        p.name
-        for p in parameters
-        if p.kind in keyword and p.default is inspect.Parameter.empty
+    keywords = [
+        p for p in parameters if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
+    ]
+    return _InitParams(
+        names=frozenset(p.name for p in keywords),
+        required=frozenset(p.name for p in keywords if p.default is p.empty),
+        takes_any=any(p.kind is p.VAR_KEYWORD for p in parameters),
     )
+
+
+def _required_init_params(model_cls: type) -> frozenset[str]:
+    return _init_params(model_cls).required
 
 
 def _split_optional(annotation: Any) -> tuple[Any, bool]:
@@ -272,9 +286,14 @@ def get_model_fields(model_cls: type[Any]) -> dict[str, Any]:
         if column_default is not None or server_default is not None:
             default = column_default or server_default
 
-        # A column_property over an expression cannot be written. The model
-        # or the server sets a column outside the constructor.
-        is_read_only = not isinstance(column, Column) or name in not_in_init
+        # A column_property over an expression cannot be written, and the
+        # database computes a Computed column. The model or the server sets a
+        # column outside the constructor.
+        is_read_only = (
+            not isinstance(column, Column)
+            or column.computed is not None
+            or name in not_in_init
+        )
         if is_read_only:
             # Only a response has the field, and the row has a value.
             is_optional = is_nullable
@@ -370,8 +389,8 @@ def derive_schema(model: type[Any], *, name: str | None = None) -> type[BaseSche
     This is the schema of a view with ``schema = fr.schemas.ALL_COLUMNS``:
     one field per column, and no relationship fields. These fields are marked
     ``ReadOnly``: ``id``, ``created_at`` and ``updated_at``, a
-    ``column_property`` over a SQL expression, and a column that the
-    constructor does not take (``init=False``).
+    ``column_property`` over a SQL expression, a ``Computed`` column, and a
+    column that the constructor does not take (``init=False``).
 
     A foreign key column that a client can write, such as ``author_id``, is a
     :class:`MustExist` field: on a write, Restly checks that the row exists,

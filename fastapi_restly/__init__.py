@@ -33,6 +33,7 @@ from .models import IDMixin, ModelDefaults, TimestampsMixin
 # Schema utilities
 from .schemas import (
     BaseSchema,
+    CustomWrite,
     IDRef,
     IDSchema,
     MustExist,
@@ -110,6 +111,7 @@ __all__ = [
     "TimestampsMixin",
     # Schemas
     "BaseSchema",
+    "CustomWrite",
     "IDRef",
     "IDSchema",
     "MustExist",

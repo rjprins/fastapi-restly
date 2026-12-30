@@ -251,8 +251,9 @@ value each time it applies the scope. Another user's draft is a 404 on `GET`,
 Write one Pydantic schema for the resource. `fr.ReadOnly` marks a field that
 only goes out, and `fr.WriteOnly` marks a field that only comes in. Restly
 builds the response, create and update schemas from it, with names that
-OpenAPI and generated clients show. Here the `User` model also has
-`password`, `team_id` and `created_at` columns:
+OpenAPI and generated clients show. Here the `User` model also has the
+columns `team_id` and `created_at`, and a property `password` that
+[stores a hash](https://www.fastapi-restly.org/models.html#password-hash-example):
 
 ```python
 class UserSchema(fr.IDSchema):

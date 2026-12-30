@@ -40,7 +40,7 @@ Each route of a `RestView` has two layers that you can change:
   [Change one option of a route](#modify-route).
 - **The business layer**: business methods, such as `create`, `update` and
   `delete`. They make the change to the data. Override one to change what a
-  route does, for example to hash a password or to set a field. See
+  route does, for example to find rows by name or to set a field. See
   [Change what a write does](#business-methods).
 
 Between the two layers, Restly runs a fixed set of steps, such as loading a
@@ -81,8 +81,8 @@ ordinary SQLAlchemy models on a declarative base of your own.
   already has, use another database on one view, such as a read replica, and
   open a session outside a request.
 - [Models](models.md): add Restly's defaults and common columns to your
-  models, and set the values that every write needs, such as the author or a
-  slug.
+  models, and set the values that every write needs, such as the author, a
+  slug or the hash of a password.
 
 ## Views & Routes
 
@@ -116,8 +116,8 @@ own.
 - [Get One](crud_get_one.md): the steps of `GET /{id}`, visibility and
   policy, a row found by a slug or a composite key, and the error for a
   missing row.
-- [Create](crud_create.md): the steps of `POST /`, the `create` method, a
-  password hash, the id of a new row, and a `Location` header.
+- [Create](crud_create.md): the steps of `POST /`, the `create` method, tags
+  by name, the id of a new row, and a `Location` header.
 - [Update](crud_update.md): the steps of `PATCH /{id}`, what you can change,
   the `update` method, a `PUT` route, and an update from a custom route.
 - [Delete](crud_delete.md): the steps of `DELETE /{id}`, the `delete`
@@ -143,7 +143,8 @@ decides what clients send and what they get back. The list route adds
 filter, sort and page parameters to the URL.
 
 - [Schemas & Validation](schemas.md): generate the schema or write it, keep
-  a field out of the requests or the responses, validate input, keep times
+  a field out of the requests or the responses, write a field with your own
+  code, validate input, keep times
   in UTC, keep NaN and infinity, store a Pydantic model in a JSON column, use
   other field names in JSON, such as camelCase, and build a class for each view
   with `SchemaType`.

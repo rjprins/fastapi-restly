@@ -4,6 +4,7 @@ from .._times import in_utc
 from ._base import (
     _REF_EXISTS_REMOVED,
     BaseSchema,
+    CustomWrite,
     IDRef,
     IDSchema,
     MustExist,
@@ -28,7 +29,7 @@ if _typing.TYPE_CHECKING:
 #
 # Framework internals (``OmitReadOnlyMixin``, ``PatchMixin``,
 # ``create_model_with_optional_fields``, ``create_model_without_read_only_fields``,
-# ``readonly_marker``, ``writeonly_marker``, ``getattrs``,
+# ``readonly_marker``, ``writeonly_marker``, ``customwrite_marker``, ``getattrs``,
 # ``rebase_with_model_config``, ``set_schema_title``, ``get_writable_inputs``,
 # ``get_read_only_fields``, ``get_write_only_fields``, ``SQLAlchemyModel``,
 # the ``_generator`` introspection helpers, etc.) live in
@@ -37,6 +38,7 @@ if _typing.TYPE_CHECKING:
 __all__ = [
     "ALL_COLUMNS",
     "BaseSchema",
+    "CustomWrite",
     "MustExist",
     "IDRef",
     "IDSchema",

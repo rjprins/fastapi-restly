@@ -331,9 +331,12 @@ def test_a_table_class_in_a_field_of_a_generic_class_fails():
         {"team_id": (fr.MustExist[int, TeamRow] | None, None)},
         {"team": (fr.IDRef[TeamRow] | None, None)},
         {"team": (fr.IDSchema[TeamRow] | None, None)},
-        {"holder": (ReadOnlyTeamHolder | None, None)},
-        {"tree": (TreeNode | None, None)},
-        {"kind": (Literal["a", "b"], "a"), "pair": (tuple[int, ...], ())},
+        {"holder": (fr.CustomWrite[ReadOnlyTeamHolder | None], None)},
+        {"tree": (fr.CustomWrite[TreeNode | None], None)},
+        {
+            "kind": (fr.CustomWrite[Literal["a", "b"]], "a"),
+            "pair": (fr.CustomWrite[tuple[int, ...]], ()),
+        },
     ],
     ids=[
         "read-only",
@@ -362,7 +365,7 @@ def test_a_recursive_type_alias_in_a_field_registers():
     exec("type Json = dict[str, Json] | list[Json] | str | int | None", namespace)
 
     class DocumentSchema(fr.IDSchema):
-        data: namespace["Json"]
+        data: fr.CustomWrite[namespace["Json"]]
 
     class DocumentView(fr.RestView):
         prefix = "/players"

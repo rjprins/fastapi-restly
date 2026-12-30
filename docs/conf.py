@@ -29,7 +29,12 @@ from sqlalchemy.orm import MappedAsDataclass
 from sqlalchemy.orm.properties import MappedColumn
 
 import fastapi_restly.db as fr_db
-from fastapi_restly.schemas._base import UTCDatetime, readonly_marker, writeonly_marker
+from fastapi_restly.schemas._base import (
+    UTCDatetime,
+    customwrite_marker,
+    readonly_marker,
+    writeonly_marker,
+)
 from fastapi_restly.views._schema_types import SchemaType
 
 # -- Project information -----------------------------------------------------
@@ -315,6 +320,8 @@ def _alias_name(annotation):
             return "fastapi_restly.schemas.ReadOnly", inner
         if meta is writeonly_marker:
             return "fastapi_restly.schemas.WriteOnly", inner
+        if meta is customwrite_marker:
+            return "fastapi_restly.schemas.CustomWrite", inner
         if isinstance(meta, SchemaType):
             return f"fastapi_restly.views.{meta.name}", None
     if in_utc:

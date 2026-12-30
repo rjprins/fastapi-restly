@@ -62,8 +62,8 @@ class BaseSchema(pydantic.BaseModel):
     This needs FastAPI 0.130 or later, with its default response class. A
     Pydantic model of your own in a field follows its own setting.
 
-    It also checks where the ``ReadOnly``, ``WriteOnly`` and ``MustExist``
-    markers are placed. A marker deep inside the type of a field, such as
+    It also checks where the ``ReadOnly``, ``WriteOnly``, ``CustomWrite`` and
+    ``MustExist`` markers are placed. A marker deep inside the type of a field, such as
     ``ReadOnly[int] | None``, would have no effect. So the class raises
     :class:`~fastapi_restly.exc.RestlyConfigurationError` when Python defines
     it. Put the marker around the whole type: ``ReadOnly[int | None]``.
@@ -74,7 +74,7 @@ class BaseSchema(pydantic.BaseModel):
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
         super().__pydantic_init_subclass__(**kwargs)
-        # Reject a ReadOnly/WriteOnly marker buried inside a union member, where
+        # Reject a marker such as ReadOnly buried inside a union member, where
         # it silently no-ops (see ``_reject_buried_markers``). This fires as the
         # schema class is defined, so the mistake surfaces at import time. Views
         # also re-check the schemas they use, to cover schemas that do not derive
@@ -92,6 +92,7 @@ class _Marker:
 
 readonly_marker = _Marker("ReadOnly")
 writeonly_marker = _Marker("WriteOnly")
+customwrite_marker = _Marker("CustomWrite")
 
 _T = TypeVar("_T")
 
@@ -106,6 +107,8 @@ ReadOnly = Annotated[_T, readonly_marker, Field(json_schema_extra={"readOnly": T
 WriteOnly = Annotated[
     _T, writeonly_marker, Field(json_schema_extra={"writeOnly": True}, exclude=True)
 ]
+# Only the marker: the client may send the field, so OpenAPI shows it as any other.
+CustomWrite = Annotated[_T, customwrite_marker]
 
 #: A ``datetime`` field in UTC. It reads a time without an offset as UTC, and
 #: changes a time with an offset to the same time in UTC. So the object of
@@ -191,12 +194,13 @@ def _alias_body(alias: Any, args: tuple[Any, ...]) -> Any:
         return value
 
 
-# A ReadOnly/WriteOnly marker only takes effect as the OUTER annotation of a
+# A field marker only takes effect as the OUTER annotation of a
 # field: its ``Annotated`` metadata has to sit at the field's top level. Nested
 # anywhere inside the field's type -- a union member (``Optional[ReadOnly[T]]``,
 # ``WriteOnly[T] | None``) or a container element (``list[WriteOnly[T]]``) -- the
 # marker silently no-ops: ReadOnly fails to drop the field from create/update (it
-# stays writable) and WriteOnly fails to exclude it from responses (it leaks).
+# stays writable), WriteOnly fails to exclude it from responses (it leaks), and
+# CustomWrite fails to keep Restly from writing the field.
 # The guards below detect that misuse and reject it loudly.
 #
 # Coverage boundary: detection reads ``field_info.annotation``, so a marker
@@ -229,13 +233,13 @@ def _annotation_buries_marker(
 def _find_buried_marker_fields(
     model_cls: type[pydantic.BaseModel],
 ) -> list[tuple[str, _Marker]]:
-    """Return ``(field_name, marker)`` for each field whose ReadOnly/WriteOnly
-    marker is nested inside the field's type instead of wrapping it, where it
+    """Return ``(field_name, marker)`` for each field whose ReadOnly, WriteOnly
+    or CustomWrite marker is nested inside the field's type instead of wrapping it, where it
     does not take effect."""
     buried: list[tuple[str, _Marker]] = []
     for name, field_info in model_cls.model_fields.items():
         top_level = getattr(field_info, "metadata", None) or ()
-        for marker in (readonly_marker, writeonly_marker):
+        for marker in (readonly_marker, writeonly_marker, customwrite_marker):
             if marker in top_level:
                 continue
             if _annotation_buries_marker(field_info.annotation, marker):
@@ -244,7 +248,7 @@ def _find_buried_marker_fields(
 
 
 def _reject_buried_markers(model_cls: type[pydantic.BaseModel]) -> None:
-    """Raise if any field nests a ReadOnly/WriteOnly/RefExists marker inside
+    """Raise if any field nests a marker, such as ReadOnly or RefExists, inside
     its type, where the marker machinery cannot see it."""
     for name, marker in _find_buried_marker_fields(model_cls):
         raise RestlyConfigurationError(
@@ -1808,6 +1812,15 @@ def is_writeonly_field(
     return _is_writeonly(field_info)
 
 
+def is_written_by_restly(schema: type[pydantic.BaseModel], field_name: str) -> bool:
+    """Whether Restly writes a field of ``schema`` onto the model: each field
+    that is not ``ReadOnly`` and not ``CustomWrite``."""
+    field_info = schema.model_fields.get(field_name)
+    if field_info is None:  # an extra field, of a schema with extra="allow"
+        return True
+    return not (_is_readonly(field_info) or customwrite_marker in field_info.metadata)
+
+
 def create_model_without_read_only_fields(
     model_cls: type[pydantic.BaseModel], *, omit: Iterable[str] = ()
 ) -> type[pydantic.BaseModel]:
@@ -2507,24 +2520,24 @@ def set_schema_title(schema_cls: type[pydantic.BaseModel]) -> None:
 
 def get_writable_inputs(schema_obj: pydantic.BaseModel) -> dict[str, Any]:
     """
-    Return a dictionary of field_name: value pairs for writable input fields.
+    Return a dictionary of field_name: value pairs for the fields that Restly
+    writes onto the model.
 
     Filters out:
     - ReadOnly fields
+    - CustomWrite fields, which the code of the app writes
     - fields not provided with input (using Pydantic model_fields_set)
 
-    :param schema_obj: The schema object to extract writable fields from. Its
-        own schema decides which fields are ``ReadOnly``.
-    :returns: Dictionary mapping field names to their values, for writable
-        input fields only.
+    :param schema_obj: The schema object to extract the fields from. Its own
+        schema decides which fields are ``ReadOnly`` or ``CustomWrite``.
+    :returns: Dictionary mapping field names to their values.
     """
     schema_cls = type(schema_obj)
     updated_fields: dict[str, Any] = {}
     for field_name, value in schema_obj:
         if field_name not in schema_obj.model_fields_set:
             continue
-        # Skip readonly fields
-        if is_readonly_field(schema_cls, field_name):
+        if not is_written_by_restly(schema_cls, field_name):
             continue
         updated_fields[field_name] = value
 

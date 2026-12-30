@@ -117,7 +117,7 @@ def test_a_parameter_in_the_prefix_documents_404_on_every_route(Gadget):
 
 class _Tree(pydantic.BaseModel):
     name: str
-    children: list["_Tree"] = []
+    children: fr.CustomWrite[list["_Tree"]] = []
 
 
 def _line_of(model: type) -> type:
@@ -159,7 +159,7 @@ def test_create_documents_404_when_its_body_holds_a_reference(
 ):
     class GadgetCreate(pydantic.BaseModel):
         name: str
-        owner: field_type(Owner) = None  # type: ignore[valid-type]
+        owner: fr.CustomWrite[field_type(Owner)] = None  # type: ignore[valid-type]
 
     class GadgetView(fr.RestView):
         prefix = "/gadgets"
