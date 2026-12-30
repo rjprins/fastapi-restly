@@ -223,6 +223,19 @@ The server sets such a value. Set it on the model, with a column default, so
 that every write path sets it; see
 [Stamp the fields the server owns](#server-stamped-fields).
 
+With `extra="allow"` in the `model_config` of a schema, a client can also send
+keys that the schema does not declare. Restly does not write them onto the
+model. Your own `create` and `update` can read them from `data.model_extra`.
+What a client sends for a `ReadOnly` field is in there too, so take only the
+keys that you know.
+
+On such a schema, do not put a value of the server in `data`. Pydantic keeps
+what you set with `data.tenant_id = ...` or `data.model_copy(update=...)` in
+`model_extra` too. Restly cannot tell it from a key of the client, so it does
+not write it. Use a column default, as above. You can also set the value on
+the object after `super().create(data)`, when the constructor of the model does
+not require it, or after `super().update(...)`.
+
 {data}`fr.WriteOnly[T] <fastapi_restly.schemas.WriteOnly>` marks a field that
 only comes in. The create and update bodies accept it, and no response shows
 it:
@@ -255,6 +268,11 @@ schema outside a view:
   update an ORM object. On a schema that you use yourself, a `ReadOnly`
   field validates and serializes like any other field. OpenAPI marks it
   `readOnly`.
+
+When a schema has `extra="allow"` and a field has an alias, such as `userRole`
+for `user_role`, a client that sends both names gets a 422. Without
+`populate_by_name`, `user_role` alone gives it too. A document in a JSON
+column has the same rule for such a name. It keeps its other extra keys.
 
 A marker must be the outer type of the field. Inside a union or a container,
 as in `Optional[WriteOnly[str]]`, `WriteOnly[str] | None` or

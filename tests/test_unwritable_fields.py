@@ -7,10 +7,13 @@ the code of the app writes.
 """
 
 import asyncio
+import collections
 import dataclasses
 import datetime
 import decimal
 import enum
+import tracemalloc
+import uuid
 import warnings
 from typing import Annotated, Any, Optional
 
@@ -18,7 +21,8 @@ import fastapi
 import pydantic
 import pytest
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import JSON, Column, Computed, ForeignKey, Table, orm, select
+from pydantic.alias_generators import to_camel
+from sqlalchemy import JSON, Column, Computed, ForeignKey, Table, event, orm, select
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.associationproxy import AssociationProxy, association_proxy
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -35,12 +39,14 @@ from typing_extensions import TypeAliasType
 
 import fastapi_restly as fr
 from fastapi_restly.exc import RestlyConfigurationError, RestlyMisuseWarning
+from fastapi_restly.models import PydanticJSON
 from fastapi_restly.objects import make_new_object, update_object
 from fastapi_restly.schemas._base import get_writable_inputs
 from fastapi_restly.views import IDType, ViewCreate, ViewResponse
 from fastapi_restly.views._schema_to_model import (
     apply_update_to_object,
     build_create_plan,
+    refuse_extra_keys_named_as_a_field,
 )
 
 from ._models import SharedBase
@@ -879,25 +885,362 @@ def test_a_custom_route_with_a_field_that_the_model_lacks_raises(client):
     assert client.get("/things/").json()["data"] == [created]
 
 
-def test_an_extra_field_of_an_update_is_not_an_error(sync_db):
-    """A schema with ``extra="allow"`` lets the client send any key, so an
-    unknown one is not a mistake in the schema."""
+# --- extra fields ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "view_class",
+    [fr.RestView, fr.AsyncRestView, fr.ReactAdminView, fr.AsyncReactAdminView],
+)
+@pytest.mark.parametrize("own_schemas", [True, False])
+def test_an_extra_key_is_never_written(client, sync_db, view_class, own_schemas):
+    """With ``extra="allow"`` the client chooses the names of the extra keys. A
+    write of them would let a client set each column of the row."""
+
+    class Team(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+
+    class User(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        admin: Mapped[bool] = mapped_column(default=False)
+        hidden: Mapped[str] = mapped_column(default="mine")
+        team_id: Mapped[int | None] = mapped_column(ForeignKey(Team.id), default=None)
+        team: Mapped[Team | None] = relationship(default=None)
+
+        @property
+        def role(self) -> str:
+            return "admin" if self.admin else "user"
+
+        @role.setter
+        def role(self, value: str) -> None:
+            self.admin = value == "admin"
+
+    allow = pydantic.ConfigDict(extra="allow")
+
+    class UserSchema(fr.IDSchema):
+        model_config = allow
+        name: str
+        admin: fr.ReadOnly[bool]
+
+    class UserBody(fr.BaseSchema):
+        model_config = allow
+        name: str = "a"
+
+    class WholeRow(fr.IDSchema):
+        name: str
+        admin: bool
+        hidden: str
+        team_id: int | None
+
+    class UserView(view_class):
+        prefix = "/users"
+        model = User
+        schema = UserSchema
+        response_schema = WholeRow
+
+    if own_schemas:
+        UserView.create_schema = UserView.update_schema = UserBody
+    fr.include_view(client.app, UserView)
+    create_tables()
+    SharedBase.metadata.create_all(sync_db[0])
+    extra = {
+        "id": 99,
+        "admin": True,
+        "hidden": "theirs",
+        "team_id": 7,
+        "team": 7,
+        "role": "admin",
+        "metadata": 1,
+        "nonsense": 1,
+    }
+    row = {"id": 1, "admin": False, "hidden": "mine", "team_id": None}
+    created = client.post("/users/", json={"name": "a", **extra})
+    assert created.json() == {**row, "name": "a"}
+    changed = client.patch("/users/1", json={"name": "b", **extra})
+    assert changed.json() == {**row, "name": "b"}
+    if hasattr(view_class, "put"):
+        replaced = client.put("/users/1", json={**extra, "name": "c", "id": 1})
+        assert replaced.json() == {**row, "name": "c"}
+
+
+def test_own_code_can_read_the_extra_keys(sync_db):
     engine, make_session = sync_db
 
     class Thing(fr.IDMixin, SharedBase):
         name: Mapped[str]
 
-    class ThingUpdate(pydantic.BaseModel, extra="allow"):
+    class ThingBody(pydantic.BaseModel, extra="allow"):
         name: str
 
     SharedBase.metadata.create_all(engine)
     with make_session() as session:
-        thing = Thing(name="a")
-        session.add(thing)
-        update_object(session, thing, ThingUpdate(name="b", other=1))
-        assert thing.name == "b"
-        with pytest.raises(TypeError, match="other"):
-            make_new_object(session, Thing, ThingUpdate(name="b", other=1))
+        data = ThingBody(name="a", other=1)
+        thing = make_new_object(session, Thing, data)
+        update_object(session, thing, ThingBody(name="b", other=2, id=5))
+        session.flush()
+        assert (thing.id, thing.name) == (1, "b")
+        assert data.model_extra == {"other": 1}
+
+
+@pytest.mark.parametrize("extra", ["ignore", "forbid", "allow"])
+def test_a_value_that_own_code_adds_to_the_data(sync_db, extra):
+    """``model_copy`` can add a name that the schema does not declare. It comes
+    from the server, so it is written. With ``extra="allow"``, Pydantic keeps
+    it with the keys of the client, and nothing can tell them apart."""
+    engine, make_session = sync_db
+
+    class Note(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        owner_id: Mapped[int] = mapped_column(default=0)
+
+    class NoteBody(pydantic.BaseModel, extra=extra):
+        name: str
+
+    SharedBase.metadata.create_all(engine)
+    with make_session() as session:
+        data = NoteBody(name="a")
+        note = make_new_object(session, Note, data.model_copy(update={"owner_id": 7}))
+        session.flush()
+        assert note.owner_id == (0 if extra == "allow" else 7)
+        update_object(session, note, data.model_copy(update={"owner_id": 8}))
+        assert note.owner_id == (0 if extra == "allow" else 8)
+        if extra == "allow":
+            data.owner_id = 9
+            assert make_new_object(session, Note, data).owner_id == 0
+
+
+@pytest.mark.parametrize("view_class", [fr.RestView, fr.AsyncRestView])
+@pytest.mark.parametrize("by_name", [True, False])
+def test_an_extra_key_cannot_take_the_name_of_a_field(
+    client, sync_db, view_class, by_name
+):
+    """For the alias ``userRole``, Pydantic keeps ``user_role`` as an extra key
+    next to the field ``user_role``. The checks read the one, so a write of the
+    other would pass them by."""
+
+    class User(fr.IDMixin, SharedBase):
+        user_role: Mapped[str]
+        age: Mapped[int] = mapped_column(default=1)
+
+    class UserSchema(fr.IDSchema):
+        model_config = pydantic.ConfigDict(
+            extra="allow", alias_generator=to_camel, populate_by_name=by_name
+        )
+        user_role: str = "user"
+        age: fr.ReadOnly[int] = pydantic.Field(alias="userAge")
+
+    def authorize(self, action, obj=None, data=None):
+        if data is not None and data.user_role == "hr":
+            raise fr.exc.Forbidden("no")
+
+    async def async_authorize(self, action, obj=None, data=None):
+        authorize(self, action, obj, data)
+
+    is_async = view_class is fr.AsyncRestView
+    settings = {
+        "prefix": "/users",
+        "model": User,
+        "schema": UserSchema,
+        "authorize": async_authorize if is_async else authorize,
+    }
+    fr.include_view(client.app, type("UserView", (view_class,), settings))
+    create_tables()
+    SharedBase.metadata.create_all(sync_db[0])
+    refused = {
+        "type": "extra_forbidden",
+        "loc": ["body", "user_role"],
+        "msg": "Send this field only as 'userRole'",
+        "input": "hr",
+    }
+    row = {"id": 1, "userRole": "user", "userAge": 1}
+    assert client.post("/users/", json={"userRole": "user"}).json() == row
+    both = {"userRole": "user", "user_role": "hr"}
+    for send, path in [(client.post, "/users/"), (client.patch, "/users/1")]:
+        send(path, json={"userRole": "hr"}, assert_status_code=403)
+        answer = send(path, json=both, assert_status_code=422)
+        assert answer.json()["detail"] == [refused]
+        status = 403 if by_name else 422
+        send(path, json={"user_role": "hr"}, assert_status_code=status)
+    assert client.get("/users/").json()["data"] == [row]
+    changed = client.patch("/users/1", json={"userRole": "x", "age": 9, "userAge": 9})
+    assert changed.json() == {**row, "userRole": "x"}
+
+
+@pytest.mark.parametrize("column_type", [JSON, PydanticJSON])
+def test_an_extra_key_in_a_document_cannot_take_the_name_of_a_field(
+    client, sync_db, column_type
+):
+    """The dump of a document writes the extra key over the field. The column
+    would then hold a value that no check has seen."""
+
+    class Part(pydantic.BaseModel):
+        model_config = pydantic.ConfigDict(extra="allow", alias_generator=to_camel)
+        max_size: int = pydantic.Field(1, le=10)
+        path: int = pydantic.Field(1, validation_alias=pydantic.AliasPath("p", 0))
+
+    class Doc(pydantic.BaseModel, extra="allow"):
+        parts: list[Part] = []
+        by_name: dict[str, Part] = {}
+
+    class Shop(fr.IDMixin, SharedBase):
+        doc: Mapped[Doc] = mapped_column(
+            JSON if column_type is JSON else PydanticJSON(Doc)
+        )
+
+    class ShopSchema(fr.IDSchema):
+        doc: Doc
+
+    class ShopView(fr.RestView):
+        prefix = "/shops"
+        model = Shop
+        schema = ShopSchema
+
+    fr.include_view(client.app, ShopView)
+    SharedBase.metadata.create_all(sync_db[0])
+    good = {"parts": [{"maxSize": 2, "color": "red"}], "note": {"max_size": 3}}
+    created = client.post("/shops/", json={"doc": good}).json()
+    assert created["doc"]["parts"][0]["color"] == "red"
+    assert created["doc"]["note"] == {"max_size": 3}
+    evil = {"maxSize": 2, "max_size": "evil", "path": 5}
+    bad = {"parts": [{}, evil], "by_name": {"a": evil}}
+    for send, path in [(client.post, "/shops/"), (client.patch, "/shops/1")]:
+        errors = send(path, json={"doc": bad}, assert_status_code=422).json()["detail"]
+        assert [(error["loc"][2:], error["msg"]) for error in errors] == [
+            (["parts", 1, "max_size"], "Send this field only as 'maxSize'"),
+            (["parts", 1, "path"], "Extra inputs are not permitted"),
+            (["by_name", "a", "max_size"], "Send this field only as 'maxSize'"),
+            (["by_name", "a", "path"], "Extra inputs are not permitted"),
+        ]
+    assert client.get("/shops/").json()["data"] == [created]
+
+
+class _Part(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="allow", alias_generator=to_camel)
+    max_size: int = pydantic.Field(1, le=10)
+
+
+@pytest.mark.parametrize(
+    ("type_", "value", "path"),
+    [
+        (list[_Part], [{}, {"max_size": 11}], [1]),
+        (collections.deque[_Part], [{}, {"max_size": 11}], [1]),
+        (tuple[_Part, int], [{"max_size": 11}, 1], [0]),
+        (pydantic.RootModel[list[_Part]], [{"max_size": 11}], [0]),
+        (dict[uuid.UUID, _Part], {str(uuid.UUID(int=1)): {"max_size": 11}}, None),
+    ],
+)
+@pytest.mark.parametrize("view_class", [fr.RestView, fr.AsyncRestView])
+def test_own_code_in_a_write_action_gets_no_unchecked_value(
+    client, sync_db, view_class, type_, value, path
+):
+    """The write action checks its ``data``, also when own code stores it."""
+
+    class Shop(fr.IDMixin, SharedBase):
+        doc: Mapped[Any] = mapped_column(JSON)
+
+    class ShopBody(pydantic.BaseModel):
+        doc: type_
+
+    def authorize(self, action, obj=None, data=None):
+        raise AssertionError("the body is refused before this")
+
+    async def async_authorize(self, action, obj=None, data=None):
+        authorize(self, action, obj, data)
+
+    def add(self, data):
+        shop = Shop(doc=data.doc)
+        with self.write_action("create", obj=shop, data=data):
+            self.session.add(shop)
+
+    async def async_add(self, data):
+        shop = Shop(doc=data.doc)
+        async with self.write_action("create", obj=shop, data=data):
+            self.session.add(shop)
+
+    is_async = view_class is fr.AsyncRestView
+    method = async_add if is_async else add
+    method.__annotations__["data"] = ShopBody
+    settings = {
+        "prefix": "/shops",
+        "model": Shop,
+        "schema": _schema(doc=(Any, ...)),
+        "authorize": async_authorize if is_async else authorize,
+        "add": fr.post("/add")(method),
+    }
+    fr.include_view(client.app, type("ShopView", (view_class,), settings))
+    answer = client.post("/shops/add", json={"doc": value}, assert_status_code=422)
+    (error,) = answer.json()["detail"]
+    path = [str(uuid.UUID(int=1))] if path is None else path
+    assert error["loc"] == ["body", "doc", *path, "max_size"]
+
+
+def test_a_deep_body_takes_no_extra_memory():
+    """A full path for each part would take gigabytes for this body."""
+    deep = []
+    for _ in range(10_000):
+        deep = [deep]
+    data = _Part(note=deep)
+    tracemalloc.start()
+    try:
+        refuse_extra_keys_named_as_a_field(data)
+        assert tracemalloc.get_traced_memory()[1] < 5_000_000
+    finally:
+        tracemalloc.stop()
+
+
+def test_an_extra_relationship_does_not_clear_the_foreign_key(sync_db):
+    """The relationship counts as not sent. On SQLAlchemy 2.0, its default
+    ``None`` would otherwise go over the id at the flush."""
+    engine, make_session = sync_db
+
+    class Team(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+
+    class User(fr.IDMixin, SharedBase):
+        team_id: Mapped[int | None] = mapped_column(ForeignKey(Team.id), default=None)
+        team: Mapped[Team | None] = relationship(default=None)
+
+    class UserBody(pydantic.BaseModel, extra="allow"):
+        team_id: int
+
+    SharedBase.metadata.create_all(engine)
+    with make_session() as session:
+        session.add(Team(name="a"))
+        session.flush()
+        user = make_new_object(session, User, UserBody(team_id=1, team=5))
+        session.flush()
+        session.refresh(user)
+        assert user.team_id == 1
+
+
+def test_an_extra_key_starts_no_query(sync_db):
+    """Not for a relationship of the model, and not for a value that is a
+    reference."""
+    engine, make_session = sync_db
+
+    class Book(fr.IDMixin, SharedBase):
+        shelf_id: Mapped[int] = mapped_column(ForeignKey("shelf.id"))
+
+    class Shelf(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        books: Mapped[list[Book]] = relationship(default_factory=list)
+
+    class ShelfBody(pydantic.BaseModel, extra="allow"):
+        __pydantic_extra__: dict[str, fr.IDRef[Shelf]]
+        name: str
+
+    SharedBase.metadata.create_all(engine)
+    with make_session() as session:
+        session.add(Shelf(name="a"))
+        session.commit()
+        shelf = session.scalars(select(Shelf)).one()
+        statements = []
+        event.listen(
+            engine, "before_cursor_execute", lambda *args: statements.append(args[2])
+        )
+        update_object(session, shelf, ShelfBody(name="b", books=1, other=99))
+        make_new_object(session, Shelf, ShelfBody(name="c", books=1, other=99))
+        assert (shelf.name, statements) == ("b", [])
 
 
 # --- fr.CustomWrite ----------------------------------------------------------

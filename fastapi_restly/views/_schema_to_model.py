@@ -8,6 +8,7 @@ its relationship in one body name the same row.
 
 import dataclasses
 import inspect
+from collections.abc import Iterable, Mapping, Sequence, Set
 from typing import Any, Iterator, Protocol, cast
 
 import fastapi
@@ -22,12 +23,16 @@ from .._mapping import is_mapped_instance, is_to_many_relationship
 from .._times import value_error_reason
 from ..schemas import IDSchema
 from ..schemas._base import (
+    _JSON_SCALAR_TYPES,
     _SECRET_TYPES,
     _client_name,
     _json_data,
     get_writable_inputs,
+    is_readonly_field,
     is_reference_field,
     is_written_by_restly,
+    sent_fields,
+    values_to_write,
 )
 from ..schemas._generator import _init_params, _required_init_params
 from ._unwritable import fields_of_other_classes
@@ -63,7 +68,8 @@ def _goes_to_constructor(model_cls: type[Any], name: str) -> bool:
         field = getattr(model_cls, "__dataclass_fields__", {}).get(name)
         in_init = field is None or field.init
         return params.takes_any and in_init and _is_own_name(model_cls, name)
-    # An extra field that the model lacks: the constructor refuses it.
+    # A name that own code added to the data, and that the model lacks: the
+    # constructor refuses it.
     return inspect.getattr_static(model_cls, name, None) is None
 
 
@@ -365,6 +371,90 @@ def _reference_identity_detail(identity: object) -> Any:
     return identity
 
 
+def refuse_extra_keys_named_as_a_field(data: Any) -> None:
+    """Refuse an extra key with the Python name of a field that has an alias,
+    in ``data`` and in the models inside it, such as a JSON document.
+
+    With ``extra="allow"``, Pydantic keeps ``user_role`` next to the field
+    ``user_role`` that the client sends as ``userRole``. The checks read the
+    field, and a dump gives the extra key. Pydantic also counts the field as
+    sent when the client sent only ``user_role``, so an update would write the
+    default.
+
+    :raises RequestValidationError: the client sent such a key.
+    """
+    errors: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    # The name and the key of each field, by class: a body can hold many
+    # objects of one class.
+    client_names: dict[type[Any], dict[str, str]] = {}
+    # Each part of the body: the index of the part that holds it, its key there
+    # and its value. A full path for each part would take memory that grows
+    # with the square of a deep body. The list grows while the loop reads it.
+    pending: list[tuple[int, Any, Any]] = [(-1, "body", data)]
+    for index, (_, _, item) in enumerate(pending):
+        parts: Iterable[tuple[Any, Any]]
+        if isinstance(item, pydantic.BaseModel):
+            cls = type(item)
+            fields = client_names.get(cls)
+            if fields is None:
+                fields = client_names[cls] = {
+                    name: _client_name(name, field_info)
+                    for name, field_info in cls.model_fields.items()
+                    if not is_readonly_field(cls, name)
+                }
+            extra = item.model_extra or {}
+            errors.extend(
+                {
+                    "type": "extra_forbidden",
+                    "loc": (*_body_path(pending, index), name),
+                    "msg": "Extra inputs are not permitted"
+                    if fields[name] == name
+                    else f"Send this field only as '{fields[name]}'",
+                    "input": value,
+                }
+                for name, value in extra.items()
+                if name in fields
+            )
+            values = item.__dict__
+            # The path of Pydantic has no part for the root of a RootModel.
+            is_root = isinstance(item, pydantic.RootModel)
+            parts = [
+                (None if is_root else fields[name], values[name])
+                for name in fields
+                if name in values
+            ]
+            parts += extra.items()
+        elif isinstance(item, Mapping):
+            parts = item.items()
+        elif isinstance(item, (Sequence, Set)) and not isinstance(
+            item, (str, bytes, bytearray)
+        ):
+            parts = enumerate(item)
+        else:
+            continue
+        if id(item) in seen:
+            continue
+        seen.add(id(item))
+        pending.extend(
+            (index, key, part)
+            for key, part in parts
+            if type(part) not in _JSON_SCALAR_TYPES
+        )
+    if errors:
+        raise RequestValidationError(errors)
+
+
+def _body_path(parts: list[tuple[int, Any, Any]], index: int) -> tuple[Any, ...]:
+    """The keys that lead to ``parts[index]``, from the body down."""
+    path = []
+    while index >= 0:
+        index, key, _ = parts[index]
+        if key is not None:
+            path.append(key)
+    return tuple(reversed(path))
+
+
 def validate_resolved_reference_consistency(
     model_cls: type[Any],
     schema_obj: pydantic.BaseModel,
@@ -421,24 +511,6 @@ def validate_resolved_reference_consistency(
                 f"{_reference_identity_detail(relation_identity)}"
             ),
         )
-
-
-def iter_creatable_fields(schema_obj: pydantic.BaseModel) -> Iterator[tuple[str, Any]]:
-    """Iterate over (field_name, value) pairs that should be used to construct a new
-    ORM object from ``schema_obj``.
-
-    Fields marked as ``ReadOnly`` or ``CustomWrite`` are skipped. Unlike
-    :func:`get_writable_inputs`, this also includes fields that were not
-    explicitly provided, so that schema-level defaults end up on the new
-    object. :func:`build_create_plan` does not pass a field that the client
-    left out with the value ``None``, unless the constructor requires it, so
-    the model's default applies.
-    """
-    schema_cls = type(schema_obj)
-    for field_name, value in schema_obj:
-        if not is_written_by_restly(schema_cls, field_name):
-            continue
-        yield field_name, value
 
 
 def _add_null_reference_to_create_plan(
@@ -582,18 +654,24 @@ def build_create_plan(
     ``{field: object_or_list}`` mapping returned by the IDSchema resolver (sync
     vs async); a resolved reference field uses that ORM value instead of the
     request's ``IDRef`` that is still on ``schema_obj``.
+
+    Unlike an update, a create also writes the fields that the client left out,
+    so that the defaults of the schema end up on the new object. A field that
+    the client left out with the value ``None`` is not passed, unless the
+    constructor requires it, so the default of the model applies.
     """
     schema_cls = type(schema_obj)
     resolved = resolved or {}
+    sent = sent_fields(schema_obj)
 
     plan = _CreatePlan(kwargs={}, post_assignments={})
     others = fields_of_other_classes(schema_cls, model_cls, create=True)
-    for field_name, value in iter_creatable_fields(schema_obj):
+    for field_name, value in values_to_write(schema_obj).items():
         if _is_for_another_class(schema_obj, field_name, others):
             continue
         if field_name in resolved:
             value = resolved[field_name]
-        left_out = value is None and field_name not in schema_obj.model_fields_set
+        left_out = value is None and field_name not in sent
         if isinstance(value, IDSchema) and _is_mapped_column(model_cls, field_name):
             if _goes_to_constructor(model_cls, field_name):
                 plan.kwargs[field_name] = value.id
@@ -631,8 +709,7 @@ def build_create_plan(
     plan.unsupplied_relationships = [
         name
         for name in _many_to_one_names(model_cls)
-        if name not in schema_obj.model_fields_set
-        or not is_written_by_restly(schema_cls, name)
+        if name not in sent or not is_written_by_restly(schema_cls, name)
     ]
     for name in plan.unsupplied_relationships:
         # __init__ demands the argument; the None is unset after construction.

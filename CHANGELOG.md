@@ -64,6 +64,32 @@ when you miss it.
    answers 422 when a client sets a field that the class of the row does not
    have. Before, an update lost the value, and a create failed with a
    `TypeError`. `null` and the default of the field are still accepted.
+6. Silent: when the schema of a request body has `extra="allow"`, Restly no
+   longer writes the keys that the schema does not declare. If your
+   application needs one of them on the model, declare it as a field, or read
+   it from `data.model_extra` in your own `create` and `update`. The same
+   holds for a value that your code adds to such a body, with
+   `data.tenant_id = ...` or with `data.model_copy(update=...)`. Set it with a
+   [column default](https://www.fastapi-restly.org/models.html#server-stamped-fields),
+   or on the object after `super().create(data)` or `super().update(...)`. In a
+   create, that works only when the constructor of the model does not require
+   the value. A document in a JSON column keeps its extra keys.
+7. When a schema has `extra="allow"` and a field has an alias, such as
+   `userRole` for `user_role`, a client that sends both names gets a 422.
+   Without `populate_by_name`, `user_role` alone gives it too. This also holds
+   in a document of a JSON column.
+
+### Security
+
+- With `extra="allow"` on a schema, a client could write every column of the
+  model: a `ReadOnly` field, a column that the schema does not declare, a
+  foreign key without its check, and the primary key. The view wrote each key
+  that the client sent. When a field had an alias, such as `userRole`, a
+  client could also send `user_role`. That value was written without the
+  checks of the field, and your `authorize` did not see it. This also worked
+  in a document of a JSON column. Version 0.15.0 and older versions have this
+  problem. If you stay on one of them, remove `extra="allow"` from the schemas
+  of your views and of their JSON documents.
 
 ### Added
 

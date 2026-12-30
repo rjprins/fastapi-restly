@@ -24,7 +24,7 @@ from fastapi_restly.query._shared import _escape_like_value
 from ._models import SharedBase
 
 
-class User(fr.IDMixin, SharedBase):
+class SearchUser(fr.IDMixin, SharedBase):
     name: Mapped[str] = mapped_column()
     email: Mapped[str] = mapped_column()
     description: Mapped[str] = mapped_column()
@@ -59,7 +59,7 @@ class UserSchema(fr.IDSchema):
 
 class TestWhichFieldsHaveIt:
     def test_a_text_column_has_it(self):
-        fields = derive_list_params_schema(UserSchema, User).model_fields
+        fields = derive_list_params_schema(UserSchema, SearchUser).model_fields
 
         for name in ("name", "email", "description"):
             assert f"{name}__icontains" in fields
@@ -146,7 +146,7 @@ class TestWhichFieldsHaveIt:
             name: str = Field(alias="userName")
             age: int
 
-        fields = derive_list_params_schema(Schema, User).model_fields
+        fields = derive_list_params_schema(Schema, SearchUser).model_fields
         assert "userName__icontains" in fields
         assert "name__icontains" not in fields
 
@@ -167,11 +167,14 @@ class TestWhichFieldsHaveIt:
         assert "address.city__icontains" in fields
 
     def test_contains_is_gone(self):
-        fields = derive_list_params_schema(UserSchema, User).model_fields
+        fields = derive_list_params_schema(UserSchema, SearchUser).model_fields
         assert "name__contains" not in fields
         with pytest.raises(BadQueryParam, match="Unsupported filter operator"):
             _apply_filtering(
-                QueryParams("name__contains=a"), select(User), User, UserSchema
+                QueryParams("name__contains=a"),
+                select(SearchUser),
+                SearchUser,
+                UserSchema,
             )
 
 
@@ -179,8 +182,8 @@ class TestWhatItFinds:
     def test_it_takes_the_whole_text(self):
         stmt = _apply_filtering(
             QueryParams("name__icontains=john doe&age__gte=25"),
-            select(User),
-            User,
+            select(SearchUser),
+            SearchUser,
             UserSchema,
         )
         sql = str(stmt.compile(compile_kwargs={"literal_binds": True}))
@@ -205,8 +208,8 @@ class TestWhatItFinds:
         with pytest.raises(BadQueryParam):
             _apply_filtering(
                 QueryParams("nonexistent__icontains=value"),
-                select(User),
-                User,
+                select(SearchUser),
+                SearchUser,
                 UserSchema,
             )
 
@@ -214,6 +217,9 @@ class TestWhatItFinds:
         with warnings.catch_warnings():
             warnings.simplefilter("error", SADeprecationWarning)
             stmt = _apply_filtering(
-                QueryParams("name__icontains="), select(User), User, UserSchema
+                QueryParams("name__icontains="),
+                select(SearchUser),
+                SearchUser,
+                UserSchema,
             )
         assert "WHERE" not in str(stmt)

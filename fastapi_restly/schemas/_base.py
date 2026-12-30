@@ -1063,7 +1063,7 @@ def _id_schema_fields(
     repeats, so a repeated id cannot give a false 404.
 
     A tuple counts only when :func:`_is_reference_tuple` accepts it."""
-    for field in schema_obj.model_fields_set:
+    for field in sent_fields(schema_obj):
         value = getattr(schema_obj, field, None)
         model = _reference_model(value)
         if model is not None:
@@ -1816,9 +1816,35 @@ def is_written_by_restly(schema: type[pydantic.BaseModel], field_name: str) -> b
     """Whether Restly writes a field of ``schema`` onto the model: each field
     that is not ``ReadOnly`` and not ``CustomWrite``."""
     field_info = schema.model_fields.get(field_name)
-    if field_info is None:  # an extra field, of a schema with extra="allow"
+    if field_info is None:  # added by own code; see values_to_write
         return True
     return not (_is_readonly(field_info) or customwrite_marker in field_info.metadata)
+
+
+def sent_fields(schema_obj: pydantic.BaseModel) -> set[str]:
+    """``model_fields_set`` without the extra keys of ``extra="allow"``."""
+    return schema_obj.model_fields_set - (schema_obj.model_extra or {}).keys()
+
+
+def values_to_write(schema_obj: pydantic.BaseModel) -> dict[str, Any]:
+    """The values of ``schema_obj`` that Restly writes onto the model, also for
+    the fields that the client left out.
+
+    An extra key of a schema with ``extra="allow"`` is not in it. The client
+    chooses the name of such a key, so a write would let a client set any
+    column. A name that the schema does not declare can also come from the code
+    of the app, through ``data.model_copy(update={"owner_id": 7})``. Pydantic
+    keeps that one with the fields, so it is written. With ``extra="allow"``
+    Pydantic puts it with the keys of the client, and also what
+    ``data.owner_id = 7`` sets. Nothing can tell those from the keys of the
+    client, so they are not written.
+    """
+    schema_cls = type(schema_obj)
+    return {
+        name: value
+        for name, value in schema_obj.__dict__.items()
+        if not name.startswith("_") and is_written_by_restly(schema_cls, name)
+    }
 
 
 def create_model_without_read_only_fields(
@@ -2526,19 +2552,16 @@ def get_writable_inputs(schema_obj: pydantic.BaseModel) -> dict[str, Any]:
     Filters out:
     - ReadOnly fields
     - CustomWrite fields, which the code of the app writes
+    - extra keys of a schema with ``extra="allow"``
     - fields not provided with input (using Pydantic model_fields_set)
 
     :param schema_obj: The schema object to extract the fields from. Its own
         schema decides which fields are ``ReadOnly`` or ``CustomWrite``.
     :returns: Dictionary mapping field names to their values.
     """
-    schema_cls = type(schema_obj)
-    updated_fields: dict[str, Any] = {}
-    for field_name, value in schema_obj:
-        if field_name not in schema_obj.model_fields_set:
-            continue
-        if not is_written_by_restly(schema_cls, field_name):
-            continue
-        updated_fields[field_name] = value
-
-    return updated_fields
+    sent = sent_fields(schema_obj)
+    return {
+        name: value
+        for name, value in values_to_write(schema_obj).items()
+        if name in sent
+    }

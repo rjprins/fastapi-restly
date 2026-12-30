@@ -14,6 +14,7 @@ from .schemas._base import (
     _resolve_ids_to_sqlalchemy_objects,
 )
 from .schemas._base import is_readonly_field as _is_readonly_field
+from .schemas._base import sent_fields as _sent_fields
 
 _T = _TypeVar("_T")
 
@@ -41,9 +42,11 @@ def make_new_object(
     from .views._schema_to_model import (
         apply_create_assignments,
         build_create_plan,
+        refuse_extra_keys_named_as_a_field,
         validate_resolved_reference_consistency,
     )
 
+    refuse_extra_keys_named_as_a_field(data)
     resolved = _resolve_ids_to_sqlalchemy_objects(session, data, model)
     _check_ref_exists(session, data)
     validate_resolved_reference_consistency(model, data, resolved)
@@ -68,9 +71,11 @@ def update_object(session: _Session, obj: _T, data: _pydantic.BaseModel) -> _T:
     """
     from .views._schema_to_model import (
         apply_update_to_object,
+        refuse_extra_keys_named_as_a_field,
         validate_resolved_reference_consistency,
     )
 
+    refuse_extra_keys_named_as_a_field(data)
     resolved = _resolve_ids_to_sqlalchemy_objects(session, data, type(obj))
     _check_ref_exists(session, data)
     validate_resolved_reference_consistency(type(obj), data, resolved)
@@ -164,9 +169,11 @@ async def async_make_new_object(
     from .views._schema_to_model import (
         apply_create_assignments,
         build_create_plan,
+        refuse_extra_keys_named_as_a_field,
         validate_resolved_reference_consistency,
     )
 
+    refuse_extra_keys_named_as_a_field(data)
     resolved = await _async_resolve_ids_to_sqlalchemy_objects(session, data, model)
     await _async_check_ref_exists(session, data)
     validate_resolved_reference_consistency(model, data, resolved)
@@ -183,9 +190,11 @@ async def async_update_object(
     """Async equivalent of :func:`update_object`."""
     from .views._schema_to_model import (
         apply_update_to_object,
+        refuse_extra_keys_named_as_a_field,
         validate_resolved_reference_consistency,
     )
 
+    refuse_extra_keys_named_as_a_field(data)
     resolved = await _async_resolve_ids_to_sqlalchemy_objects(session, data, type(obj))
     await _async_check_ref_exists(session, data)
     validate_resolved_reference_consistency(type(obj), data, resolved)
@@ -221,7 +230,7 @@ def _unloaded_written_collections(obj: object, data: _pydantic.BaseModel) -> lis
     unloaded = state.unloaded
     return [
         name
-        for name in data.model_fields_set
+        for name in _sent_fields(data)
         if name in relationships
         and not _is_readonly_field(data, name)
         and name in unloaded

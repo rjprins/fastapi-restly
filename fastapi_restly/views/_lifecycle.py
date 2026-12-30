@@ -74,6 +74,7 @@ from ..schemas._base import (
     _hides_value,
     _remember_checked_references,
 )
+from ._schema_to_model import refuse_extra_keys_named_as_a_field
 
 
 class AsyncWriteHost(Protocol):
@@ -574,6 +575,7 @@ async def _async_joined_bracket(
     owner = _require_shared_write_action_commit(session)
     owner.require_active(asynchronous=True)
     row = _row_in_database(obj)
+    refuse_extra_keys_named_as_a_field(data)
     await host.authorize(action, obj=row, data=data)
     # only an update sends data for the row itself: the data of a
     # write_action can be for another row or another model
@@ -642,6 +644,7 @@ def _joined_bracket(
     owner = _require_shared_write_action_commit(session)
     owner.require_active()
     row = _row_in_database(obj)
+    refuse_extra_keys_named_as_a_field(data)
     host.authorize(action, obj=row, data=data)
     # only an update sends data for the row itself: the data of a
     # write_action can be for another row or another model
