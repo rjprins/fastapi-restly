@@ -1,4 +1,5 @@
-"""Find the routes of an app on every FastAPI version that Restly supports.
+"""Find the routes of an app and their dependencies, on every FastAPI version
+that Restly supports.
 
 FastAPI 0.137 changed how an app holds the routes of a router that it
 includes. Before, ``include_router`` copied those routes into ``app.routes``.
@@ -9,6 +10,7 @@ routes from it when it needs them.
 from collections.abc import Iterable, Iterator
 from typing import Any
 
+from fastapi.dependencies.models import Dependant
 from starlette.routing import BaseRoute
 from starlette.types import Scope
 
@@ -47,3 +49,12 @@ def matched_route(scope: Scope) -> Any:
         if context is not None:
             return context
     return scope.get("route")
+
+
+def dependants(dependant: Dependant) -> Iterator[Dependant]:
+    """``dependant`` and every dependency below it."""
+    pending = [dependant]
+    while pending:
+        current = pending.pop()
+        yield current
+        pending.extend(current.dependencies)

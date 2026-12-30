@@ -68,6 +68,9 @@ same session. An override of `get_db` in `app.dependency_overrides` gives the
 views their session too, so a test setup that overrides `get_db` keeps
 working; see
 [Use the view's session in your own dependencies](#share-request-session).
+If your routes use `Depends(get_db, scope="function")`, pass that to
+`fr.configure()` in place of `get_db`; see
+[A generator with another FastAPI scope](#session-generator-scope).
 A sync app passes its generator as `session_generator`, and its views
 are `fr.RestView`. Before you pass `get_db`, check the two rules in the next
 section.

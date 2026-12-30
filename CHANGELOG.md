@@ -33,6 +33,28 @@ when you miss it.
    `app.include_router(router, responses=...)`, set `responses = {403: None}`
    on your base view to keep that model.
 
+3. A route now fails with `RestlyConfigurationError` when it gets two sessions
+   from the generator that you pass to `fr.configure()`. This happens when your
+   own dependencies use `Depends(get_db, scope="function")` and you pass
+   `get_db`. Pass the same `Depends(...)` in place of `get_db`:
+   `fr.configure(async_session_generator=Depends(get_db, scope="function"))`.
+   Before, there was no error: the view did not commit what your dependencies
+   changed in their session. If a dependency needs a session of its own, give
+   it `use_cache=False`.
+
+### Added
+
+- `async_session_generator` and `session_generator` of `fr.configure()` also
+  take a `Depends(...)`, so a view can share the session of an application
+  that uses `Depends(get_db, scope="function")`.
+
+### Fixed
+
+- A write of one of your dependencies was lost without an error when your
+  application used the session generator with `scope="function"`. The view had
+  a session of its own, and committed only that one. Restly now raises at the
+  first request, and the error says what to pass to `fr.configure()`.
+
 ### Changed
 
 - The async session factory that `fr.configure()` builds keeps SQLAlchemy's

@@ -121,6 +121,7 @@ def setup_database_connection():
     # ``_fr_config`` and don't tear them down).
     _fr_config.async_session_generator = None
     _fr_config.session_generator = None
+    _fr_config.session_depends = {}
     _fr_config.registered_session_dependencies = set()
     _fr_config.make_session = None
     fr.configure(async_database_url="sqlite+aiosqlite:///:memory:")

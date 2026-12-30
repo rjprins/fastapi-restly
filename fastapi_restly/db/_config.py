@@ -22,6 +22,7 @@ class RestlyContext:
         "make_session",
         "async_session_generator",
         "session_generator",
+        "session_depends",
         "warn_on_misuse",
         "warn_on_uncommitted",
     )
@@ -38,6 +39,9 @@ class RestlyContext:
     make_session: sessionmaker[Any] | None
     async_session_generator: Callable[..., AsyncIterator[SA_AsyncSession]] | None
     session_generator: Callable[..., Iterator[SA_Session]] | None
+    #: The ``Depends(...)`` that ``fr.configure()`` got for a generator, by the
+    #: name of the setting. A generator passed as a plain function has no entry.
+    session_depends: dict[str, Any]
     warn_on_misuse: bool
     warn_on_uncommitted: bool
 
@@ -52,6 +56,7 @@ class RestlyContext:
         self.make_session = None
         self.async_session_generator = None
         self.session_generator = None
+        self.session_depends = {}
         self.warn_on_misuse = False
         self.warn_on_uncommitted = True
 

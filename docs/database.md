@@ -162,6 +162,24 @@ Give your sessions the same option as Restly's own factories:
 that writes through such a session;
 [Session factory defaults](#session-factory-defaults) explains why.
 
+(session-generator-scope)=
+
+FastAPI has a `scope` argument for a dependency, which decides when its
+cleanup runs. It is not the scope of a view. FastAPI shares a session only
+between dependencies with the same `scope`. So when your own dependencies use
+`Depends(my_get_db, scope="function")`, give Restly the same:
+
+```python
+from fastapi import Depends
+
+fr.configure(async_session_generator=Depends(my_get_db, scope="function"))
+```
+
+With another `scope`, a request would get two sessions, and the view would not
+commit what your dependencies change in theirs. So Restly raises
+{class}`RestlyConfigurationError <fastapi_restly.exc.RestlyConfigurationError>`
+at the first request of such a route.
+
 To use the generator outside a request, with
 [`fr.open_session()`](#session-off-request), it must take no arguments. In
 tests, Restly's fixtures can replace the generator;
@@ -209,7 +227,8 @@ that were not committed, as they do on a view.
 When you configure your own generator, your existing `Depends(my_get_db)`
 gives the same session as the view's `self.session`. FastAPI runs the
 generator once per request, and cleans it up once. FastAPI's own caching rules
-still apply: a dependency with `use_cache=False` gets its own session. For the
+still apply: a dependency with `use_cache=False` gets its own session, and
+[the FastAPI scope](#session-generator-scope) must be the same. For the
 same reason, an override of `my_get_db` in `app.dependency_overrides` also
 gives the views their session, so a test setup that overrides it keeps
 working.

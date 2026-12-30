@@ -9,7 +9,7 @@ unknown query key, and writes the OpenAPI parameters.
 import inspect
 import types
 import weakref
-from collections.abc import Iterator, Mapping, Set
+from collections.abc import Mapping, Set
 from typing import (
     Annotated,
     Any,
@@ -34,7 +34,7 @@ from starlette.datastructures import QueryParams
 from typing_extensions import TypeVar
 
 from .._pagination import _SORT_QUERY_PARAM
-from .._routes import matched_route
+from .._routes import dependants, matched_route
 from ..clauses import UNSCOPED, WhereClause, where_clause
 from ..clauses._runtime import _guard_statement_tables
 from ..exc import RestlyConfigurationError
@@ -388,21 +388,12 @@ def _route_query_keys(request: fastapi.Request) -> set[str]:
     keys: set[str] = set()
     if dependant is None:
         return keys
-    for current in _dependants(dependant):
+    for current in dependants(dependant):
         keys.update(_field_key(field) for field in current.query_params)
         call = current.call
         if isinstance(call, APIKeyBase) and call.model.in_ == APIKeyIn.query:
             keys.add(call.model.name)
     return keys
-
-
-def _dependants(dependant: Dependant) -> Iterator[Dependant]:
-    """``dependant`` and every dependency below it."""
-    pending = [dependant]
-    while pending:
-        current = pending.pop()
-        yield current
-        pending.extend(current.dependencies)
 
 
 def _field_key(field: Any) -> str:
@@ -422,7 +413,7 @@ def _check_route_query_keys(
     :raises RestlyConfigurationError: the route reads such a key.
     """
     keys = set(list_keys)
-    for current in _dependants(dependant):
+    for current in dependants(dependant):
         for field in current.query_params:
             key = _field_key(field)
             if key in keys and getattr(field.field_info, "include_in_schema", True):

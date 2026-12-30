@@ -36,6 +36,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm.state import InstanceState
 from typing_extensions import TypeVar, is_typeddict
 
+from .._routes import dependants
 from ..clauses import UNSCOPED
 from ..db._config import _fr_config
 from ..exc import RestlyConfigurationError, RestlyMisuseWarning
@@ -57,7 +58,6 @@ from ._generated import _drop_stale_settings, _list_params_schema
 from ._guards import _check_removed_settings
 from ._list_params import (
     _check_route_query_keys,
-    _dependants,
     _list_openapi_parameters,
     _list_params_fields,
     _ListRouteExtra,
@@ -480,7 +480,7 @@ def _reject_unread_path_parameter(
         return
     read = {
         field.alias
-        for dependant in _dependants(route.dependant)
+        for dependant in dependants(route.dependant)
         for field in dependant.path_params
     }
     unread = [found for found in re.findall(r"\{(\w+)", path) if found not in read]
