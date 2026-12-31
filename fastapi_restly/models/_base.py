@@ -323,8 +323,9 @@ class ModelDefaults(
         A dataclass repr reads every field. In async code that raises
         MissingGreenlet for a relationship or a column that is not loaded.
         This repr reads only what the object holds: ``Post(id=1, title='Hi')``.
-        ``...`` stands for the columns that are not loaded, and relationships
-        are left out.
+        ``...`` stands for the columns that are not loaded. Relationships are
+        left out, and so is a field with ``repr=False``, such as a password
+        hash.
         """
         state = inspect(self, raiseerr=False)
         if state is None:  # SQLAlchemy has not set up the object yet
@@ -332,7 +333,12 @@ class ModelDefaults(
         mapper = state.mapper
         primary = [mapper.get_property_by_column(c).key for c in mapper.primary_key]
         values = {**dict(zip(primary, state.identity or ())), **state.dict}
-        keys = primary + [a.key for a in mapper.column_attrs if a.key not in primary]
+        fields = getattr(type(self), "__dataclass_fields__", {})
+        keys = [
+            key
+            for key in dict.fromkeys([*primary, *(a.key for a in mapper.column_attrs)])
+            if key not in fields or fields[key].repr
+        ]
         shown = [f"{key}={values[key]!r}" for key in keys if key in values]
         if len(shown) < len(keys):
             shown.append("...")

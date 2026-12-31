@@ -33,10 +33,10 @@ class User(
 
     # Stores the hashed password (see UserView.create). The schema field
     # shares the name; create swaps plaintext for digest before flush.
-    password: orm.Mapped[str] = orm.mapped_column(default="")
+    password: orm.Mapped[str] = orm.mapped_column(default="", repr=False)
     role: orm.Mapped[UserRole] = orm.mapped_column(default=UserRole.MEMBER)
     # Sensitive: only HR and owners see and set it (UserView.authorize)
-    salary: orm.Mapped[int | None] = orm.mapped_column(default=None)
+    salary: orm.Mapped[int | None] = orm.mapped_column(default=None, repr=False)
 
     # Relationships
     organization: orm.Mapped["Organization"] = orm.relationship(

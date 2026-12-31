@@ -302,6 +302,27 @@ def test_repr_never_loads():
     assert post.startswith("Post(id=1, title='Hello', author_id=1, created_at=")
 
 
+def test_repr_leaves_out_a_field_with_repr_false():
+    """As a dataclass repr does. The hash went into logs and into the text of
+    a Pydantic error."""
+
+    class Base(fr.ModelDefaults, DeclarativeBase):
+        pass
+
+    class Audited(MappedAsDataclass, kw_only=True, eq=False, repr=False):
+        token: Mapped[str] = mapped_column(default="t0ken", repr=False)
+
+    class User(Audited, fr.IDMixin, Base):
+        name: Mapped[str]
+        password_hash: Mapped[str] = mapped_column(repr=False)
+
+    user = User(name="Anna", password_hash="s3cret")
+    # "..." stands for the id, which the database gives later
+    assert repr(user) == "User(name='Anna', ...)"
+    user.id = 1
+    assert repr(user) == "User(id=1, name='Anna')"
+
+
 def test_a_model_can_ask_for_the_dataclass_repr():
     class Base(fr.ModelDefaults, DeclarativeBase):
         pass

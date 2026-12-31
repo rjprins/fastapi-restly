@@ -69,8 +69,9 @@ these defaults:
   other columns that are loaded, such as `BlogPost(id=1, title='Hello')`.
   `...` stands for columns that are not loaded, and relationships are left
   out. So the repr works in async code, for example in a log message or in
-  the output of a failed test. Pass `repr=True` on a model for the dataclass
-  repr, which reads every field.
+  the output of a failed test. Use `mapped_column(repr=False)` for a value that
+  must not show in a log, such as the hash of a password. Pass `repr=True` on a
+  model for the dataclass repr, which reads every field.
 - **A table name.** The table name is the class name in snake_case:
   `BlogPost` gets `blog_post`. That is why `ForeignKey("blog_post.id")` works.
   Set `__tablename__` on a model to choose another name.
@@ -391,7 +392,7 @@ from app.auth import hash_password  # your own function
 
 class User(fr.IDMixin, Base):
     email: Mapped[str]
-    password_hash: Mapped[str] = mapped_column(init=False)
+    password_hash: Mapped[str] = mapped_column(init=False, repr=False)
 
     @property
     def password(self) -> str:

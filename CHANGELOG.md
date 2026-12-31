@@ -156,6 +156,9 @@ when you miss it.
   deleted the row after this one loaded it. On a model with a
   `version_id_col`, an update or a delete also does so when another request
   changed the row. Without that column, the last change wins.
+- The `repr` of a model on `fr.ModelDefaults` leaves out a field with
+  `repr=False`, as a dataclass does. Before, it showed the value, such as a
+  password hash in a log.
 - A client could sort through any number of relationships, as in
   `sort=parent.parent.parent.name`, on a view with hand-written list params and
   a schema that nests itself. Each step is a join, and a long key gave a `500`
