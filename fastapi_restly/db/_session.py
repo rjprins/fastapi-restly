@@ -171,6 +171,17 @@ def _session_source(name: str, given: Any) -> tuple[Any, Any]:
     return depends.dependency, depends
 
 
+def _reject_two_sources(**sources: Any) -> None:
+    """Raise when more than one of ``sources`` is set. Restly would use one, and
+    the tests could migrate the database of another."""
+    given = [name for name, source in sources.items() if source is not None]
+    if len(given) > 1:
+        raise RestlyConfigurationError(
+            f"fr.configure() got {' and '.join(given)}. Pass only one of them, "
+            "because each one names a database."
+        )
+
+
 def configure(
     app: FastAPI | None = None,
     *,
@@ -196,7 +207,9 @@ def configure(
     Async support comes from ``async_database_url``, ``async_engine``,
     ``async_make_session`` or ``async_session_generator``; sync support from
     ``database_url``, ``engine``, ``make_session`` or
-    ``session_generator``. Pass both sets if the application uses both.
+    ``session_generator``. Pass one async and one sync source if the
+    application uses both. A URL, an engine and a sessionmaker each name the
+    database, so pass only one of these three for each kind.
 
     A URL is the one form Restly builds an engine from, and that engine gets
     defaults suited to a web application: ``StaticPool`` for in-memory SQLite,
@@ -272,8 +285,9 @@ def configure(
         sync to ``async_session_generator``. Or an alias or a ``Depends(...)``
         has no generator in it, is the one of Restly, or has
         ``use_cache=False``.
-    :raises RestlyConfigurationError: ``health`` is not an absolute path or was
-        passed without ``app``, a generator changed after route registration, or
+    :raises RestlyConfigurationError: Two of the URL, the engine and the
+        sessionmaker of one kind were given, ``health`` is not an absolute path
+        or was passed without ``app``, a generator changed after route registration, or
         the database configuration changed after ``configure_tests()`` recorded it.
     """
     configures_database = any(
@@ -310,6 +324,15 @@ def configure(
         )
     ):
         raise TypeError("fr.configure() requires at least one setup argument.")
+
+    _reject_two_sources(
+        async_database_url=async_database_url,
+        async_engine=async_engine,
+        async_make_session=async_make_session,
+    )
+    _reject_two_sources(
+        database_url=database_url, engine=engine, make_session=make_session
+    )
 
     async_session_generator, async_depends = _session_source(
         "async_session_generator", async_session_generator

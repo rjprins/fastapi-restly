@@ -32,6 +32,13 @@ sessions must be built in a special way. If your routes use an alias of that
 generator, such as `SessionDep`, pass the alias. An application that has both
 async and sync views passes one async and one sync source.
 
+Pass only one of the URL, the engine and the sessionmaker for each kind. Each
+of them names the database. With two of them, `fr.configure()` raises
+{class}`~fastapi_restly.exc.RestlyConfigurationError`. You can pass a generator
+together with one of them. The views then use the generator, and the tests can
+build their sessions from the other one; see
+[`restly_session`](#restly-session-fixture).
+
 For each request, a view gets a session from that source. An
 {class}`AsyncRestView <fastapi_restly.views.AsyncRestView>` receives it
 through {data}`fr.AsyncSessionDep <fastapi_restly.db.AsyncSessionDep>`, and

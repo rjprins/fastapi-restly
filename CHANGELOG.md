@@ -82,6 +82,10 @@ when you miss it.
    refuses to register the view, as it did for the others. The new case is a
    nested schema with a field whose type is a table class that comes later in
    the file. The error names the field and says what to use instead.
+9. `fr.configure()` raises when you pass more than one of the URL, the engine
+   and the sessionmaker of one kind, such as `database_url` with `engine`.
+   Pass only one. Restly already used the sessionmaker before the engine, and
+   the engine before the URL, so keep that one.
 
 ### Security
 
@@ -107,6 +111,9 @@ when you miss it.
 
 ### Fixed
 
+- `fr.configure()` took a URL and an engine together. The app used the engine,
+  and `fr.testing.configure_tests(alembic_upgrade=...)` migrated the database
+  of the URL. See step 9.
 - A response with a nested schema failed with a `500` when that schema had a
   `WriteOnly` field and the related row could not give a valid value for it. An
   example is the author of an article, when a user has a `password_hash` and no
