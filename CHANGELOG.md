@@ -107,6 +107,13 @@ when you miss it.
     the new name. When a custom route takes the class that you wrote, OpenAPI now
     has two classes with one name, and Restly warns. Name the schema of the view
     there with `ViewCreate`.
+13. Silent: on a list with list params that you wrote, a sort key goes through
+    each nested schema class only once, as on the lists that Restly generates. So
+    `sort=parent.parent.name` gives a `400` when both steps have the same schema
+    class. The same holds for a filter key in raw query params that you pass to
+    `fr.query.apply_list_params()`. A filter that you declare as a field still
+    works. To keep such a sort key, use another class for the second step; see
+    [the list keys of related rows](https://www.fastapi-restly.org/filtering.html#relation-filtering).
 
 ### Security
 
@@ -141,6 +148,12 @@ when you miss it.
   deleted the row after this one loaded it. On a model with a
   `version_id_col`, an update or a delete also does so when another request
   changed the row. Without that column, the last change wins.
+- A client could sort through any number of relationships, as in
+  `sort=parent.parent.parent.name`, on a view with hand-written list params and
+  a schema that nests itself. Each step is a join, and a long key gave a `500`
+  on SQLite. `fr.query.apply_list_params()` had the same problem with a filter
+  key when it got the raw query params. See step 13. The list params that Restly
+  generates did not have this problem.
 - `fr.configure()` took a URL and an engine together. The app used the engine,
   and `fr.testing.configure_tests(alembic_upgrade=...)` migrated the database
   of the URL. See step 9.

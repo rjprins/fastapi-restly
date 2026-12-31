@@ -1599,6 +1599,7 @@ def _apply_filters(
         model,
         response_schema,
         validated=record is not None,
+        declared=_declared_keys(list_params),
         aliases=aliases,
         pagination=pagination,
         sort_query_param=sort_query_param,
@@ -1726,6 +1727,14 @@ def _list_params_values(
         key: query.getlist(key) if _takes_several_values(key) else query[key]
         for key in query.keys()
     }
+
+
+def _declared_keys(list_params: pydantic.BaseModel | QueryParams) -> frozenset[str]:
+    """The query keys that the class of ``list_params`` has a field for."""
+    if not isinstance(list_params, pydantic.BaseModel):
+        return frozenset()
+    fields = type(list_params).model_fields
+    return frozenset(_query_key(name, field) for name, field in fields.items())
 
 
 def _takes_several_values(key: str) -> bool:
@@ -1866,13 +1875,16 @@ def _join_column(
     aliases: _JoinAliases,
     *,
     kind: str = "filter",
+    repeats: bool = False,
 ) -> tuple[Select[Any], InstrumentedAttribute[Any]]:
     """Join each relationship path once and return its aliased leaf column.
 
     Each join is a LEFT OUTER JOIN, so a row without the related row has NULL
     in the column, in a filter and in a sort.
     """
-    relationships, column = _resolve_column(model, column_path, schema_cls, kind=kind)
+    relationships, column = _resolve_column(
+        model, column_path, schema_cls, kind=kind, repeats=repeats
+    )
     source: type[DeclarativeBase] | AliasedClass[Any] = model
     path: tuple[str, ...] = ()
     for relationship in relationships:
@@ -1896,6 +1908,7 @@ def _resolve_column(
     schema_cls: _SchemaClass,
     *,
     kind: str = "filter",
+    repeats: bool = False,
 ) -> tuple[list[InstrumentedAttribute[Any]], InstrumentedAttribute[Any]]:
     """Resolve a (possibly dotted) public column path to its SQLAlchemy column,
     plus the relationship attributes that need to be joined.
@@ -1909,6 +1922,12 @@ def _resolve_column(
     A sort key never goes through a to-many relationship: an item with
     several tags has no single ``tags.name`` to sort on.
 
+    A path goes through each nested schema once, as in
+    :func:`_iter_fields_including_nested`. So a client cannot make a key, and a
+    row of joins, of any length from a schema that names itself. Generated list
+    params have only the keys of that function, but hand-written ones can take
+    any key. ``repeats`` turns this off, for a key that the application wrote.
+
     :raises BadQueryParam: ``Unknown <kind> key``, with ``kind`` such as
         ``"filter"`` or ``"sort"``.
     """
@@ -1916,6 +1935,7 @@ def _resolve_column(
     joins: list[InstrumentedAttribute[Any]] = []
     current_model = model
     current_schema: _SchemaClass | None = schema_cls
+    followed: set[_SchemaClass] = set()
     name = column_path
     while "." in name:
         relation, _, name = name.partition(".")
@@ -1934,6 +1954,10 @@ def _resolve_column(
         joins.append(rel)
         current_model = rel.property.mapper.class_
         current_schema = _get_nested_schema(current_schema.model_fields[field_name])
+        if current_schema is not None:
+            if current_schema in followed and not repeats:
+                raise unknown
+            followed.add(current_schema)
 
     if current_schema is None:
         raise unknown
@@ -1957,6 +1981,7 @@ def _apply_filtering(
     schema_cls: _SchemaClass,
     *,
     validated: bool = False,
+    declared: _abc.Set[str] = frozenset(),
     aliases: _JoinAliases | None = None,
     pagination: _AnyPagination = _DEFAULT_PAGINATION,
     sort_query_param: str = _SORT_QUERY_PARAM,
@@ -1968,6 +1993,8 @@ def _apply_filtering(
     :param validated: The values come from generated list params, whose keys
         validated them. So only the form of the column is left. Other values
         still go through the validation of their field.
+    :param declared: The keys that a field of the list params declares. The
+        client did not make these, so they can go through a schema class twice.
     """
     if aliases is None:
         aliases = {}
@@ -1983,7 +2010,9 @@ def _apply_filtering(
         column_name, op = _split_key(key)
         op = op or "eq"
 
-        stmt, column = _join_column(stmt, model, column_name, schema_cls, aliases)
+        stmt, column = _join_column(
+            stmt, model, column_name, schema_cls, aliases, repeats=key in declared
+        )
         parse = (
             _column_value_parser(column, key)
             if validated
