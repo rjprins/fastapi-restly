@@ -256,6 +256,9 @@ post_fk: fr.MustExist[int, Post]    # a column without _id works the same way
 author: fr.IDRef[User]              # the Article.author relationship
 ```
 
+A name that the model does not have is an error when the view registers. For
+such a field, see [Write a field with your own code](#custom-write).
+
 To use another name in the JSON only, for example for a camelCase API, keep
 the Python name and add a Pydantic alias:
 

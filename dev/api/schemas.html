@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Schemas API &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Schemas API &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ef97403f"></script>
+    <script src="../_static/documentation_options.js?v=7de89ed4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -509,8 +509,8 @@
   <section id="schemas-api">
 <h1>Schemas API<a class="headerlink" href="#schemas-api" title="Link to this heading">#</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas</span></code> implements the Pydantic schema layer: schema base
-classes, the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field markers, the <code class="docutils literal notranslate"><span class="pre">UTCDatetime</span></code>
-field type and the <code class="docutils literal notranslate"><span class="pre">in_utc()</span></code> function for times in UTC, relationship
+classes, the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code> field markers, the
+<code class="docutils literal notranslate"><span class="pre">UTCDatetime</span></code> field type and the <code class="docutils literal notranslate"><span class="pre">in_utc()</span></code> function for times in UTC, relationship
 reference types, and schema generation from SQLAlchemy models.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
@@ -543,6 +543,13 @@ The field remains available in responses.</p>
 See <a class="reference internal" href="../schemas.html#json-document-columns"><span class="std std-ref">Store a Pydantic model in a JSON column</span></a> for restrictions inside JSON documents.</p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="fastapi_restly.schemas.CustomWrite">
+<span class="sig-prename descclassname"><span class="pre">fastapi_restly.schemas.</span></span><span class="sig-name descname"><span class="pre">CustomWrite</span></span><a class="headerlink" href="#fastapi_restly.schemas.CustomWrite" title="Link to this definition">#</a></dt>
+<dd><p>Marks a field that the code of your app writes. Restly validates the field
+and does not copy it onto the model. See <a class="reference internal" href="../schemas.html#custom-write"><span class="std std-ref">Write a field with your own code</span></a>.</p>
+</dd></dl>
+
 <dl class="py class" id="module-fastapi_restly.schemas">
 <dt class="sig sig-object py" id="fastapi_restly.schemas.BaseSchema">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">fastapi_restly.schemas.</span></span><span class="sig-name descname"><span class="pre">BaseSchema</span></span><a class="headerlink" href="#fastapi_restly.schemas.BaseSchema" title="Link to this definition">#</a></dt>
@@ -556,8 +563,8 @@ JSON has no number for these values, and Pydantic’s default writes
 <code class="docutils literal notranslate"><span class="pre">null</span></code>, which loses the value. A <code class="docutils literal notranslate"><span class="pre">float</span></code> field reads the text back.
 This needs FastAPI 0.130 or later, with its default response class. A
 Pydantic model of your own in a field follows its own setting.</p>
-<p>It also checks where the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">MustExist</span></code>
-markers are placed. A marker deep inside the type of a field, such as
+<p>It also checks where the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code>, <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code> and
+<code class="docutils literal notranslate"><span class="pre">MustExist</span></code> markers are placed. A marker deep inside the type of a field, such as
 <code class="docutils literal notranslate"><span class="pre">ReadOnly[int]</span> <span class="pre">|</span> <span class="pre">None</span></code>, would have no effect. So the class raises
 <a class="reference internal" href="exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestlyConfigurationError</span></code></a> when Python defines
 it. Put the marker around the whole type: <code class="docutils literal notranslate"><span class="pre">ReadOnly[int</span> <span class="pre">|</span> <span class="pre">None]</span></code>.</p>
@@ -690,7 +697,8 @@ as <code class="docutils literal notranslate"><span class="pre">2024-01-01T09:30
 <p>This is the schema of a view with <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">fr.schemas.ALL_COLUMNS</span></code>:
 one field per column, and no relationship fields. These fields are marked
 <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>: <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">created_at</span></code> and <code class="docutils literal notranslate"><span class="pre">updated_at</span></code>, a
-<code class="docutils literal notranslate"><span class="pre">column_property</span></code> over a SQL expression, and a column that the
+<code class="docutils literal notranslate"><span class="pre">column_property</span></code> over a SQL expression, a <code class="docutils literal notranslate"><span class="pre">Computed</span></code> column, a
+<code class="docutils literal notranslate"><span class="pre">version_id_col</span></code> that the application does not set, and a column that the
 constructor does not take (<code class="docutils literal notranslate"><span class="pre">init=False</span></code>).</p>
 <p>A foreign key column that a client can write, such as <code class="docutils literal notranslate"><span class="pre">author_id</span></code>, is a
 <a class="reference internal" href="#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">MustExist</span></code></a> field: on a write, Restly checks that the row exists,
@@ -740,10 +748,22 @@ uses:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">UserCreate</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">derive_create_schema</span><span class="p">(</span><span class="n">UserSchema</span><span class="p">,</span> <span class="n">User</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">schema</span></code> can be a subclass of the main schema with the fields that only a
+create sets. When its name ends with <code class="docutils literal notranslate"><span class="pre">Create</span></code>, the new class gets the same
+name:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">UserCreate</span><span class="p">(</span><span class="n">UserSchema</span><span class="p">):</span>
+    <span class="n">password</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">UserSchema</span>
+    <span class="n">create_schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">derive_create_schema</span><span class="p">(</span><span class="n">UserCreate</span><span class="p">,</span> <span class="n">User</span><span class="p">)</span>
+</pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>schema</strong> – The main schema.</p></li>
+<li><p><strong>schema</strong> – The main schema, or a subclass of it to start from.</p></li>
 <li><p><strong>model</strong> – The view’s model. The class also leaves out a primary key that
 the server generates, as a view does.</p></li>
 </ul>
@@ -940,6 +960,7 @@ time has one. See <a class="reference internal" href="../schemas.html#utc-times"
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.ALL_COLUMNS"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.ALL_COLUMNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.ReadOnly"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.ReadOnly</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.WriteOnly"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.WriteOnly</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.CustomWrite"><code class="docutils literal notranslate"><span class="pre">fastapi_restly.schemas.CustomWrite</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.BaseSchema"><code class="docutils literal notranslate"><span class="pre">BaseSchema</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.MustExist"><code class="docutils literal notranslate"><span class="pre">MustExist</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fastapi_restly.schemas.IDRef"><code class="docutils literal notranslate"><span class="pre">IDRef</span></code></a></li>

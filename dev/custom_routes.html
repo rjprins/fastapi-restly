@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Custom Routes &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Custom Routes &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -657,15 +657,24 @@ data, as a CRUD write does. When the block ends, Restly saves, as after a
 business method: it flushes, refreshes <code class="docutils literal notranslate"><span class="pre">post</span></code> and loads it with the view’s
 loader options. Then it runs <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>, commits, and runs
 <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code>, each with the action name <code class="docutils literal notranslate"><span class="pre">&quot;publish&quot;</span></code>. So the block
-only changes the row. If the block raises, as it does here for a post that is
-already published, nothing is committed. The route loads with <code class="docutils literal notranslate"><span class="pre">get_one</span></code>, not
+only checks the row and changes it. The route loads with <code class="docutils literal notranslate"><span class="pre">get_one</span></code>, not
 with <code class="docutils literal notranslate"><span class="pre">handle_get_one</span></code>, because <code class="docutils literal notranslate"><span class="pre">write_action</span></code> authorizes the action itself.
 <a class="reference internal" href="authorization.html#authorize-custom-actions"><span class="std std-ref">Authorize a custom action</span></a> shows how <code class="docutils literal notranslate"><span class="pre">authorize</span></code>
 handles a new name.</p>
+<p id="check-inside-the-block">Put each check that reads the row inside the block, as the blog does with
+<code class="docutils literal notranslate"><span class="pre">post.published</span></code>. <code class="docutils literal notranslate"><span class="pre">authorize</span></code> runs when the block starts. So a check before
+the block also runs for a caller that <code class="docutils literal notranslate"><span class="pre">authorize</span></code> refuses. The answer then
+tells that caller something about the row. In a route that changes a
+password, this is a security bug: any caller could try passwords on the
+account of another user. A check inside the block runs only for a caller that
+<code class="docutils literal notranslate"><span class="pre">authorize</span></code> allows. When the check raises, nothing is saved, no hook runs, and
+the client gets the error of the check. A check that reads only the request
+can stay before the block.</p>
 <p>The SaaS example uses this form for the task changes <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/tasks/{id}/start</span></code>,
 <code class="docutils literal notranslate"><span class="pre">complete</span></code> and <code class="docutils literal notranslate"><span class="pre">reopen</span></code>
 (<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/tasks/views.py"><code class="docutils literal notranslate"><span class="pre">app/tasks/views.py</span></code></a>),
-and for <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/users/{id}/change-password</span></code>
+and for <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/users/{id}/change-password</span></code>, which checks the current password
+inside the block
 (<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/users/views.py"><code class="docutils literal notranslate"><span class="pre">app/users/views.py</span></code></a>).</p>
 <p><strong>Run a CRUD action under another path.</strong> When the action is a create, an
 update or a delete with another path or another body, call the handler:
@@ -675,7 +684,10 @@ update or a delete with another path or another body, call the handler:
 route then runs every step of that CRUD action, with <code class="docutils literal notranslate"><span class="pre">authorize</span></code> and the
 commit. The page of each route has an example:
 <a class="reference internal" href="crud_create.html#create-from-custom-route"><span class="std std-ref">Create</span></a>, <a class="reference internal" href="crud_update.html#update-from-custom-route"><span class="std std-ref">Update</span></a> and
-<a class="reference internal" href="crud_delete.html#delete-from-custom-route"><span class="std std-ref">Delete</span></a>.</p>
+<a class="reference internal" href="crud_delete.html#delete-from-custom-route"><span class="std std-ref">Delete</span></a>. Here too, a check in the route before the
+handler call runs before <code class="docutils literal notranslate"><span class="pre">authorize</span></code>. Put a check that reads the row in the
+business method, such as <a class="reference internal" href="crud_update.html#update-method"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">update</span></code></span></a>: the handler calls it
+after <code class="docutils literal notranslate"><span class="pre">authorize</span></code>.</p>
 <p><strong>Create in a block of your own.</strong> Some creates need more than <code class="docutils literal notranslate"><span class="pre">create</span></code> does,
 such as a parent row and its child rows. Build the new object, and pass it to
 <code class="docutils literal notranslate"><span class="pre">write_action</span></code> as <code class="docutils literal notranslate"><span class="pre">obj</span></code>:</p>

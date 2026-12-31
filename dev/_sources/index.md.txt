@@ -209,8 +209,8 @@ Write one Pydantic schema for the resource.
 goes out, and {data}`fr.WriteOnly <fastapi_restly.schemas.WriteOnly>` marks a
 field that only comes in. Restly builds the response, create and update
 schemas from it, with names that OpenAPI and generated clients show.
-Here the `User` model also has `password`, `team_id` and `created_at`
-columns:
+Here the `User` model also has the columns `team_id` and `created_at`, and a
+property `password` that [stores a hash](#password-hash-example):
 
 ```python
 class UserSchema(fr.IDSchema):

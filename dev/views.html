@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Views &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Views &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1106,40 +1106,51 @@ the owner id, use a column default on the model, as
 <section id="share-a-business-method">
 <h3>Share a business method<a class="headerlink" href="#share-a-business-method" title="Link to this heading">#</a></h3>
 <p>A base view can override a business method once for all its subclasses.
-Here, two resources store a password hash:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PasswordHashingView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Base for resources that store a password hash. Never registered."""</span>
+Here, a client sends the tags of two resources by name:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPException</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy</span><span class="w"> </span><span class="kn">import</span> <span class="n">select</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TaggedView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Base for resources that take their tags by name. Never registered."""</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_tags</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">names</span><span class="p">):</span>
+        <span class="n">stmt</span> <span class="o">=</span> <span class="n">select</span><span class="p">(</span><span class="n">Tag</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">Tag</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">in_</span><span class="p">(</span><span class="n">names</span><span class="p">))</span>
+        <span class="n">tags</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">scalars</span><span class="p">(</span><span class="n">stmt</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tags</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">422</span><span class="p">,</span> <span class="s2">"A tag does not exist"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">tags</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
         <span class="n">obj</span> <span class="o">=</span> <span class="k">await</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-        <span class="n">obj</span><span class="o">.</span><span class="n">password</span> <span class="o">=</span> <span class="n">hash_password</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">password</span><span class="p">)</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">tags</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_tags</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">tag_names</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">obj</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
         <span class="n">obj</span> <span class="o">=</span> <span class="k">await</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-        <span class="k">if</span> <span class="s2">"password"</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">model_fields_set</span><span class="p">:</span>
-            <span class="n">obj</span><span class="o">.</span><span class="n">password</span> <span class="o">=</span> <span class="n">hash_password</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">password</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"tag_names"</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">model_fields_set</span><span class="p">:</span>
+            <span class="n">obj</span><span class="o">.</span><span class="n">tags</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_tags</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">tag_names</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">obj</span>
 
 
 <span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">PasswordHashingView</span><span class="p">):</span>
-    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
-    <span class="n">schema</span> <span class="o">=</span> <span class="n">UserSchema</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ArticleView</span><span class="p">(</span><span class="n">TaggedView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/articles"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Article</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">ArticleSchema</span>
 
 
 <span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">ServiceAccountView</span><span class="p">(</span><span class="n">PasswordHashingView</span><span class="p">):</span>
-    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/service-accounts"</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">ServiceAccount</span>
-    <span class="n">schema</span> <span class="o">=</span> <span class="n">ServiceAccountSchema</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">VideoView</span><span class="p">(</span><span class="n">TaggedView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/videos"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Video</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">VideoSchema</span>
 </pre></div>
 </div>
-<p>Here, only the HTTP routes receive a plain password, so the hash belongs in
-<code class="docutils literal notranslate"><span class="pre">create</span></code> and <code class="docutils literal notranslate"><span class="pre">update</span></code>. The generated update schema accepts <code class="docutils literal notranslate"><span class="pre">password</span></code> too, so
-without the <code class="docutils literal notranslate"><span class="pre">update</span></code> override a <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> request would store the new password
-without a hash. <a class="reference internal" href="crud_create.html#password-hash-example"><span class="std std-ref">Hash a password</span></a> explains these
+<p>Both schemas mark <code class="docutils literal notranslate"><span class="pre">tag_names</span></code> as
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.CustomWrite" title="fastapi_restly.schemas.CustomWrite"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.CustomWrite</span></code></a>, because the view
+writes it. Both also show <code class="docutils literal notranslate"><span class="pre">tags</span></code> in the response, so the view has loaded them
+before <code class="docutils literal notranslate"><span class="pre">update</span></code> replaces them. <a class="reference internal" href="crud_create.html#create-method"><span class="std std-ref">Change what the create does</span></a> explains these
 overrides for one view.</p>
 <p>A subclass can override the same method again. Its version then replaces the
 base’s version. To run the base’s code too, call <code class="docutils literal notranslate"><span class="pre">super()</span></code>, as in any Python
@@ -1235,6 +1246,19 @@ namespace once:</p>
     <span class="n">schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">ALL_COLUMNS</span>
 </pre></div>
 </div>
+<p>The prefix can also be on the <code class="docutils literal notranslate"><span class="pre">APIRouter</span></code>. The view then needs no <code class="docutils literal notranslate"><span class="pre">prefix</span></code>, and
+its list is at the path of the router:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">router</span> <span class="o">=</span> <span class="n">APIRouter</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"/contacts"</span><span class="p">)</span>
+
+
+<span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">router</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContactView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>  <span class="c1"># GET /contacts, GET /contacts/{id}, ...</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Contact</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">ContactSchema</span>
+</pre></div>
+</div>
+<p>A router can have one such view. A CRUD view directly on the app needs a prefix,
+because a list needs a path.</p>
 <p>A prefix can also contain a path parameter, such as <code class="docutils literal notranslate"><span class="pre">/projects/{project_id}</span></code>.
 <a class="reference internal" href="nested_routes.html#nested-resources"><span class="std std-ref">Nest a resource under its parent</span></a> builds child resources
 in this way.</p>

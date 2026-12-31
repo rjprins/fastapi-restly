@@ -109,16 +109,27 @@ data, as a CRUD write does. When the block ends, Restly saves, as after a
 business method: it flushes, refreshes `post` and loads it with the view's
 loader options. Then it runs `before_action_commit`, commits, and runs
 `after_action_commit`, each with the action name `"publish"`. So the block
-only changes the row. If the block raises, as it does here for a post that is
-already published, nothing is committed. The route loads with `get_one`, not
+only checks the row and changes it. The route loads with `get_one`, not
 with `handle_get_one`, because `write_action` authorizes the action itself.
 [Authorize a custom action](#authorize-custom-actions) shows how `authorize`
 handles a new name.
 
+(check-inside-the-block)=
+Put each check that reads the row inside the block, as the blog does with
+`post.published`. `authorize` runs when the block starts. So a check before
+the block also runs for a caller that `authorize` refuses. The answer then
+tells that caller something about the row. In a route that changes a
+password, this is a security bug: any caller could try passwords on the
+account of another user. A check inside the block runs only for a caller that
+`authorize` allows. When the check raises, nothing is saved, no hook runs, and
+the client gets the error of the check. A check that reads only the request
+can stay before the block.
+
 The SaaS example uses this form for the task changes `POST /tasks/{id}/start`,
 `complete` and `reopen`
 ([`app/tasks/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/tasks/views.py)),
-and for `POST /users/{id}/change-password`
+and for `POST /users/{id}/change-password`, which checks the current password
+inside the block
 ([`app/users/views.py`](https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/users/views.py)).
 
 **Run a CRUD action under another path.** When the action is a create, an
@@ -129,7 +140,10 @@ update or a delete with another path or another body, call the handler:
 route then runs every step of that CRUD action, with `authorize` and the
 commit. The page of each route has an example:
 [Create](#create-from-custom-route), [Update](#update-from-custom-route) and
-[Delete](#delete-from-custom-route).
+[Delete](#delete-from-custom-route). Here too, a check in the route before the
+handler call runs before `authorize`. Put a check that reads the row in the
+business method, such as [`update`](#update-method): the handler calls it
+after `authorize`.
 
 **Create in a block of your own.** Some creates need more than `create` does,
 such as a parent row and its child rows. Build the new object, and pass it to

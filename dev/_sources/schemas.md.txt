@@ -42,7 +42,8 @@ Find the section for your goal:
 | A public API that differs from the table | [Write the schema](#write-or-generate) |
 | An input field that responses never show | [`WriteOnly`](#readonly-and-writeonly) |
 | A field that the server owns and clients cannot set | [`ReadOnly`](#readonly-and-writeonly) |
-| A field set on create and frozen afterwards | [Your own create and update schemas](#explicit-write-schemas) |
+| A field that only a create sets | [Your own create schema](#explicit-write-schemas) |
+| An input field that is not a column | [A property, or `CustomWrite`](#custom-write) |
 | A rule that a value must follow | [Validation](#validation) |
 | Times from clients in other time zones | [`UTCDatetime`](#utc-times) |
 | Other field names in the JSON | [Aliases](#field-aliases) |
@@ -196,7 +197,8 @@ checks that the markers are used in the right place; see
 
 A create or update schema that you set on the view can also be a plain
 `pydantic.BaseModel`. Its fields can still use `ReadOnly`,
-`WriteOnly` and {class}`fr.MustExist <fastapi_restly.schemas.MustExist>`.
+`WriteOnly`, `CustomWrite` and
+{class}`fr.MustExist <fastapi_restly.schemas.MustExist>`.
 
 `fr.IDSchema[User]`, with the model as a type parameter, gives the schema the
 model's type; [Type Annotations](typing.md) explains when that helps.
@@ -220,6 +222,19 @@ class UserSchema(fr.IDSchema):
 The server sets such a value. Set it on the model, with a column default, so
 that every write path sets it; see
 [Stamp the fields the server owns](#server-stamped-fields).
+
+With `extra="allow"` in the `model_config` of a schema, a client can also send
+keys that the schema does not declare. Restly does not write them onto the
+model. Your own `create` and `update` can read them from `data.model_extra`.
+What a client sends for a `ReadOnly` field is in there too, so take only the
+keys that you know.
+
+On such a schema, do not put a value of the server in `data`. Pydantic keeps
+what you set with `data.tenant_id = ...` or `data.model_copy(update=...)` in
+`model_extra` too. Restly cannot tell it from a key of the client, so it does
+not write it. Use a column default, as above. You can also set the value on
+the object after `super().create(data)`, when the constructor of the model does
+not require it, or after `super().update(...)`.
 
 {data}`fr.WriteOnly[T] <fastapi_restly.schemas.WriteOnly>` marks a field that
 only comes in. The create and update bodies accept it, and no response shows
@@ -254,6 +269,34 @@ schema outside a view:
   field validates and serializes like any other field. OpenAPI marks it
   `readOnly`.
 
+A view can show a related row through a schema with a `WriteOnly` field, such
+as the author of an article through `UserSchema`. When the row cannot give a
+valid value for that field, the view reads the row without its `WriteOnly`
+fields. A user with a `password_hash` and no `password` is such a row. A
+validator of `UserSchema` cannot use any of its `WriteOnly` fields then.
+
+This works for one row and for a list of rows. It does not work, for example,
+for a union of two schemas, such as `UserSchema | TeamSchema`. It also does
+not work on a custom route with a `response_model` of your own, because
+FastAPI builds that response. In both cases, nest the class without the
+`WriteOnly` fields, which
+{func}`derive_response_schema <fastapi_restly.schemas.derive_response_schema>`
+builds:
+
+```python
+UserPublic = fr.schemas.derive_response_schema(UserSchema)
+
+
+class ArticleWithAuthor(fr.IDSchema):
+    title: str
+    author: UserPublic
+```
+
+When a schema has `extra="allow"` and a field has an alias, such as `userRole`
+for `user_role`, a client that sends both names gets a 422. Without
+`populate_by_name`, `user_role` alone gives it too. A document in a JSON
+column has the same rule for such a name. It keeps its other extra keys.
+
 A marker must be the outer type of the field. Inside a union or a container,
 as in `Optional[WriteOnly[str]]`, `WriteOnly[str] | None` or
 `list[WriteOnly[str]]`, the marker would do nothing. The same holds inside a
@@ -266,18 +309,84 @@ A JSON column has its own rules for `ReadOnly` and `WriteOnly` fields; see
 [Store a Pydantic model in a JSON column](#json-document-columns).
 :::
 
+(custom-write)=
+## Write a field with your own code
+
+Restly sets each field of a request body on the attribute of the model with
+the same name. When the schema has a field that the model cannot store, the
+view does not register, and the error names the field. Otherwise, the value
+that a client sends for it would be lost without an error.
+
+{data}`fr.CustomWrite[T] <fastapi_restly.schemas.CustomWrite>` marks a field
+that your own code writes. Restly checks the value and leaves the rest to
+you. Here, a client sends the tags of an article by name:
+
+```python
+class ArticleSchema(fr.IDSchema):
+    title: str
+    tags: fr.ReadOnly[list[TagSchema]]
+    tag_names: fr.WriteOnly[fr.CustomWrite[list[str]]]
+```
+
+The `create` and the `update` of the view then find the tags and set them; see
+[Change what the create does](#create-method). Write both. Restly does not
+check that your code does something with the field, so a field that only
+`create` handles is lost in a `PATCH`.
+
+Your `update` replaces a collection, such as `tags`. On an async session, the
+old collection must be loaded before that, or SQLAlchemy raises
+`MissingGreenlet`. Here it is loaded, because the schema shows `tags` in the
+response. If your schema does not show it, load it first with
+`await self.session.refresh(article, ["tags"])`.
+
+When the value only goes into other columns of the same row, you do not need
+the marker. Give the model a property with a setter, as in
+[Store a hash of a password](#password-hash-example).
+
+:::{admonition} Details
+:class: details
+
+`CustomWrite` changes only what Restly writes. The field stays in the
+create, update and response schemas, and OpenAPI shows it as any other field.
+A response reads the field from the row, so the model needs an attribute to
+read, such as a property. If it has none, add `WriteOnly`, as `tag_names`
+does.
+
+The error also comes for an attribute that cannot be set:
+
+- a column that the database computes, or a `column_property` with a SQL
+  expression
+- a relationship with `viewonly=True`
+- a property or a hybrid property without a setter
+- a class attribute that is not a column, such as `note: Mapped[str] = ""` on
+  a dataclass model: SQLAlchemy makes a column of it only with
+  `mapped_column(default="")`
+
+Mark such a field `ReadOnly` when a client may not send it.
+
+An argument that only the constructor takes, such as a dataclass `InitVar`,
+works in a create. An update does not call the constructor, so there the
+field is an error. A name that a constructor takes out of its `**kwargs` does
+not count: name it as an argument.
+
+A custom route can pass a body of its own to `handle_create` or
+`handle_update`. Restly checks that body on each request, and raises the same
+error. So do the functions in {mod}`fr.objects <fastapi_restly.objects>`.
+
+The rows of one view can have different classes, as with single table
+inheritance. Then a field of the schema can belong to one subclass, such as
+`Dog`. For a row of another subclass, Restly leaves the field out when its
+value is `null` or its default. Any other value is a 422. So give such a field
+`None` as its default, not a factory that makes a new value each time.
+:::
+
 (explicit-write-schemas)=
 ## Write the create and update schemas yourself
 
-A {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` or
-{attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` that
-you set on the view is the whole contract for its request. Restly writes every
-field that it declares, except the fields that the class itself marks
-`ReadOnly`. The markers on the main schema only shape the bodies that Restly
-generates.
-
-So you can set a field on create and freeze it afterwards. Mark it `ReadOnly`
-on the main schema, and declare it in your own create schema:
+Some fields belong to a create only. A comment, for example, stays on the story
+that it was written for. Mark such a field `ReadOnly` on the main schema. Then
+declare it again in a subclass, and build the create schema from that subclass
+with {func}`derive_create_schema() <fastapi_restly.schemas.derive_create_schema>`:
 
 ```python
 class CommentSchema(fr.IDSchema):
@@ -285,8 +394,46 @@ class CommentSchema(fr.IDSchema):
     story_id: fr.ReadOnly[int]
 
 
+class CommentCreate(CommentSchema):
+    story_id: fr.MustExist[int, Story]
+
+
+class CommentView(fr.AsyncRestView):
+    prefix = "/comments"
+    model = Comment
+    schema = CommentSchema
+    create_schema = fr.schemas.derive_create_schema(CommentCreate, Comment)
+```
+
+`POST /comments` takes `body` and `story_id`. Restly builds the update schema
+from `CommentSchema`, so `PATCH` ignores `story_id`.
+
+A password is a field that only a create sets too, and no response may show it.
+Leave such a field out of the main schema, and declare it only in the subclass.
+Store a hash, never the password itself; see
+[Store a hash of a password](#password-hash-example).
+
+Do not use the subclass itself as `create_schema` or in a route. It still has
+the `ReadOnly` fields of the main schema, such as `id`. A client does not send
+them, so each `POST` would get a `422`. `derive_create_schema()` removes them. In
+a custom route, name the derived class with
+[`ViewCreate`](#name-the-view-schemas).
+
+Keep a field that the server stamps, such as a tenant id, out of every
+create or update schema that you write. Otherwise a client can set it.
+
+:::{admonition} Details
+:class: details
+
+The derived class keeps the name `CommentCreate`, so OpenAPI shows that name. A
+class with another name, such as `NewComment`, gives `NewCommentCreate`.
+
+You can also write the whole body yourself, as a class that is not a subclass
+of the main schema. Do this when a request has a very different shape:
+
+```python
 class CommentCreate(fr.BaseSchema):
-    body: str
+    text: fr.CustomWrite[str]
     story_id: fr.MustExist[int, Story]
 
 
@@ -295,13 +442,24 @@ class CommentView(fr.AsyncRestView):
     model = Comment
     schema = CommentSchema
     create_schema = CommentCreate
+
+    async def create(self, data: CommentCreate) -> Comment:
+        return Comment(body=data.text.strip(), story_id=data.story_id)
 ```
 
-`POST /comments` sets `story_id`. The generated update schema leaves it out, so
-`PATCH` ignores it.
+A {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` or
+{attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` that
+you set on the view is the whole contract for its request. Restly writes every
+field that it declares, except the fields that the class itself marks
+`ReadOnly` or `CustomWrite`. The markers on the main schema only shape the
+bodies that Restly generates.
 
-Keep a field that the server stamps, such as a tenant id, out of every
-create or update schema that you write. Otherwise a client can set it.
+In an update schema of this kind, each field needs a default, or a client must
+send it in each `PATCH`. A field such as `name: str | None = None` accepts
+`null`, and the database can refuse that with a `409`. An update schema from
+{func}`derive_update_schema() <fastapi_restly.schemas.derive_update_schema>`
+answers `422` there.
+:::
 
 (validation)=
 ## Validate input
@@ -320,7 +478,8 @@ Each kind of rule has one place:
 
 Whether the caller may run the action at all is not validation. It is a
 policy, and it goes in
-[`authorize`](#authorize-gate), which answers with 403.
+[`authorize`](#authorize-gate), which answers with 403. A rule about
+[who may set a field](#authorize-field) goes there too.
 
 ### Value validation
 
@@ -809,7 +968,10 @@ list response schema: its list route returns a plain JSON list.
 A view with `fr.schemas.ALL_COLUMNS` gets a generated schema. For a model
 named `User` it is `UserSchema`, so the names above stay the same. A schema
 with another name keeps its full name as the resource: `UserRead` gives
-`UserReadCreate`.
+`UserReadCreate`. One exception: a class with a name such as `UserCreate` that you
+give to `derive_create_schema()` keeps that name. The same holds for `Update` and
+`derive_update_schema()`. So do not give a main schema a name that ends with
+`Create` or `Update`: write `PriceUpdateSchema`, not `PriceUpdate`.
 :::
 
 (name-your-schemas)=
@@ -828,7 +990,8 @@ rules for the schemas that you write:
   `UserSchema`, or `AdminUserSchema` for an admin view of users. Two schemas
   named `UserSchema` in different modules clash.
 - Use the names `UserResponse`, `UserCreate` and `UserUpdate` only for a
-  view's response, create and update schemas, and set the class on the view:
+  view's response, create and update schemas. Set the class on the view, or
+  [build the view's schema from it](#explicit-write-schemas):
 
   ```python
   class TaskCreate(fr.BaseSchema):
@@ -1268,8 +1431,9 @@ use them.
 
 ### How the markers work
 
-`ReadOnly` and `WriteOnly` are `typing.Annotated` aliases. Each one adds a
-marker object and a Pydantic `Field` to the type:
+`ReadOnly`, `WriteOnly` and `CustomWrite` are `typing.Annotated` aliases. Each
+one adds a marker object to the type, and the first two also add a Pydantic
+`Field`:
 
 - `ReadOnly[T]` is `T` with the read-only marker and a `readOnly` flag for
   the JSON schema.
@@ -1278,6 +1442,8 @@ marker object and a Pydantic `Field` to the type:
   every serialization of the schema. A value can only leak through a response
   that never passes through the schema, such as a raw dict or ORM object that
   a route returns without a `response_model`.
+- `CustomWrite[T]` is `T` with the custom-write marker. Restly skips the field
+  when it copies the request body onto the row.
 
 Restly finds a marker in the field's top-level metadata. That is why a marker
 inside a union or a container is rejected. `BaseSchema` checks this when the
@@ -1411,7 +1577,8 @@ Four rules decide the rest:
   named `id` for another reason also gets `IDSchema`.
 - **ReadOnly fields**: the fields `id`, `created_at` and `updated_at` are
   always `ReadOnly`. So is a `column_property` over a SQL expression, which
-  cannot be written. So is a column that the constructor does not take
+  cannot be written, and the `version_id_col`, which
+  [SQLAlchemy counts](#version-conflict). So is a column that the constructor does not take
   (`init=False`), such as a tenant column with an `insert_default`: the model
   or the server sets it, so the client must not. To let the client write such
   a column, remove `init=False`, so that the constructor takes it. Any other

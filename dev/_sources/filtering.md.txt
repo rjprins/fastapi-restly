@@ -1322,6 +1322,13 @@ your own, give their sort field a default, as `order` has here. A subclass with 
 generated list params, so it declares its own again. The
 [React Admin](react_admin.md) views have list params of their own: `sort`,
 `range` and `filter`.
+
+When you keep Restly's `apply_list_params`, a `sort` field of your own takes
+every key that the response shows, also dotted keys such as `parent.name`. A key
+goes through each nested schema class only once, as in
+[the generated keys](#relation-filtering), so `parent.parent.name` gets a `400`
+when both steps have the same class. To allow fewer keys, check the value in a
+validator.
 :::
 
 (own-list-params-keys)=

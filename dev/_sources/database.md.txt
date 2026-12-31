@@ -28,8 +28,16 @@ argument:
 Pass a URL when Restly may own the engine. Pass your engine or your
 sessionmaker when your application already builds one. Pass a generator when
 your routes already get their session from one, such as `get_db`, or when
-sessions must be built in a special way. An application that has both
+sessions must be built in a special way. If your routes use an alias of that
+generator, such as `SessionDep`, pass the alias. An application that has both
 async and sync views passes one async and one sync source.
+
+Pass only one of the URL, the engine and the sessionmaker for each kind. Each
+of them names the database. With two of them, `fr.configure()` raises
+{class}`~fastapi_restly.exc.RestlyConfigurationError`. You can pass a generator
+together with one of them. The views then use the generator, and the tests can
+build their sessions from the other one; see
+[`restly_session`](#restly-session-fixture).
 
 For each request, a view gets a session from that source. An
 {class}`AsyncRestView <fastapi_restly.views.AsyncRestView>` receives it
@@ -104,11 +112,15 @@ setup, such as scoped sessions, routing to a database per tenant, or
 instrumentation. The generator builds a session, yields it, and cleans it up.
 It must not commit: the view commits its write actions.
 
-For async views, pass an async generator:
+For async views, write an async generator. Give it an `Annotated` alias, as
+FastAPI's own docs do. Use that alias in your routes, and pass it to
+`fr.configure()`:
 
 ```python
 from collections.abc import AsyncIterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import fastapi_restly as fr
@@ -119,15 +131,19 @@ async def my_get_db() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+SessionDep = Annotated[AsyncSession, Depends(my_get_db)]
+
 # Before you register views or routes.
-fr.configure(async_session_generator=my_get_db)
+fr.configure(async_session_generator=SessionDep)
 ```
 
-For sync views, pass a sync generator:
+For sync views, write a sync generator:
 
 ```python
 from collections.abc import Iterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy.orm import Session
 
 import fastapi_restly as fr
@@ -138,9 +154,15 @@ def my_get_db() -> Iterator[Session]:
         yield session
 
 
+SessionDep = Annotated[Session, Depends(my_get_db)]
+
 # Before you register views or routes.
-fr.configure(session_generator=my_get_db)
+fr.configure(session_generator=SessionDep)
 ```
+
+If your code has no alias, pass the generator itself, as in
+`session_generator=my_get_db`. That is the same as an alias with
+`Depends(my_get_db)`.
 
 Many `get_db` generators commit after the `yield`. Such a commit saves
 changes that should be rolled back: changes that no write action committed,
@@ -156,11 +178,10 @@ changes that were not committed comes only from views, and from routes that
 get their session through `fr.AsyncSessionDep` or `fr.SessionDep`.
 :::
 
-Give your sessions the same options as Restly's own factories:
-`expire_on_commit=False`, and for async sessions also `autoflush=False`. An
-async view needs `expire_on_commit=False`. Without it, its `POST` and `PATCH`
-routes fail with `MissingGreenlet`. Restly warns once for each view that
-writes through such a session;
+Give your sessions the same option as Restly's own factories:
+`expire_on_commit=False`. An async view needs it. Without it, its `POST` and
+`PATCH` routes fail with `MissingGreenlet`. Restly warns once for each view
+that writes through such a session;
 [Session factory defaults](#session-factory-defaults) explains why.
 
 To use the generator outside a request, with
@@ -176,6 +197,34 @@ Configure the generator before you register any route that uses
 FastAPI fixes the dependencies of a route when you register it. For this
 reason, a call that sets or replaces the generator after that raises
 {class}`RestlyConfigurationError <fastapi_restly.exc.RestlyConfigurationError>`.
+
+(session-generator-scope)=
+
+FastAPI has a `scope` argument for a dependency, which decides when its
+cleanup runs. (It has nothing to do with [the scope of a view](#view-scope).)
+FastAPI shares a session only between dependencies with the same `scope`. An
+alias with `Depends(my_get_db, scope="function")` tells Restly which one you
+use. If you have no alias, pass the `Depends(...)` itself:
+
+```python
+fr.configure(async_session_generator=Depends(my_get_db, scope="function"))
+```
+
+When one of your dependencies uses another `scope` than Restly, the request
+gets two sessions. A commit on one does not save what the other changed. So a
+route that uses Restly's session then raises
+{class}`RestlyConfigurationError <fastapi_restly.exc.RestlyConfigurationError>`
+at its first request. The error names the dependency and says what to change.
+Use one `scope` everywhere in your application.
+
+Routes with `Security(..., scopes=[...])` can get two sessions too, and then
+Restly raises the same error. FastAPI opens a session for each set of scopes
+when the generator depends on a security scheme, such as
+`OAuth2PasswordBearer`. This is also so when another dependency is in between,
+such as a `current_user`. So when your generator needs the token, for example to
+find the tenant, let it read the token from the
+{class}`Request <fastapi.Request>` and check it there. FastAPI before 0.123
+opens those sessions for every generator, so upgrade it.
 :::
 
 (share-request-session)=
@@ -209,11 +258,18 @@ that were not committed, as they do on a view.
 
 When you configure your own generator, your existing `Depends(my_get_db)`
 gives the same session as the view's `self.session`. FastAPI runs the
-generator once per request, and cleans it up once. FastAPI's own caching rules
-still apply: a dependency with `use_cache=False` gets its own session. For the
+generator once per request, and cleans it up once.
+[The FastAPI scope](#session-generator-scope) must be the same. For the
 same reason, an override of `my_get_db` in `app.dependency_overrides` also
 gives the views their session, so a test setup that overrides it keeps
 working.
+
+When a dependency needs a session of its own, for example to save a log entry
+also when the request fails, open one in the dependency with
+[`fr.open_async_session()` or `fr.open_session()`](#session-off-request), and
+commit it there. If your generator takes arguments, these helpers cannot call
+it. Then open the session from your own sessionmaker. Do not use `use_cache=False` for this. FastAPI can then still
+give the session of that dependency to the view, and the view commits it.
 :::
 
 (session-dependency-one-view)=
@@ -237,7 +293,6 @@ import fastapi_restly as fr
 reporting_engine = create_async_engine("postgresql+asyncpg://user:pass@reports/db")
 ReportingSession = async_sessionmaker(
     bind=reporting_engine,
-    autoflush=False,
     expire_on_commit=False,
 )
 
@@ -486,15 +541,12 @@ keeps the time zone of its PostgreSQL sessions. To put them in UTC, pass
 ### Session factory defaults
 
 When {func}`fr.configure() <fastapi_restly.db.configure>` builds the session
-factory from a URL or an engine, it sets these SQLAlchemy session options:
+factory from a URL or an engine, it sets one SQLAlchemy session option,
+`expire_on_commit=False`. The other options keep SQLAlchemy's defaults. This
+is the same for the async and the sync factory.
 
-| Factory | Autoflush | Expire on commit |
-|---|---|---|
-| Async `async_sessionmaker` | `False` | `False` |
-| Sync `sessionmaker` | SQLAlchemy default (`True`) | `False` |
-
-Both factories use `expire_on_commit=False`, so ORM objects can still be read
-after a route commits. Restly's write handlers commit inside the request.
+With `expire_on_commit=False`, ORM objects can still be read after a route
+commits. Restly's write handlers commit inside the request.
 After the commit, Restly builds the response from the committed object, and an
 `after_action_commit` hook may read it too. With `expire_on_commit=True`, the
 commit expires those attributes, so each read loads them from the database
@@ -506,12 +558,16 @@ is empty, because it reads only the loaded attributes. So Restly warns with
 {class}`RestlyExpireOnCommitWarning <fastapi_restly.exc.RestlyExpireOnCommitWarning>`
 once for each view that writes through a session that expires on commit.
 
-The autoflush option is different for async and sync sessions. Async sessions
-turn autoflush off, because autoflush can make a read send a write to the
-database, and async code must do database work only at an explicit `await`.
-Restly's async CRUD helpers flush when the writes must reach the database.
-Sync sessions keep SQLAlchemy's default, so queries see changes that are still
-pending in the session.
+SQLAlchemy's default for `autoflush` is `True`: a query first writes the
+changes that are still pending in the session. So a query in a route of your
+own, or in `before_action_commit`, sees the rows that you added before it.
+Restly turns this off while a business method or a `write_action` block runs;
+see [The new object has no id in `create`](#no-id-in-create).
+
+A query in your own code can write an object that is not complete yet, and
+then fail. Put
+{attr}`session.no_autoflush <sqlalchemy.orm.Session.no_autoflush>` around it,
+or add the object after the query.
 
 ### The session dependency
 

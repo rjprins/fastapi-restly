@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Models &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Models &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -601,8 +601,9 @@ the same object, as for any SQLAlchemy model. So a model object can go in a
 other columns that are loaded, such as <code class="docutils literal notranslate"><span class="pre">BlogPost(id=1,</span> <span class="pre">title='Hello')</span></code>.
 <code class="docutils literal notranslate"><span class="pre">...</span></code> stands for columns that are not loaded, and relationships are left
 out. So the repr works in async code, for example in a log message or in
-the output of a failed test. Pass <code class="docutils literal notranslate"><span class="pre">repr=True</span></code> on a model for the dataclass
-repr, which reads every field.</p></li>
+the output of a failed test. Use <code class="docutils literal notranslate"><span class="pre">mapped_column(repr=False)</span></code> for a value that
+must not show in a log, such as the hash of a password. Pass <code class="docutils literal notranslate"><span class="pre">repr=True</span></code> on a
+model for the dataclass repr, which reads every field.</p></li>
 <li><p><strong>A table name.</strong> The table name is the class name in snake_case:
 <code class="docutils literal notranslate"><span class="pre">BlogPost</span></code> gets <code class="docutils literal notranslate"><span class="pre">blog_post</span></code>. That is why <code class="docutils literal notranslate"><span class="pre">ForeignKey(&quot;blog_post.id&quot;)</span></code> works.
 Set <code class="docutils literal notranslate"><span class="pre">__tablename__</span></code> on a model to choose another name.</p></li>
@@ -842,8 +843,8 @@ use all of them.</p>
 <code class="docutils literal notranslate"><span class="pre">fr.objects</span></code> helpers. Put the value on the model, as a column default or a
 mapper event.</p></li>
 <li><p><strong>Only the HTTP API</strong>: put the value in the view’s
-<a class="reference internal" href="crud_routes.html#business-methods"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">update</span></code></span></a>, such as a password hash from the
-request body.</p></li>
+<a class="reference internal" href="crud_routes.html#business-methods"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">update</span></code></span></a>, such as the rows that it finds
+by the names in the request body.</p></li>
 </ul>
 <p>A view cannot set a value for every write path. A <code class="docutils literal notranslate"><span class="pre">create</span></code> override often
 builds the row itself, without <code class="docutils literal notranslate"><span class="pre">super()</span></code>. Then a value that a view mixin sets
@@ -886,6 +887,73 @@ query on <code class="docutils literal notranslate"><span class="pre">connection
 The story-point total of a project comes from a <code class="docutils literal notranslate"><span class="pre">before_flush</span></code> event that
 reads the changes of each task, in
 <a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/tasks/models.py"><code class="docutils literal notranslate"><span class="pre">app/tasks/models.py</span></code></a>.</p>
+</div>
+</section>
+<section id="password-hash-example">
+<span id="store-a-hash-of-a-password"></span><h2>Store a hash of a password<a class="headerlink" href="#password-hash-example" title="Link to this heading">#</a></h2>
+<p>The client sends a password, and the table stores only its hash. Give the
+model a column for the hash, and a property <code class="docutils literal notranslate"><span class="pre">password</span></code> with a setter that
+fills it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.orm</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapped</span><span class="p">,</span> <span class="n">mapped_column</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">fastapi_restly</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">fr</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">app.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">hash_password</span>  <span class="c1"># your own function</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">User</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDMixin</span><span class="p">,</span> <span class="n">Base</span><span class="p">):</span>
+    <span class="n">email</span><span class="p">:</span> <span class="n">Mapped</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">password_hash</span><span class="p">:</span> <span class="n">Mapped</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapped_column</span><span class="p">(</span><span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">password</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">"Only the hash of the password is stored"</span><span class="p">)</span>
+
+    <span class="nd">@password</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">password_hash</span> <span class="o">=</span> <span class="n">hash_password</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">UserSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="n">email</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">password</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">WriteOnly</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
+
+
+<span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">UserSchema</span>
+</pre></div>
+</div>
+<p>Restly sets each field of the request body on the attribute with the same
+name. So <code class="docutils literal notranslate"><span class="pre">POST</span></code> and <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> both call the setter, and the view needs no code.
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.WriteOnly" title="fastapi_restly.schemas.WriteOnly"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.WriteOnly</span></code></a> keeps the password out
+of every response. A script that sets <code class="docutils literal notranslate"><span class="pre">user.password</span></code> stores a hash too.</p>
+<p>With this schema, a caller who may update a user can set a new password
+without the old one. To ask for the old password, leave <code class="docutils literal notranslate"><span class="pre">password</span></code> out of
+<code class="docutils literal notranslate"><span class="pre">UserSchema</span></code>, declare it in a <a class="reference internal" href="schemas.html#explicit-write-schemas"><span class="std std-ref">create schema of your own</span></a>,
+and change it in a separate route. That route compares the old password with
+<code class="docutils literal notranslate"><span class="pre">user.password_hash</span></code>, and then sets <code class="docutils literal notranslate"><span class="pre">user.password</span></code> to the new one, not to
+its hash.</p>
+<p>You can also show a user inside another resource, such as the author of an
+article. The response leaves out the password there too:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">ArticleSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">author</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="n">UserSchema</span><span class="p">]</span>
+</pre></div>
+</div>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<p><code class="docutils literal notranslate"><span class="pre">init=False</span></code> keeps <code class="docutils literal notranslate"><span class="pre">password_hash</span></code> out of the constructor. On a base with
+<code class="docutils literal notranslate"><span class="pre">fr.ModelDefaults</span></code>, the constructor would otherwise require it. Leave it out
+on a model that is not a dataclass, because SQLAlchemy refuses it there.</p>
+<p>A property with a setter works for each field whose value goes into other
+columns. For example, a field <code class="docutils literal notranslate"><span class="pre">background</span></code> can fill a column for a color and
+a column for an image. When the setter would need the database or the
+request, let the view write the field; see
+<a class="reference internal" href="schemas.html#custom-write"><span class="std std-ref">Write a field with your own code</span></a>.</p>
 </div>
 </section>
 <section id="server-stamped-fields">
@@ -1053,6 +1121,7 @@ API sets, in <code class="docutils literal notranslate"><span class="pre">create
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#existing-models">Use your existing models</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structural-pieces">Where tenant, audit and soft-delete rules go</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#write-path-values">Set a value on every write path</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#password-hash-example">Store a hash of a password</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#server-stamped-fields">Stamp the fields the server owns</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#two-foreign-keys-to-the-same-table">Two foreign keys to the same table</a></li>
 </ul>

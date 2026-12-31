@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>CRUD Routes &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>CRUD Routes &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -870,9 +870,8 @@ what changed. After a delete, the row is gone and <code class="docutils literal 
 delete keeps the row, so <code class="docutils literal notranslate"><span class="pre">new</span></code> is the row.</p>
 <p>The business method runs under SQLAlchemy’s
 <a class="reference external" href="https://docs.sqlalchemy.org/en/20/orm/session_api.html#sqlalchemy.orm.Session.no_autoflush" title="(in SQLAlchemy v2.0)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">session.no_autoflush</span></code></a>.
-So a query inside it does not write a half-built object, also on a
-<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView" title="fastapi_restly.views.RestView"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestView</span></code></a>, whose session flushes
-before each query everywhere else.</p>
+So a query inside it does not write a half-built object. Everywhere else, the
+session writes the pending changes before each query.</p>
 <p>The save writes every change in the session. It refreshes the object that the
 business method returns, and every other row of the view’s model that the
 action wrote. A row of another model that the method changes, such as a line
@@ -1154,10 +1153,11 @@ default or a mapper event.</p></li>
 </ul>
 <p>The common cases:</p>
 <ul class="simple">
-<li><p><strong>Hash a password:</strong> in <code class="docutils literal notranslate"><span class="pre">create</span></code>. The plain password arrives in the request
-body, and only the route has it. A script that also gets plain passwords
-calls the same function: see
+<li><p><strong>Find rows by the names in the request body</strong>, such as tags: in <code class="docutils literal notranslate"><span class="pre">create</span></code>
+and <code class="docutils literal notranslate"><span class="pre">update</span></code>. A script that gets the same names calls the same function: see
 <a class="reference internal" href="commits.html#logic-outside-a-view"><span class="std std-ref">Run the same logic in a script or a worker</span></a>.</p></li>
+<li><p><strong>Hash a password:</strong> on the model, with a property. Then each write path
+stores a hash; see <a class="reference internal" href="models.html#password-hash-example"><span class="std std-ref">Store a hash of a password</span></a>.</p></li>
 <li><p><strong>Make a slug from the title:</strong> on the model. Every new row needs a slug,
 whichever path writes it.</p></li>
 <li><p><strong>Keep a total on a parent row up to date</strong>, such as the story points of a

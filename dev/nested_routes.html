@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>Nested Routes &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Nested Routes &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -821,8 +821,9 @@ such as the tasks of other users, still show under the nested URL. To hide
 them there too, use <code class="docutils literal notranslate"><span class="pre">fr.resolve_scope(TaskView)</span></code> instead of
 <code class="docutils literal notranslate"><span class="pre">fr.resolve_scope(Task)</span></code> in the scope of <code class="docutils literal notranslate"><span class="pre">ProjectTaskView</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">TaskView</span></code> cannot create tasks with <code class="docutils literal notranslate"><span class="pre">TaskSchema</span></code>, because <code class="docutils literal notranslate"><span class="pre">project_id</span></code> is
-read-only there. Give <code class="docutils literal notranslate"><span class="pre">TaskView</span></code> its own <code class="docutils literal notranslate"><span class="pre">create_schema</span></code>, a
-<code class="docutils literal notranslate"><span class="pre">fr.BaseSchema</span></code> with <code class="docutils literal notranslate"><span class="pre">project_id:</span> <span class="pre">fr.MustExist[int,</span> <span class="pre">Project]</span></code>. Keep
+read-only there. Give <code class="docutils literal notranslate"><span class="pre">TaskView</span></code> its own <code class="docutils literal notranslate"><span class="pre">create_schema</span></code>, built from a
+subclass of <code class="docutils literal notranslate"><span class="pre">TaskSchema</span></code> with <code class="docutils literal notranslate"><span class="pre">project_id:</span> <span class="pre">fr.MustExist[int,</span> <span class="pre">Project]</span></code>; see
+<a class="reference internal" href="schemas.html#explicit-write-schemas"><span class="std std-ref">Write the create and update schemas yourself</span></a>. Keep
 <code class="docutils literal notranslate"><span class="pre">project_id</span></code> read-only in <code class="docutils literal notranslate"><span class="pre">TaskSchema</span></code>; see <a class="reference internal" href="#nested-create">Create a child</a>.</p></li>
 <li><p>Both views appear under the “Tasks” tag in OpenAPI, unless you set
 <a class="reference internal" href="api/views.html#fastapi_restly.views.View.tags" title="fastapi_restly.views.View.tags"><code class="xref py py-attr docutils literal notranslate"><span class="pre">tags</span></code></a>.</p></li>

@@ -309,8 +309,9 @@ A model can have a flat view and nested views at the same time, such as a
   them there too, use `fr.resolve_scope(TaskView)` instead of
   `fr.resolve_scope(Task)` in the scope of `ProjectTaskView`.
 - `TaskView` cannot create tasks with `TaskSchema`, because `project_id` is
-  read-only there. Give `TaskView` its own `create_schema`, a
-  `fr.BaseSchema` with `project_id: fr.MustExist[int, Project]`. Keep
+  read-only there. Give `TaskView` its own `create_schema`, built from a
+  subclass of `TaskSchema` with `project_id: fr.MustExist[int, Project]`; see
+  [Write the create and update schemas yourself](#explicit-write-schemas). Keep
   `project_id` read-only in `TaskSchema`; see [Create a child](#nested-create).
 - Both views appear under the "Tasks" tag in OpenAPI, unless you set
   {attr}`tags <fastapi_restly.views.View.tags>`.

@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, follow">
 
-    <title>OpenAPI &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>OpenAPI &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -68,7 +68,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -587,21 +587,34 @@ adds them by the path, the method and the name of the route:</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">404</span></code> when the path has a parameter, or when the request body holds a
 reference to a row. In both cases, the row can be missing.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">409</span></code> when the method is <code class="docutils literal notranslate"><span class="pre">POST</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code>, <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> or <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>. A write can
-break a rule of the database, such as a unique value; see
-<a class="reference internal" href="errors.html#default-exception-handling"><span class="std std-ref">database conflicts</span></a>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">403</span></code> on the create and update routes of a view that reads with a scope.
-The saved row can be outside the scope; see the
+break a rule of the database, such as a unique value, or another request can
+change the row first; see <a class="reference internal" href="errors.html#default-exception-handling"><span class="std std-ref">database conflicts</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">403</span></code> in two cases:</p>
+<ul>
+<li><p>On each route with one of these four methods, when the view overrides
+<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.authorize" title="fastapi_restly.views.RestView.authorize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">authorize</span></code></a>. The override
+can also be on a base class or on a mixin. See
+<a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref">Allow or refuse an action</span></a>.</p></li>
+<li><p>On the create and update routes of a view that reads with a scope. The
+saved row can be outside the scope; see the
 <a class="reference internal" href="scopes.html#write-scope-check"><span class="std std-ref">write check</span></a>.</p></li>
 </ul>
+</li>
+</ul>
+<p>A <code class="docutils literal notranslate"><span class="pre">GET</span></code> route does not document the <code class="docutils literal notranslate"><span class="pre">403</span></code> of <code class="docutils literal notranslate"><span class="pre">authorize</span></code>. Many views let every
+caller read, and Restly does not know which actions your <code class="docutils literal notranslate"><span class="pre">authorize</span></code> refuses.
+If it refuses a read, document the <code class="docutils literal notranslate"><span class="pre">403</span></code> on that route:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">get_one_endpoint</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">modify_route</span><span class="p">(</span><span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">403</span><span class="p">:</span> <span class="p">{</span><span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Forbidden"</span><span class="p">}})</span>
+</pre></div>
+</div>
 <p>A custom route that answers one of these for another reason documents it with
 <code class="docutils literal notranslate"><span class="pre">responses</span></code> on its decorator. An example is a route that calls
 <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_update" title="fastapi_restly.views.RestView.handle_update"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_update</span></code></a> on a
-view with a scope: Restly does not see that call, so the route documents its
-<code class="docutils literal notranslate"><span class="pre">403</span></code> itself. A <code class="docutils literal notranslate"><span class="pre">403</span></code> that your
-<a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.authorize" title="fastapi_restly.views.RestView.authorize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">authorize</span></code></a> raises goes in
-<code class="docutils literal notranslate"><span class="pre">responses</span></code> of the view. So does the <code class="docutils literal notranslate"><span class="pre">403</span></code> of a view whose only rule is on
-the session, such as a <a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">tenant rule</span></a>: Restly does not
-see that rule when the view registers.</p>
+view with a scope and without an <code class="docutils literal notranslate"><span class="pre">authorize</span></code>: Restly does not see that call,
+so the route documents its <code class="docutils literal notranslate"><span class="pre">403</span></code> itself. The <code class="docutils literal notranslate"><span class="pre">403</span></code> of a view whose only rule
+is on the session, such as a <a class="reference internal" href="tenancy.html#tenant-row-scoping"><span class="std std-ref">tenant rule</span></a>, goes in
+<code class="docutils literal notranslate"><span class="pre">responses</span></code> of the view: Restly does not see that rule when the view
+registers.</p>
 <p>Restly leaves out its own response when you document the same status code
 with <code class="docutils literal notranslate"><span class="pre">responses</span></code>: on the route, on the view, or on the app or router that
 <code class="docutils literal notranslate"><span class="pre">fr.include_view</span></code> gets. So an error model that you set for the whole app
@@ -613,9 +626,13 @@ FastAPI adds the responses of the router.</p>
 <p>To leave a response out, set its status code to <code class="docutils literal notranslate"><span class="pre">None</span></code>. This works on a view,
 such as <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{404:</span> <span class="pre">None}</span></code>, and on the decorator of one route. An
 example is a <code class="docutils literal notranslate"><span class="pre">POST</span></code> that only reads, such as a search: it never answers
-<code class="docutils literal notranslate"><span class="pre">409</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">409</span></code>. Another example is a view without a scope whose <code class="docutils literal notranslate"><span class="pre">authorize</span></code> lets every
+caller create. The create route of that view never answers <code class="docutils literal notranslate"><span class="pre">403</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">create_endpoint</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">modify_route</span><span class="p">(</span><span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">403</span><span class="p">:</span> <span class="kc">None</span><span class="p">})</span>
+</pre></div>
+</div>
 <p>Restly reads the scope of a view when the view registers. A <code class="docutils literal notranslate"><span class="pre">default_scope</span></code>
-that Python imports later still filters the rows, but the <code class="docutils literal notranslate"><span class="pre">403</span></code> is then not
+that Python imports later still filters the rows, but its <code class="docutils literal notranslate"><span class="pre">403</span></code> is then not
 in the spec. So import the clauses of a model in the module of its view.</p>
 <p>The view’s <a class="reference internal" href="api/views.html#fastapi_restly.views.View.dependencies" title="fastapi_restly.views.View.dependencies"><code class="xref py py-attr docutils literal notranslate"><span class="pre">dependencies</span></code></a> also
 run on every route. A security dependency, such as an OAuth2 scheme, shows in
