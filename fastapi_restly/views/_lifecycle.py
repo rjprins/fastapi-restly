@@ -64,7 +64,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import MANYTOONE, InstanceState, Session, SessionTransaction
 from sqlalchemy.orm.collections import collection_adapter
 
-from .._integrity import after_commit, translate_integrity_errors
+from .._integrity import after_commit, translate_conflicts
 from ..exc import RestlyExpireOnCommitWarning
 from ..objects import _async_refresh_saved, _refresh_saved
 from ..schemas._base import (
@@ -703,15 +703,16 @@ async def _async_shared_write_action_commit(
     The outermost block opens the savepoint at its start, unless it is the
     block of a write action, which opens it where its change begins. An
     exception that leaves the outermost block rolls back to the savepoint. The
-    outermost block also turns an ``IntegrityError`` that escapes it, or that
-    its commit raises, into :class:`~fastapi_restly.exc.Conflict`. With
+    outermost block also turns an ``IntegrityError`` or a ``StaleDataError``
+    that escapes it, or that its commit raises, into
+    :class:`~fastapi_restly.exc.Conflict`. With
     ``atomic=False``, from a view with ``atomic_write_actions = False``, the
     outermost block opens no savepoint and refuses no commit.
     """
     pending: tuple[_QueuedAfterHook, ...] = ()
     outermost = _shared_write_action_commit_owner(session.sync_session) is None
     with (
-        translate_integrity_errors(outermost=outermost),
+        translate_conflicts(outermost=outermost),
         _join_shared_write_action_commit(
             session.sync_session, asynchronous=True, atomic=atomic
         ) as owner,
@@ -748,7 +749,7 @@ def _shared_write_action_commit(
     pending: tuple[_QueuedAfterHook, ...] = ()
     outermost = _shared_write_action_commit_owner(session) is None
     with (
-        translate_integrity_errors(outermost=outermost),
+        translate_conflicts(outermost=outermost),
         _join_shared_write_action_commit(session, atomic=atomic) as owner,
     ):
         try:

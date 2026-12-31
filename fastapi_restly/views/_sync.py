@@ -247,9 +247,10 @@ class RestView(
         inside :meth:`shared_write_action_commit`, returns after its save and
         ``before_action_commit``. Its save also writes the changes of this
         block so far, so set the required values of the block's objects
-        before you call it. An ``IntegrityError`` from ``authorize`` to
-        the commit becomes :class:`~fastapi_restly.exc.Conflict` (409) when
-        it leaves the outermost block, and stays raw inside it. A direct
+        before you call it. A conflict in the database, an ``IntegrityError``
+        or a ``StaleDataError``, from ``authorize`` to the commit becomes
+        :class:`~fastapi_restly.exc.Conflict` (409) when it leaves the
+        outermost block, and stays raw inside it. A direct
         ``session.commit()`` inside the block raises ``RuntimeError``. When
         the outermost block is a write action of a view with
         ``atomic_write_actions = False``, code in the block may commit, and
@@ -284,10 +285,10 @@ class RestView(
         ``session.begin_nested()``. The outermost block runs in a savepoint of
         its own. When an exception leaves it, Restly rolls back to that
         savepoint: the changes of the block are undone, and the session can
-        write again. An ``IntegrityError`` inside the block stays raw, so a route can
-        catch the error of one row; one that escapes the outermost block, or
-        that its commit raises, becomes :class:`~fastapi_restly.exc.Conflict`
-        (409).
+        write again. A conflict in the database, an ``IntegrityError`` or a
+        ``StaleDataError``, stays raw inside the block, so a route can catch the
+        error of one row; one that escapes the outermost block, or that its
+        commit raises, becomes :class:`~fastapi_restly.exc.Conflict` (409).
 
         After-hooks run in queue order and stop on the first exception. ``new``
         is the live object after all writes, while ``old`` is each action's

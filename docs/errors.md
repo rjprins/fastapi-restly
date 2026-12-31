@@ -123,18 +123,24 @@ The `detail` text depends on the database driver. Restly knows the common
 PostgreSQL error codes and SQLite error messages. For other databases, it uses
 a general conflict message.
 
+Two requests can also change the same row at the same time. When one request
+changes a row that the other one just deleted, SQLAlchemy raises a
+`StaleDataError` at the flush, and the request gets a `409` too. When both
+change the row, the last change wins, unless the model counts its versions; see
+[Refuse a change to an old version](#version-conflict).
+
 The write block makes the `409`. Each CRUD write, and each
 [`write_action`](#custom-action-route) block in a custom route, turns the
-`IntegrityError` into
-{class}`fr.exc.Conflict <fastapi_restly.exc.Conflict>`, with the
-`IntegrityError` as its `__cause__`. So a handler for
+`IntegrityError` or the `StaleDataError` into
+{class}`fr.exc.Conflict <fastapi_restly.exc.Conflict>`, with the error of
+SQLAlchemy as its `__cause__`. So a handler for
 {class}`fr.exc.RestlyHTTPError <fastapi_restly.exc.RestlyHTTPError>` shapes
 these conflicts too; see [Change the error body](#error-envelope).
 
 :::{admonition} Details
 :class: details
 
-Three kinds of code get the raw `IntegrityError` instead:
+Three kinds of code get the raw error of SQLAlchemy instead:
 
 - A write inside a
   [`shared_write_action_commit()`](#shared-write-action-commit) block. There
@@ -173,6 +179,66 @@ A `null` reaches the database only when the type of the schema field allows
 `None`. Otherwise validation rejects it first, with `422`, in the create schema
 and in the update schema; see [Validation](#validation).
 :::
+
+(version-conflict)=
+### Refuse a change to an old version
+
+SQLAlchemy can count the versions of a row. This is called optimistic locking.
+Add a column for the version, and name it as
+{ref}`version_id_col <sqlalchemy:mapper_version_counter>`:
+
+```python
+class Page(fr.IDMixin, Base):
+    text: Mapped[str]
+    version: Mapped[int] = mapped_column(init=False)
+
+    __mapper_args__ = {"version_id_col": version}
+
+
+class PageSchema(fr.IDSchema):
+    text: str
+    version: fr.ReadOnly[int]
+```
+
+SQLAlchemy adds one to `version` when a column of the row changes. When another
+request changed the row after this request loaded it, the request gets a `409`:
+
+```json
+{
+  "detail": "The row was changed or deleted by another request"
+}
+```
+
+A change to a list of related rows, such as the tags of the page, does not count.
+The version stays the same, so the last change to the tags wins.
+
+This covers two requests that run at the same time. It does not cover a person
+who opened the page an hour ago and saves it now, because the `PATCH` loads the
+newest row first. For that, let the client send the version that it has, and
+compare it in your own `update`:
+
+```python
+class PageUpdate(PageSchema):
+    version: fr.CustomWrite[int]
+
+
+class PageView(fr.AsyncRestView):
+    prefix = "/pages"
+    model = Page
+    schema = PageSchema
+    update_schema = fr.schemas.derive_update_schema(PageUpdate, Page)
+
+    async def update(self, obj: Page, data: PageUpdate) -> Page:
+        if data.version != obj.version:
+            raise fr.exc.Conflict("The page has changed. Load it again.")
+        return await super().update(obj, data)
+```
+
+A `PATCH` without a `version` gets the `409` too.
+
+Mark the version `ReadOnly` or `CustomWrite` in each schema. A client that can
+write it can set it back. With `schema = fr.schemas.ALL_COLUMNS`, Restly marks
+it `ReadOnly`, unless your application sets the version itself.
 
 (error-envelope)=
 ## Change the error body for the whole app

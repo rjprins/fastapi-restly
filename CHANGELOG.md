@@ -86,6 +86,20 @@ when you miss it.
    and the sessionmaker of one kind, such as `database_url` with `engine`.
    Pass only one. Restly already used the sessionmaker before the engine, and
    the engine before the URL, so keep that one.
+10. Silent: a create, an update, a delete and a `write_action` block raise
+    `fr.exc.Conflict` in place of SQLAlchemy's `StaleDataError`, as they do for
+    an `IntegrityError`. So an `@app.exception_handler(StaleDataError)` no longer
+    runs for them, and the client gets a `409`. Handle `fr.exc.Conflict` there,
+    and look at its `__cause__` for the `StaleDataError`. Change an
+    `except StaleDataError` around a block in the same way. Inside a
+    `shared_write_action_commit()` block, the error stays a `StaleDataError`.
+11. Silent: `fr.schemas.ALL_COLUMNS` marks the `version_id_col` of a model
+    `ReadOnly`, unless your application sets the version itself. The create and
+    update bodies no longer have the field, and a value that a client sends is
+    ignored. To compare the version of the client with the row, see
+    [Refuse a change to an old version](https://www.fastapi-restly.org/errors.html#version-conflict).
+    When the constructor of the model requires the column, each create now fails
+    with a `TypeError`. Declare the column as `mapped_column(init=False)`.
 
 ### Security
 
@@ -111,6 +125,10 @@ when you miss it.
 
 ### Fixed
 
+- An update that changes a value answers `409`, not `500`, when another request
+  deleted the row after this one loaded it. On a model with a
+  `version_id_col`, an update or a delete also does so when another request
+  changed the row. Without that column, the last change wins.
 - `fr.configure()` took a URL and an engine together. The app used the engine,
   and `fr.testing.configure_tests(alembic_upgrade=...)` migrated the database
   of the URL. See step 9.

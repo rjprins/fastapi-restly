@@ -65,8 +65,9 @@ class Conflict(RestlyHTTPError):
     """HTTP 409 -- the request conflicts with the current resource state.
 
     Restly raises it for a database conflict, such as a duplicate unique
-    value, in a CRUD write or a ``write_action`` block. The SQLAlchemy
-    ``IntegrityError`` is its ``__cause__``.
+    value, in a CRUD write or a ``write_action`` block. It also raises it when
+    another request changed or deleted the row in the meantime. The SQLAlchemy
+    error, an ``IntegrityError`` or a ``StaleDataError``, is its ``__cause__``.
     """
 
     status_code = 409

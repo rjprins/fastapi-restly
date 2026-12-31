@@ -56,8 +56,8 @@ adds them by the path, the method and the name of the route:
 - `404` when the path has a parameter, or when the request body holds a
   reference to a row. In both cases, the row can be missing.
 - `409` when the method is `POST`, `PUT`, `PATCH` or `DELETE`. A write can
-  break a rule of the database, such as a unique value; see
-  [database conflicts](#default-exception-handling).
+  break a rule of the database, such as a unique value, or another request can
+  change the row first; see [database conflicts](#default-exception-handling).
 - `403` in two cases:
   - On each route with one of these four methods, when the view overrides
     {meth}`authorize <fastapi_restly.views.RestView.authorize>`. The override

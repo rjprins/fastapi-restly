@@ -202,6 +202,21 @@ def _split_optional(annotation: Any) -> tuple[Any, bool]:
     return annotation, False
 
 
+def _counted_version(mapper: Any) -> Any:
+    """The ``version_id_col`` when SQLAlchemy or the database counts it, or
+    ``None``. With ``version_id_generator=False``, the database counts it when
+    the column says so. Otherwise the application sets it."""
+    column = mapper.version_id_col
+    if (
+        column is not None
+        and mapper.version_id_generator is False
+        and column.server_onupdate is None
+        and not column.system
+    ):
+        return None
+    return column
+
+
 def get_model_fields(model_cls: type[Any]) -> dict[str, Any]:
     """
     Extract field information from a SQLAlchemy model.
@@ -225,6 +240,7 @@ def get_model_fields(model_cls: type[Any]) -> dict[str, Any]:
         else {}
     )
     not_in_init = {name for name, f in dc_fields.items() if not f.init}
+    counted_version = _counted_version(mapper)
     required_params = _required_init_params(model_cls)
     names = list(annotations)
     names += [name for name in props if name not in annotations]
@@ -287,11 +303,13 @@ def get_model_fields(model_cls: type[Any]) -> dict[str, Any]:
             default = column_default or server_default
 
         # A column_property over an expression cannot be written, and the
-        # database computes a Computed column. The model or the server sets a
-        # column outside the constructor.
+        # database computes a Computed column. SQLAlchemy or the database
+        # counts the ``version_id_col``. The model or the server sets a column
+        # outside the constructor.
         is_read_only = (
             not isinstance(column, Column)
             or column.computed is not None
+            or column is counted_version
             or name in not_in_init
         )
         if is_read_only:
@@ -389,8 +407,9 @@ def derive_schema(model: type[Any], *, name: str | None = None) -> type[BaseSche
     This is the schema of a view with ``schema = fr.schemas.ALL_COLUMNS``:
     one field per column, and no relationship fields. These fields are marked
     ``ReadOnly``: ``id``, ``created_at`` and ``updated_at``, a
-    ``column_property`` over a SQL expression, a ``Computed`` column, and a
-    column that the constructor does not take (``init=False``).
+    ``column_property`` over a SQL expression, a ``Computed`` column, a
+    ``version_id_col`` that the application does not set, and a column that the
+    constructor does not take (``init=False``).
 
     A foreign key column that a client can write, such as ``author_id``, is a
     :class:`MustExist` field: on a write, Restly checks that the row exists,

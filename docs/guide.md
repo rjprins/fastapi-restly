@@ -158,7 +158,7 @@ filter, sort and page parameters to the URL.
   order and the pages that a client can use on a list, the keys that a view
   chooses, filters of your own, and list params that you write yourself.
 - [Errors](errors.md): raise a 404 or a 403, see why a duplicate value gives
-  a 409, and change the error body.
+  a 409, refuse a change to an old version of a row, and change the error body.
 - [OpenAPI](openapi.md): the tags, names and operation IDs of the routes, and
   how to document a custom route.
 

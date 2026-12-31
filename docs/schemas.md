@@ -1529,7 +1529,8 @@ Four rules decide the rest:
   named `id` for another reason also gets `IDSchema`.
 - **ReadOnly fields**: the fields `id`, `created_at` and `updated_at` are
   always `ReadOnly`. So is a `column_property` over a SQL expression, which
-  cannot be written. So is a column that the constructor does not take
+  cannot be written, and the `version_id_col`, which
+  [SQLAlchemy counts](#version-conflict). So is a column that the constructor does not take
   (`init=False`), such as a tenant column with an `insert_default`: the model
   or the server sets it, so the client must not. To let the client write such
   a column, remove `init=False`, so that the constructor takes it. Any other

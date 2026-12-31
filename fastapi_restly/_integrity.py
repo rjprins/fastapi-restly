@@ -1,14 +1,17 @@
-"""Turn a SQLAlchemy ``IntegrityError`` into an HTTP 409 inside Restly's writes.
+"""Turn a conflict in the database into an HTTP 409 inside Restly's writes.
 
-A unique, foreign-key, not-null or check violation raises ``IntegrityError``
-at a flush or at the commit. The outermost write block (a ``write_action``
+A unique, foreign-key, not-null or check violation raises SQLAlchemy's
+``IntegrityError`` at a flush or at the commit. A row that another request
+changed or deleted after this one loaded it raises ``StaleDataError`` at a
+flush: SQLAlchemy sees a deleted row, and with a ``version_id_col`` also a
+changed one. The outermost write block (a ``write_action``
 outside any ``shared_write_action_commit()``, or the outermost shared block)
 turns it into :class:`~fastapi_restly.exc.Conflict`, so the client gets a 409
 instead of a 500. Blocks inside a shared block let the raw error through, so a
 bulk route can catch a failing row. Code outside a write block, such as a bare
 ``View`` route that commits itself, gets the raw error.
 
-The detail text is best-effort: it knows the common PostgreSQL SQLSTATE codes
+The detail text of an ``IntegrityError`` is best-effort: it knows the common PostgreSQL SQLSTATE codes
 (``orig.sqlstate`` / ``orig.pgcode``) and the SQLite messages. For other
 drivers it falls back to a general message with the start of the driver's
 text.
@@ -21,6 +24,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import StaleDataError
 
 from .exc import Conflict
 
@@ -150,13 +154,21 @@ def _build_integrity_detail(exc: IntegrityError) -> str:
     return base
 
 
-#: Set on an ``IntegrityError`` that code raised after a commit.
+#: The errors of SQLAlchemy that mean a conflict with the database.
+_CONFLICT_ERRORS = (IntegrityError, StaleDataError)
+
+#: SQLAlchemy's text names the table and counts rows, which says little to a
+#: client.
+_STALE_DATA_DETAIL = "The row was changed or deleted by another request"
+
+#: Set on a conflict error that code raised after a commit.
 _AFTER_COMMIT_FLAG = "_fr_after_commit"
 
 
 @contextlib.contextmanager
-def translate_integrity_errors(outermost: bool) -> Iterator[None]:
-    """Raise :class:`~fastapi_restly.exc.Conflict` for an ``IntegrityError``.
+def translate_conflicts(outermost: bool) -> Iterator[None]:
+    """Raise :class:`~fastapi_restly.exc.Conflict` for an ``IntegrityError``
+    or a ``StaleDataError``.
 
     Only when ``outermost`` is true: a block inside a shared commit lets the
     raw error through, so the code around it can still catch it. An error
@@ -167,21 +179,25 @@ def translate_integrity_errors(outermost: bool) -> Iterator[None]:
         return
     try:
         yield
-    except IntegrityError as exc:
+    except _CONFLICT_ERRORS as exc:
         if getattr(exc, _AFTER_COMMIT_FLAG, False):
             raise
-        raise Conflict(_build_integrity_detail(exc)) from exc
+        if isinstance(exc, IntegrityError):
+            detail = _build_integrity_detail(exc)
+        else:
+            detail = _STALE_DATA_DETAIL
+        raise Conflict(detail) from exc
 
 
 @contextlib.contextmanager
 def after_commit() -> Iterator[None]:
-    """Mark an ``IntegrityError`` from code that runs after a commit.
+    """Mark a conflict error from code that runs after a commit.
 
     The write is saved by then, so a 409 would be wrong. The mark keeps an
     enclosing write block from turning the error into a Conflict.
     """
     try:
         yield
-    except IntegrityError as exc:
+    except _CONFLICT_ERRORS as exc:
         setattr(exc, _AFTER_COMMIT_FLAG, True)
         raise

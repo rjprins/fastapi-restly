@@ -607,8 +607,9 @@ async def test_a_change_to_an_expunged_row_that_is_gone_is_an_error(tags):
         tag.note = "goes nowhere"
 
     tags.steps["update"] = gone
-    with pytest.raises(StaleDataError):
+    with pytest.raises(fr.exc.Conflict, match="changed or deleted") as exc_info:
         await call(tags.view.handle_update(tag_id, tags.update_schema(name="b")))
+    assert isinstance(exc_info.value.__cause__, StaleDataError)
     assert await _rows(tags) == []
     assert tags.calls == []
 

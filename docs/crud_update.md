@@ -51,6 +51,7 @@ code than an override, and they also hold for the other routes.
 | The rows a client can update | [`scope`](#view-scope) |
 | Keep an updated row in the scope | [`scope`](#write-scope-check) |
 | Who may update | [`authorize`](#authorize-gate) |
+| Refuse a change to an old version | [`version_id_col` on the model](#version-conflict) |
 | Who may set one field | [`authorize`](#authorize-field) |
 | How the route finds the row | [`where_id`](#natural-key-route) |
 | A value that every write sets | [`onupdate` on the column](#write-path-values) |
