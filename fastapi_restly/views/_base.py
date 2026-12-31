@@ -88,7 +88,6 @@ from ..schemas._base import (
     _reject_table_class,
     _reject_table_subclass,
     _reject_writable_table_class,
-    _response_adapter,
     _schema_resource_name,
 )
 from ._generated import (
@@ -130,6 +129,7 @@ from ._list_params import (
     _validate_raw_list_params,
     reject_unknown_query_keys,
 )
+from ._nested_rows import _read_response
 from ._reads import (
     _build_relationship_loader_options,
     _check_identity_tables,
@@ -1212,25 +1212,22 @@ class BaseRestView(
         if isinstance(response, response_schema):
             return response
 
-        # Build a payload of raw attribute values keyed by schema field name;
-        # re-validating it below serializes each field through its own type. The
-        # response schema's ``from_attributes`` config resolves nested schemas and
-        # reference types (IDRef/IDSchema) straight from the ORM rows, with no
-        # view-layer special-casing. Alias rendering happens when FastAPI
-        # serializes the response model.
-        payload: dict[str, Any] = {}
-        for field_name, field_info in response_schema.model_fields.items():
-            if hasattr(obj, field_name):
-                payload[field_name] = getattr(obj, field_name)
-            elif field_info.alias and hasattr(obj, field_info.alias):
-                payload[field_name] = getattr(obj, field_info.alias)
+        # The raw attribute values, keyed by schema field name; validating them
+        # serializes each field through its own type. The response schema's
+        # ``from_attributes`` config resolves nested schemas and reference types
+        # (IDRef/IDSchema) straight from the ORM rows, with no view-layer
+        # special-casing. Alias rendering happens when FastAPI serializes the
+        # response model.
+        def read_values() -> dict[str, Any]:
+            values: dict[str, Any] = {}
+            for field_name, field_info in response_schema.model_fields.items():
+                if hasattr(obj, field_name):
+                    values[field_name] = getattr(obj, field_name)
+                elif field_info.alias and hasattr(obj, field_info.alias):
+                    values[field_name] = getattr(obj, field_info.alias)
+            return values
 
-        # Lax mode, also for a strict class, as a PydanticJSON column reads
-        # its document: a JSON column holds the text "NaN" for a float.
-        adapter = _response_adapter(response_schema)
-        return adapter.validate_python(
-            payload, by_alias=False, by_name=True, strict=False
-        )
+        return _read_response(response_schema, read_values)
 
     def _as_view_response(self, value: Any) -> pydantic.BaseModel:
         """``value`` as an instance of the response schema. An override of

@@ -78,6 +78,10 @@ when you miss it.
    `userRole` for `user_role`, a client that sends both names gets a 422.
    Without `populate_by_name`, `user_role` alone gives it too. This also holds
    in a document of a JSON column.
+8. Restly finds more schemas that let a client write a SQLModel table row, and
+   refuses to register the view, as it did for the others. The new case is a
+   nested schema with a field whose type is a table class that comes later in
+   the file. The error names the field and says what to use instead.
 
 ### Security
 
@@ -103,6 +107,17 @@ when you miss it.
 
 ### Fixed
 
+- A response with a nested schema failed with a `500` when that schema had a
+  `WriteOnly` field and the related row could not give a valid value for it. An
+  example is the author of an article, when a user has a `password_hash` and no
+  `password`. A `POST` had then already saved the row. The view now reads such
+  a related row without its `WriteOnly` fields. An error at any other field, or
+  from a validator that refuses the row, still fails.
+- An async view answered `500` for a relationship three levels deep, when the
+  schemas in the file came before the schemas that they name. Restly did not
+  see the deepest relationship, so it did not load it.
+- `fr.schemas.derive_response_schema()` raised a `TypeError` for a class that it
+  had built itself, and for a subclass of such a class.
 - A write of one of your dependencies was lost without an error when your
   application used the session generator with `scope="function"`, or in some
   cases with `Security(..., scopes=[...])`. The view had a session of its own,

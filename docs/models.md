@@ -426,20 +426,13 @@ separate route. That route compares the old password with
 `user.password_hash`, and then sets `user.password` to the new one, not to
 its hash.
 
-To show a user inside another resource, such as the author of an article, do
-not nest `UserSchema` itself. Its `password` is a required field, and the row
-has no password to read, so the response would fail after the commit. Nest
-the class without the `WriteOnly` fields, which
-{func}`derive_response_schema <fastapi_restly.schemas.derive_response_schema>`
-builds:
+You can also show a user inside another resource, such as the author of an
+article. The response leaves out the password there too:
 
 ```python
-UserPublic = fr.schemas.derive_response_schema(UserSchema)
-
-
 class ArticleSchema(fr.IDSchema):
     title: str
-    author: fr.ReadOnly[UserPublic]
+    author: fr.ReadOnly[UserSchema]
 ```
 
 :::{admonition} Details

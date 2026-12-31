@@ -658,6 +658,54 @@ def _unwrap_type(
         annotation = unwrapped
 
 
+def _pydantic_generic_args(annotation: Any) -> tuple[Any, ...]:
+    """The arguments of a filled Pydantic generic class: ``(ViewResponse,)`` for
+    ``Data[ViewResponse]``. It is a class, so ``typing.get_args`` finds nothing."""
+    metadata = getattr(annotation, "__pydantic_generic_metadata__", None)
+    return metadata["args"] if metadata is not None and metadata["origin"] else ()
+
+
+def _replace_in_type(
+    annotation: Any, replace: Callable[[Any], Any], aliases: Collection[Any] = ()
+) -> Any:
+    """``annotation`` with the types that ``replace`` gives, also inside a type
+    such as ``list[UserSchema] | None`` or ``Data[UserSchema]``, or in a type
+    alias. Returns ``annotation`` itself when nothing changes.
+
+    ``replace`` gets each type, from the outside in. When it returns the type
+    itself, the search goes on inside that type. ``aliases`` are the type
+    aliases on the way to ``annotation``: one that names itself ends where it
+    comes back.
+    """
+    replaced = replace(annotation)
+    if replaced is not annotation:
+        return replaced
+    seen = set(aliases)
+    value = _alias_value(annotation, seen)
+    if value is not annotation:
+        filled = _replace_in_type(value, replace, seen)
+        return annotation if filled is value else filled
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        inner, *metadata = get_args(annotation)
+        filled = _replace_in_type(inner, replace, seen)
+        return annotation if filled is inner else Annotated[(filled, *metadata)]
+    generic_args = _pydantic_generic_args(annotation)
+    args = generic_args or get_args(annotation)
+    if not args or origin is Literal:
+        return annotation
+    filled_args = tuple(_replace_in_type(arg, replace, seen) for arg in args)
+    if all(new is old for new, old in zip(filled_args, args)):
+        return annotation
+    if generic_args:
+        return annotation.__pydantic_generic_metadata__["origin"][filled_args]
+    if origin in (Union, types.UnionType):
+        return Union[filled_args]
+    if isinstance(annotation, types.GenericAlias):
+        return types.GenericAlias(origin, filled_args)
+    return annotation.copy_with(filled_args)
+
+
 def is_reference_annotation(annotation: Any) -> bool:
     """True if ``annotation`` is an ``IDRef``/``IDSchema`` reference type.
 
@@ -1941,7 +1989,8 @@ class _OmitWriteOnlyMixin(pydantic.BaseModel):
             cls.__restly_writeonly_keys__ - declared_again
         ) | new_keys
 
-        if removed:
+        # With defer_build, pydantic builds the class when it is first used.
+        if removed and not cls.model_config.get("defer_build"):
             # A forward reference that is not defined yet does not fail here:
             # pydantic builds the class again when it is first used.
             cls.model_rebuild(force=True, raise_errors=False)
@@ -2184,6 +2233,7 @@ def _class_in_type(
         if annotation in seen:
             return None
         seen.add(annotation)
+        _resolve_fields(annotation)
         if matches(annotation):
             return annotation
         arguments = [
@@ -2200,6 +2250,19 @@ def _class_in_type(
         if found is not None:
             return found
     return None
+
+
+def _resolve_fields(schema: type[pydantic.BaseModel]) -> None:
+    """Resolve the types of the fields of ``schema`` that name a later class.
+
+    Pydantic does so by itself when it first validates into ``schema``. For a
+    schema that it met only inside another one, ``model_fields`` can still hold
+    a ``ForwardRef``.
+    """
+    if not schema.__pydantic_fields_complete__:
+        # Forced, because Pydantic 2.11 can have built the class already, and
+        # still not have resolved a field of its parent class.
+        schema.model_rebuild(force=True, raise_errors=False, _types_namespace={})
 
 
 def _reject_writable_table_class(schema: type[pydantic.BaseModel], where: str) -> None:
@@ -2264,9 +2327,12 @@ def _derive_response_schema(
     """Cached, so a view, a custom route and every request use the same
     class. :func:`_as_response` turns an instance of the schema into an
     instance of this class."""
+    if "__restly_response_of__" in schema.__dict__:
+        return schema
+    derived = issubclass(schema, _OmitWriteOnlyMixin)
     cls = type(
         _schema_role_name(schema, "Response"),
-        (_OmitWriteOnlyMixin, schema),
+        (schema,) if derived else (_OmitWriteOnlyMixin, schema),
         {
             "__module__": schema.__module__,
             "__doc__": schema.__doc__,

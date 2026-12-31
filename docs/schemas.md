@@ -269,6 +269,29 @@ schema outside a view:
   field validates and serializes like any other field. OpenAPI marks it
   `readOnly`.
 
+A view can show a related row through a schema with a `WriteOnly` field, such
+as the author of an article through `UserSchema`. When the row cannot give a
+valid value for that field, the view reads the row without its `WriteOnly`
+fields. A user with a `password_hash` and no `password` is such a row. A
+validator of `UserSchema` cannot use any of its `WriteOnly` fields then.
+
+This works for one row and for a list of rows. It does not work, for example,
+for a union of two schemas, such as `UserSchema | TeamSchema`. It also does
+not work on a custom route with a `response_model` of your own, because
+FastAPI builds that response. In both cases, nest the class without the
+`WriteOnly` fields, which
+{func}`derive_response_schema <fastapi_restly.schemas.derive_response_schema>`
+builds:
+
+```python
+UserPublic = fr.schemas.derive_response_schema(UserSchema)
+
+
+class ArticleWithAuthor(fr.IDSchema):
+    title: str
+    author: UserPublic
+```
+
 When a schema has `extra="allow"` and a field has an alias, such as `userRole`
 for `user_role`, a client that sends both names gets a 422. Without
 `populate_by_name`, `user_role` alone gives it too. A document in a JSON

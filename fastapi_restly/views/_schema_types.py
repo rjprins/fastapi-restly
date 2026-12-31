@@ -7,6 +7,7 @@ registers, Restly puts the view's type in place of each one, so each subclass
 gets its own types. A setting of the view can hold a :class:`SchemaType` too.
 """
 
+import functools
 import inspect
 import threading
 import types
@@ -27,7 +28,12 @@ from fastapi.params import Depends
 from sqlalchemy import inspect as sa_inspect
 
 from ..exc import RestlyConfigurationError
-from ..schemas._base import _alias_value, _model_id_type
+from ..schemas._base import (
+    _alias_value,
+    _model_id_type,
+    _pydantic_generic_args,
+    _replace_in_type,
+)
 
 
 class SchemaType:
@@ -318,13 +324,6 @@ def _without_none(annotation: Any) -> tuple[Any, bool]:
     return annotation, False
 
 
-def _pydantic_generic_args(annotation: Any) -> tuple[Any, ...]:
-    """The arguments of a filled Pydantic generic class: ``(ViewResponse,)`` for
-    ``Data[ViewResponse]``. It is a class, so ``typing.get_args`` finds nothing."""
-    metadata = getattr(annotation, "__pydantic_generic_metadata__", None)
-    return metadata["args"] if metadata is not None and metadata["origin"] else ()
-
-
 def _schema_type_in(annotation: Any, seen: set[Any] | None = None) -> SchemaType | None:
     """The first marker in ``annotation``, or ``None``."""
     seen = set() if seen is None else seen
@@ -349,7 +348,9 @@ def _replace_schema_types(annotation: Any, view_cls: type) -> Any:
     A type alias that names itself ends where it comes back. A marker that it
     holds stays there, and would have no type in OpenAPI.
     """
-    filled = _replace_markers(annotation, view_cls, set())
+    filled = _replace_in_type(
+        annotation, functools.partial(_replace_marker, view_cls=view_cls)
+    )
     if _schema_type_in(filled) is not None:
         raise RestlyConfigurationError(
             f"{annotation!r} is a type alias that names itself and holds a marker. "
@@ -360,41 +361,15 @@ def _replace_schema_types(annotation: Any, view_cls: type) -> Any:
     return filled
 
 
-def _replace_markers(annotation: Any, view_cls: type, aliases: set[Any]) -> Any:
-    """See :func:`_replace_schema_types`. ``aliases`` are the type aliases on the
-    way to ``annotation``."""
-    aliases = set(aliases)
-    value = _alias_value(annotation, aliases)
-    if value is not annotation:
-        filled = _replace_markers(value, view_cls, aliases)
-        return annotation if filled is value else filled
-    origin = get_origin(annotation)
-    if origin is Annotated:
-        inner, *metadata = get_args(annotation)
-        marker = next((m for m in metadata if isinstance(m, SchemaType)), None)
-        if marker is not None:
-            # Annotated[IDType, Path(ge=1)] keeps the Path(ge=1)
-            rest = [m for m in metadata if not isinstance(m, SchemaType)]
-            filled = _filled(marker, view_cls)
-            return Annotated[(filled, *rest)] if rest else filled
-        filled_inner = _replace_markers(inner, view_cls, aliases)
-        if filled_inner is inner:
-            return annotation
-        return Annotated[(filled_inner, *metadata)]
-    generic = _pydantic_generic_args(annotation)
-    if generic:
-        filled_args = tuple(_replace_markers(arg, view_cls, aliases) for arg in generic)
-        if all(new is old for new, old in zip(filled_args, generic)):
-            return annotation
-        return annotation.__pydantic_generic_metadata__["origin"][filled_args]
-    args = get_args(annotation)
-    if not args or origin is Literal:
+def _replace_marker(annotation: Any, view_cls: type) -> Any:
+    """The type for ``annotation`` when it is a marker, else ``annotation``."""
+    if get_origin(annotation) is not Annotated:
         return annotation
-    filled_args = tuple(_replace_markers(arg, view_cls, aliases) for arg in args)
-    if all(new is old for new, old in zip(filled_args, args)):
+    metadata = get_args(annotation)[1:]
+    marker = next((m for m in metadata if isinstance(m, SchemaType)), None)
+    if marker is None:
         return annotation
-    if origin in (Union, types.UnionType):
-        return Union[filled_args]
-    if isinstance(annotation, types.GenericAlias):
-        return types.GenericAlias(origin, filled_args)
-    return annotation.copy_with(filled_args)
+    # Annotated[IDType, Path(ge=1)] keeps the Path(ge=1)
+    rest = [m for m in metadata if not isinstance(m, SchemaType)]
+    filled = _filled(marker, view_cls)
+    return Annotated[(filled, *rest)] if rest else filled
