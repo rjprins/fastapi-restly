@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Filtering, Sorting &amp; Pagination &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Filtering, Sorting &amp; Pagination &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1693,6 +1693,12 @@ your own, give their sort field a default, as <code class="docutils literal notr
 generated list params, so it declares its own again. The
 <a class="reference internal" href="react_admin.html"><span class="std std-doc">React Admin</span></a> views have list params of their own: <code class="docutils literal notranslate"><span class="pre">sort</span></code>,
 <code class="docutils literal notranslate"><span class="pre">range</span></code> and <code class="docutils literal notranslate"><span class="pre">filter</span></code>.</p>
+<p>When you keep Restly’s <code class="docutils literal notranslate"><span class="pre">apply_list_params</span></code>, a <code class="docutils literal notranslate"><span class="pre">sort</span></code> field of your own takes
+every key that the response shows, also dotted keys such as <code class="docutils literal notranslate"><span class="pre">parent.name</span></code>. A key
+goes through each nested schema class only once, as in
+<a class="reference internal" href="#relation-filtering">the generated keys</a>, so <code class="docutils literal notranslate"><span class="pre">parent.parent.name</span></code> gets a <code class="docutils literal notranslate"><span class="pre">400</span></code>
+when both steps have the same class. To allow fewer keys, check the value in a
+validator.</p>
 </div>
 <section id="own-list-params-keys">
 <span id="filter-and-sort-on-the-fields-of-the-response"></span><h3>Filter and sort on the fields of the response<a class="headerlink" href="#own-list-params-keys" title="Link to this heading">#</a></h3>

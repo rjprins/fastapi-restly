@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Schemas &amp; Validation &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Schemas &amp; Validation &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -618,28 +618,31 @@ your class as you wrote it.</p>
 <tr class="row-even"><td><p>A field that the server owns and clients cannot set</p></td>
 <td><p><a class="reference internal" href="#readonly-and-writeonly"><code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>A field set on create and frozen afterwards</p></td>
-<td><p><a class="reference internal" href="#explicit-write-schemas">Your own create and update schemas</a></p></td>
+<tr class="row-odd"><td><p>A field that only a create sets</p></td>
+<td><p><a class="reference internal" href="#explicit-write-schemas">Your own create schema</a></p></td>
 </tr>
-<tr class="row-even"><td><p>A rule that a value must follow</p></td>
+<tr class="row-even"><td><p>An input field that is not a column</p></td>
+<td><p><a class="reference internal" href="#custom-write">A property, or <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>A rule that a value must follow</p></td>
 <td><p><a class="reference internal" href="#validation">Validation</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Times from clients in other time zones</p></td>
+<tr class="row-even"><td><p>Times from clients in other time zones</p></td>
 <td><p><a class="reference internal" href="#utc-times"><code class="docutils literal notranslate"><span class="pre">UTCDatetime</span></code></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Other field names in the JSON</p></td>
+<tr class="row-odd"><td><p>Other field names in the JSON</p></td>
 <td><p><a class="reference internal" href="#field-aliases">Aliases</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>A response that differs from the input</p></td>
+<tr class="row-even"><td><p>A response that differs from the input</p></td>
 <td><p><a class="reference internal" href="#own-response-schema">Your own response schema</a></p></td>
 </tr>
-<tr class="row-even"><td><p>Clear type names in OpenAPI and generated clients</p></td>
+<tr class="row-odd"><td><p>Clear type names in OpenAPI and generated clients</p></td>
 <td><p><a class="reference internal" href="#name-your-schemas">Name your schemas</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>A custom route that returns the view’s schemas</p></td>
+<tr class="row-even"><td><p>A custom route that returns the view’s schemas</p></td>
 <td><p><a class="reference internal" href="#name-the-view-schemas">Name the schemas in a custom route</a></p></td>
 </tr>
-<tr class="row-even"><td><p>A foreign key, or a relationship as an id or an object</p></td>
+<tr class="row-odd"><td><p>A foreign key, or a relationship as an id or an object</p></td>
 <td><p><a class="reference internal" href="relationships.html"><span class="std std-doc">Relationships</span></a></p></td>
 </tr>
 </tbody>
@@ -773,7 +776,8 @@ checks that the markers are used in the right place; see
 <a class="reference internal" href="#readonly-and-writeonly">the next section</a>.</p>
 <p>A create or update schema that you set on the view can also be a plain
 <code class="docutils literal notranslate"><span class="pre">pydantic.BaseModel</span></code>. Its fields can still use <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>,
-<code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> and <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.MustExist</span></code></a>.</p>
+<code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code>, <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code> and
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.MustExist" title="fastapi_restly.schemas.MustExist"><code class="xref py py-class docutils literal notranslate"><span class="pre">fr.MustExist</span></code></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">fr.IDSchema[User]</span></code>, with the model as a type parameter, gives the schema the
 model’s type; <a class="reference internal" href="typing.html"><span class="std std-doc">Type Annotations</span></a> explains when that helps.
 As the type of a field, <code class="docutils literal notranslate"><span class="pre">fr.IDSchema[User]</span></code> is a reference to another row;
@@ -793,6 +797,17 @@ set it. A value that a client sends for it is ignored:</p>
 <p>The server sets such a value. Set it on the model, with a column default, so
 that every write path sets it; see
 <a class="reference internal" href="models.html#server-stamped-fields"><span class="std std-ref">Stamp the fields the server owns</span></a>.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code> in the <code class="docutils literal notranslate"><span class="pre">model_config</span></code> of a schema, a client can also send
+keys that the schema does not declare. Restly does not write them onto the
+model. Your own <code class="docutils literal notranslate"><span class="pre">create</span></code> and <code class="docutils literal notranslate"><span class="pre">update</span></code> can read them from <code class="docutils literal notranslate"><span class="pre">data.model_extra</span></code>.
+What a client sends for a <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> field is in there too, so take only the
+keys that you know.</p>
+<p>On such a schema, do not put a value of the server in <code class="docutils literal notranslate"><span class="pre">data</span></code>. Pydantic keeps
+what you set with <code class="docutils literal notranslate"><span class="pre">data.tenant_id</span> <span class="pre">=</span> <span class="pre">...</span></code> or <code class="docutils literal notranslate"><span class="pre">data.model_copy(update=...)</span></code> in
+<code class="docutils literal notranslate"><span class="pre">model_extra</span></code> too. Restly cannot tell it from a key of the client, so it does
+not write it. Use a column default, as above. You can also set the value on
+the object after <code class="docutils literal notranslate"><span class="pre">super().create(data)</span></code>, when the constructor of the model does
+not require it, or after <code class="docutils literal notranslate"><span class="pre">super().update(...)</span></code>.</p>
 <p><a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.WriteOnly" title="fastapi_restly.schemas.WriteOnly"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.WriteOnly[T]</span></code></a> marks a field that
 only comes in. The create and update bodies accept it, and no response shows
 it:</p>
@@ -822,6 +837,30 @@ update an ORM object. On a schema that you use yourself, a <code class="docutils
 field validates and serializes like any other field. OpenAPI marks it
 <code class="docutils literal notranslate"><span class="pre">readOnly</span></code>.</p></li>
 </ul>
+<p>A view can show a related row through a schema with a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field, such
+as the author of an article through <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code>. When the row cannot give a
+valid value for that field, the view reads the row without its <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code>
+fields. A user with a <code class="docutils literal notranslate"><span class="pre">password_hash</span></code> and no <code class="docutils literal notranslate"><span class="pre">password</span></code> is such a row. A
+validator of <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code> cannot use any of its <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> fields then.</p>
+<p>This works for one row and for a list of rows. It does not work, for example,
+for a union of two schemas, such as <code class="docutils literal notranslate"><span class="pre">UserSchema</span> <span class="pre">|</span> <span class="pre">TeamSchema</span></code>. It also does
+not work on a custom route with a <code class="docutils literal notranslate"><span class="pre">response_model</span></code> of your own, because
+FastAPI builds that response. In both cases, nest the class without the
+<code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> fields, which
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.derive_response_schema" title="fastapi_restly.schemas.derive_response_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_response_schema</span></code></a>
+builds:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">UserPublic</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">derive_response_schema</span><span class="p">(</span><span class="n">UserSchema</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ArticleWithAuthor</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">author</span><span class="p">:</span> <span class="n">UserPublic</span>
+</pre></div>
+</div>
+<p>When a schema has <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code> and a field has an alias, such as <code class="docutils literal notranslate"><span class="pre">userRole</span></code>
+for <code class="docutils literal notranslate"><span class="pre">user_role</span></code>, a client that sends both names gets a 422. Without
+<code class="docutils literal notranslate"><span class="pre">populate_by_name</span></code>, <code class="docutils literal notranslate"><span class="pre">user_role</span></code> alone gives it too. A document in a JSON
+column has the same rule for such a name. It keeps its other extra keys.</p>
 <p>A marker must be the outer type of the field. Inside a union or a container,
 as in <code class="docutils literal notranslate"><span class="pre">Optional[WriteOnly[str]]</span></code>, <code class="docutils literal notranslate"><span class="pre">WriteOnly[str]</span> <span class="pre">|</span> <span class="pre">None</span></code> or
 <code class="docutils literal notranslate"><span class="pre">list[WriteOnly[str]]</span></code>, the marker would do nothing. The same holds inside a
@@ -833,23 +872,108 @@ For an optional write-only field, write <code class="docutils literal notranslat
 <a class="reference internal" href="#json-document-columns">Store a Pydantic model in a JSON column</a>.</p>
 </div>
 </section>
+<section id="custom-write">
+<span id="write-a-field-with-your-own-code"></span><h2>Write a field with your own code<a class="headerlink" href="#custom-write" title="Link to this heading">#</a></h2>
+<p>Restly sets each field of a request body on the attribute of the model with
+the same name. When the schema has a field that the model cannot store, the
+view does not register, and the error names the field. Otherwise, the value
+that a client sends for it would be lost without an error.</p>
+<p><a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.CustomWrite" title="fastapi_restly.schemas.CustomWrite"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.CustomWrite[T]</span></code></a> marks a field
+that your own code writes. Restly checks the value and leaves the rest to
+you. Here, a client sends the tags of an article by name:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">ArticleSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">tags</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">TagSchema</span><span class="p">]]</span>
+    <span class="n">tag_names</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">WriteOnly</span><span class="p">[</span><span class="n">fr</span><span class="o">.</span><span class="n">CustomWrite</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">create</span></code> and the <code class="docutils literal notranslate"><span class="pre">update</span></code> of the view then find the tags and set them; see
+<a class="reference internal" href="crud_create.html#create-method"><span class="std std-ref">Change what the create does</span></a>. Write both. Restly does not
+check that your code does something with the field, so a field that only
+<code class="docutils literal notranslate"><span class="pre">create</span></code> handles is lost in a <code class="docutils literal notranslate"><span class="pre">PATCH</span></code>.</p>
+<p>Your <code class="docutils literal notranslate"><span class="pre">update</span></code> replaces a collection, such as <code class="docutils literal notranslate"><span class="pre">tags</span></code>. On an async session, the
+old collection must be loaded before that, or SQLAlchemy raises
+<code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>. Here it is loaded, because the schema shows <code class="docutils literal notranslate"><span class="pre">tags</span></code> in the
+response. If your schema does not show it, load it first with
+<code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">self.session.refresh(article,</span> <span class="pre">[&quot;tags&quot;])</span></code>.</p>
+<p>When the value only goes into other columns of the same row, you do not need
+the marker. Give the model a property with a setter, as in
+<a class="reference internal" href="models.html#password-hash-example"><span class="std std-ref">Store a hash of a password</span></a>.</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<p><code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code> changes only what Restly writes. The field stays in the
+create, update and response schemas, and OpenAPI shows it as any other field.
+A response reads the field from the row, so the model needs an attribute to
+read, such as a property. If it has none, add <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code>, as <code class="docutils literal notranslate"><span class="pre">tag_names</span></code>
+does.</p>
+<p>The error also comes for an attribute that cannot be set:</p>
+<ul class="simple">
+<li><p>a column that the database computes, or a <code class="docutils literal notranslate"><span class="pre">column_property</span></code> with a SQL
+expression</p></li>
+<li><p>a relationship with <code class="docutils literal notranslate"><span class="pre">viewonly=True</span></code></p></li>
+<li><p>a property or a hybrid property without a setter</p></li>
+<li><p>a class attribute that is not a column, such as <code class="docutils literal notranslate"><span class="pre">note:</span> <span class="pre">Mapped[str]</span> <span class="pre">=</span> <span class="pre">&quot;&quot;</span></code> on
+a dataclass model: SQLAlchemy makes a column of it only with
+<code class="docutils literal notranslate"><span class="pre">mapped_column(default=&quot;&quot;)</span></code></p></li>
+</ul>
+<p>Mark such a field <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> when a client may not send it.</p>
+<p>An argument that only the constructor takes, such as a dataclass <code class="docutils literal notranslate"><span class="pre">InitVar</span></code>,
+works in a create. An update does not call the constructor, so there the
+field is an error. A name that a constructor takes out of its <code class="docutils literal notranslate"><span class="pre">**kwargs</span></code> does
+not count: name it as an argument.</p>
+<p>A custom route can pass a body of its own to <code class="docutils literal notranslate"><span class="pre">handle_create</span></code> or
+<code class="docutils literal notranslate"><span class="pre">handle_update</span></code>. Restly checks that body on each request, and raises the same
+error. So do the functions in <a class="reference internal" href="api/objects.html#module-fastapi_restly.objects" title="fastapi_restly.objects"><code class="xref py py-mod docutils literal notranslate"><span class="pre">fr.objects</span></code></a>.</p>
+<p>The rows of one view can have different classes, as with single table
+inheritance. Then a field of the schema can belong to one subclass, such as
+<code class="docutils literal notranslate"><span class="pre">Dog</span></code>. For a row of another subclass, Restly leaves the field out when its
+value is <code class="docutils literal notranslate"><span class="pre">null</span></code> or its default. Any other value is a 422. So give such a field
+<code class="docutils literal notranslate"><span class="pre">None</span></code> as its default, not a factory that makes a new value each time.</p>
+</div>
+</section>
 <section id="explicit-write-schemas">
 <span id="write-the-create-and-update-schemas-yourself"></span><h2>Write the create and update schemas yourself<a class="headerlink" href="#explicit-write-schemas" title="Link to this heading">#</a></h2>
-<p>A <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.create_schema" title="fastapi_restly.views.BaseRestView.create_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">create_schema</span></code></a> or
-<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.update_schema" title="fastapi_restly.views.BaseRestView.update_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">update_schema</span></code></a> that
-you set on the view is the whole contract for its request. Restly writes every
-field that it declares, except the fields that the class itself marks
-<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. The markers on the main schema only shape the bodies that Restly
-generates.</p>
-<p>So you can set a field on create and freeze it afterwards. Mark it <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>
-on the main schema, and declare it in your own create schema:</p>
+<p>Some fields belong to a create only. A comment, for example, stays on the story
+that it was written for. Mark such a field <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> on the main schema. Then
+declare it again in a subclass, and build the create schema from that subclass
+with <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.derive_create_schema" title="fastapi_restly.schemas.derive_create_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_create_schema()</span></code></a>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CommentSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
     <span class="n">body</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">story_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">ReadOnly</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">CommentCreate</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">BaseSchema</span><span class="p">):</span>
-    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CommentCreate</span><span class="p">(</span><span class="n">CommentSchema</span><span class="p">):</span>
+    <span class="n">story_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">MustExist</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Story</span><span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CommentView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/comments"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">Comment</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">CommentSchema</span>
+    <span class="n">create_schema</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">schemas</span><span class="o">.</span><span class="n">derive_create_schema</span><span class="p">(</span><span class="n">CommentCreate</span><span class="p">,</span> <span class="n">Comment</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/comments</span></code> takes <code class="docutils literal notranslate"><span class="pre">body</span></code> and <code class="docutils literal notranslate"><span class="pre">story_id</span></code>. Restly builds the update schema
+from <code class="docutils literal notranslate"><span class="pre">CommentSchema</span></code>, so <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> ignores <code class="docutils literal notranslate"><span class="pre">story_id</span></code>.</p>
+<p>A password is a field that only a create sets too, and no response may show it.
+Leave such a field out of the main schema, and declare it only in the subclass.
+Store a hash, never the password itself; see
+<a class="reference internal" href="models.html#password-hash-example"><span class="std std-ref">Store a hash of a password</span></a>.</p>
+<p>Do not use the subclass itself as <code class="docutils literal notranslate"><span class="pre">create_schema</span></code> or in a route. It still has
+the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> fields of the main schema, such as <code class="docutils literal notranslate"><span class="pre">id</span></code>. A client does not send
+them, so each <code class="docutils literal notranslate"><span class="pre">POST</span></code> would get a <code class="docutils literal notranslate"><span class="pre">422</span></code>. <code class="docutils literal notranslate"><span class="pre">derive_create_schema()</span></code> removes them. In
+a custom route, name the derived class with
+<a class="reference internal" href="#name-the-view-schemas"><code class="docutils literal notranslate"><span class="pre">ViewCreate</span></code></a>.</p>
+<p>Keep a field that the server stamps, such as a tenant id, out of every
+create or update schema that you write. Otherwise a client can set it.</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<p>The derived class keeps the name <code class="docutils literal notranslate"><span class="pre">CommentCreate</span></code>, so OpenAPI shows that name. A
+class with another name, such as <code class="docutils literal notranslate"><span class="pre">NewComment</span></code>, gives <code class="docutils literal notranslate"><span class="pre">NewCommentCreate</span></code>.</p>
+<p>You can also write the whole body yourself, as a class that is not a subclass
+of the main schema. Do this when a request has a very different shape:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CommentCreate</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">BaseSchema</span><span class="p">):</span>
+    <span class="n">text</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">CustomWrite</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
     <span class="n">story_id</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">MustExist</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Story</span><span class="p">]</span>
 
 
@@ -858,12 +982,23 @@ on the main schema, and declare it in your own create schema:</p>
     <span class="n">model</span> <span class="o">=</span> <span class="n">Comment</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="n">CommentSchema</span>
     <span class="n">create_schema</span> <span class="o">=</span> <span class="n">CommentCreate</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">CommentCreate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Comment</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Comment</span><span class="p">(</span><span class="n">body</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">story_id</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">story_id</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/comments</span></code> sets <code class="docutils literal notranslate"><span class="pre">story_id</span></code>. The generated update schema leaves it out, so
-<code class="docutils literal notranslate"><span class="pre">PATCH</span></code> ignores it.</p>
-<p>Keep a field that the server stamps, such as a tenant id, out of every
-create or update schema that you write. Otherwise a client can set it.</p>
+<p>A <a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.create_schema" title="fastapi_restly.views.BaseRestView.create_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">create_schema</span></code></a> or
+<a class="reference internal" href="api/views.html#fastapi_restly.views.BaseRestView.update_schema" title="fastapi_restly.views.BaseRestView.update_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">update_schema</span></code></a> that
+you set on the view is the whole contract for its request. Restly writes every
+field that it declares, except the fields that the class itself marks
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> or <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code>. The markers on the main schema only shape the
+bodies that Restly generates.</p>
+<p>In an update schema of this kind, each field needs a default, or a client must
+send it in each <code class="docutils literal notranslate"><span class="pre">PATCH</span></code>. A field such as <code class="docutils literal notranslate"><span class="pre">name:</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code> accepts
+<code class="docutils literal notranslate"><span class="pre">null</span></code>, and the database can refuse that with a <code class="docutils literal notranslate"><span class="pre">409</span></code>. An update schema from
+<a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.derive_update_schema" title="fastapi_restly.schemas.derive_update_schema"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_update_schema()</span></code></a>
+answers <code class="docutils literal notranslate"><span class="pre">422</span></code> there.</p>
+</div>
 </section>
 <section id="validation">
 <span id="validate-input"></span><h2>Validate input<a class="headerlink" href="#validation" title="Link to this heading">#</a></h2>
@@ -909,7 +1044,8 @@ create or update schema that you write. Otherwise a client can set it.</p>
 </div>
 <p>Whether the caller may run the action at all is not validation. It is a
 policy, and it goes in
-<a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a>, which answers with 403.</p>
+<a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a>, which answers with 403. A rule about
+<a class="reference internal" href="authorization.html#authorize-field"><span class="std std-ref">who may set a field</span></a> goes there too.</p>
 <section id="value-validation">
 <h3>Value validation<a class="headerlink" href="#value-validation" title="Link to this heading">#</a></h3>
 <p>Put a validator or a <code class="docutils literal notranslate"><span class="pre">Field</span></code> constraint on the main schema. The create
@@ -1395,7 +1531,10 @@ list response schema: its list route returns a plain JSON list.</p>
 <p>A view with <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> gets a generated schema. For a model
 named <code class="docutils literal notranslate"><span class="pre">User</span></code> it is <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code>, so the names above stay the same. A schema
 with another name keeps its full name as the resource: <code class="docutils literal notranslate"><span class="pre">UserRead</span></code> gives
-<code class="docutils literal notranslate"><span class="pre">UserReadCreate</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">UserReadCreate</span></code>. One exception: a class with a name such as <code class="docutils literal notranslate"><span class="pre">UserCreate</span></code> that you
+give to <code class="docutils literal notranslate"><span class="pre">derive_create_schema()</span></code> keeps that name. The same holds for <code class="docutils literal notranslate"><span class="pre">Update</span></code> and
+<code class="docutils literal notranslate"><span class="pre">derive_update_schema()</span></code>. So do not give a main schema a name that ends with
+<code class="docutils literal notranslate"><span class="pre">Create</span></code> or <code class="docutils literal notranslate"><span class="pre">Update</span></code>: write <code class="docutils literal notranslate"><span class="pre">PriceUpdateSchema</span></code>, not <code class="docutils literal notranslate"><span class="pre">PriceUpdate</span></code>.</p>
 </div>
 </section>
 <section id="name-your-schemas">
@@ -1412,7 +1551,8 @@ rules for the schemas that you write:</p>
 <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code>, or <code class="docutils literal notranslate"><span class="pre">AdminUserSchema</span></code> for an admin view of users. Two schemas
 named <code class="docutils literal notranslate"><span class="pre">UserSchema</span></code> in different modules clash.</p></li>
 <li><p>Use the names <code class="docutils literal notranslate"><span class="pre">UserResponse</span></code>, <code class="docutils literal notranslate"><span class="pre">UserCreate</span></code> and <code class="docutils literal notranslate"><span class="pre">UserUpdate</span></code> only for a
-view’s response, create and update schemas, and set the class on the view:</p>
+view’s response, create and update schemas. Set the class on the view, or
+<a class="reference internal" href="#explicit-write-schemas">build the view’s schema from it</a>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">TaskCreate</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">BaseSchema</span><span class="p">):</span>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
 
@@ -1826,8 +1966,9 @@ on the model, and holds the model in all of your code.</p>
 use them.</p>
 <section id="how-the-markers-work">
 <h3>How the markers work<a class="headerlink" href="#how-the-markers-work" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> are <code class="docutils literal notranslate"><span class="pre">typing.Annotated</span></code> aliases. Each one adds a
-marker object and a Pydantic <code class="docutils literal notranslate"><span class="pre">Field</span></code> to the type:</p>
+<p><code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code> are <code class="docutils literal notranslate"><span class="pre">typing.Annotated</span></code> aliases. Each
+one adds a marker object to the type, and the first two also add a Pydantic
+<code class="docutils literal notranslate"><span class="pre">Field</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">ReadOnly[T]</span></code> is <code class="docutils literal notranslate"><span class="pre">T</span></code> with the read-only marker and a <code class="docutils literal notranslate"><span class="pre">readOnly</span></code> flag for
 the JSON schema.</p></li>
@@ -1836,6 +1977,8 @@ JSON schema, and <code class="docutils literal notranslate"><span class="pre">ex
 every serialization of the schema. A value can only leak through a response
 that never passes through the schema, such as a raw dict or ORM object that
 a route returns without a <code class="docutils literal notranslate"><span class="pre">response_model</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CustomWrite[T]</span></code> is <code class="docutils literal notranslate"><span class="pre">T</span></code> with the custom-write marker. Restly skips the field
+when it copies the request body onto the row.</p></li>
 </ul>
 <p>Restly finds a marker in the field’s top-level metadata. That is why a marker
 inside a union or a container is rejected. <code class="docutils literal notranslate"><span class="pre">BaseSchema</span></code> checks this when the
@@ -1960,7 +2103,8 @@ does <strong>not</strong> look at the model’s Python base classes. A model wit
 named <code class="docutils literal notranslate"><span class="pre">id</span></code> for another reason also gets <code class="docutils literal notranslate"><span class="pre">IDSchema</span></code>.</p></li>
 <li><p><strong>ReadOnly fields</strong>: the fields <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">created_at</span></code> and <code class="docutils literal notranslate"><span class="pre">updated_at</span></code> are
 always <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. So is a <code class="docutils literal notranslate"><span class="pre">column_property</span></code> over a SQL expression, which
-cannot be written. So is a column that the constructor does not take
+cannot be written, and the <code class="docutils literal notranslate"><span class="pre">version_id_col</span></code>, which
+<a class="reference internal" href="errors.html#version-conflict"><span class="std std-ref">SQLAlchemy counts</span></a>. So is a column that the constructor does not take
 (<code class="docutils literal notranslate"><span class="pre">init=False</span></code>), such as a tenant column with an <code class="docutils literal notranslate"><span class="pre">insert_default</span></code>: the model
 or the server sets it, so the client must not. To let the client write such
 a column, remove <code class="docutils literal notranslate"><span class="pre">init=False</span></code>, so that the constructor takes it. Any other
@@ -2147,6 +2291,7 @@ keys that come from the response schema.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#write-or-generate">Generate the schema or write it</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#schema-base-classes">Choose a base class</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#readonly-and-writeonly">Hide a field from requests or from responses</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-write">Write a field with your own code</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#explicit-write-schemas">Write the create and update schemas yourself</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#validation">Validate input</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#value-validation">Value validation</a></li>

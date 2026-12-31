@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Guide &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Guide &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -567,7 +567,7 @@ change more, replace the endpoint method. See
 <a class="reference internal" href="crud_routes.html#modify-route"><span class="std std-ref">Change one option of a route</span></a>.</p></li>
 <li><p><strong>The business layer</strong>: business methods, such as <code class="docutils literal notranslate"><span class="pre">create</span></code>, <code class="docutils literal notranslate"><span class="pre">update</span></code> and
 <code class="docutils literal notranslate"><span class="pre">delete</span></code>. They make the change to the data. Override one to change what a
-route does, for example to hash a password or to set a field. See
+route does, for example to find rows by name or to set a field. See
 <a class="reference internal" href="crud_routes.html#business-methods"><span class="std std-ref">Change what a write does</span></a>.</p></li>
 </ul>
 <p>Between the two layers, Restly runs a fixed set of steps, such as loading a
@@ -607,8 +607,8 @@ is, reuse the engine, sessionmaker or session generator that your app
 already has, use another database on one view, such as a read replica, and
 open a session outside a request.</p></li>
 <li><p><a class="reference internal" href="models.html"><span class="std std-doc">Models</span></a>: add Restly’s defaults and common columns to your
-models, and set the values that every write needs, such as the author or a
-slug.</p></li>
+models, and set the values that every write needs, such as the author, a
+slug or the hash of a password.</p></li>
 </ul>
 </section>
 <section id="views-routes">
@@ -644,8 +644,8 @@ with the total, and a list of a subset.</p></li>
 <li><p><a class="reference internal" href="crud_get_one.html"><span class="std std-doc">Get One</span></a>: the steps of <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/{id}</span></code>, visibility and
 policy, a row found by a slug or a composite key, and the error for a
 missing row.</p></li>
-<li><p><a class="reference internal" href="crud_create.html"><span class="std std-doc">Create</span></a>: the steps of <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/</span></code>, the <code class="docutils literal notranslate"><span class="pre">create</span></code> method, a
-password hash, the id of a new row, and a <code class="docutils literal notranslate"><span class="pre">Location</span></code> header.</p></li>
+<li><p><a class="reference internal" href="crud_create.html"><span class="std std-doc">Create</span></a>: the steps of <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/</span></code>, the <code class="docutils literal notranslate"><span class="pre">create</span></code> method, tags
+by name, the id of a new row, and a <code class="docutils literal notranslate"><span class="pre">Location</span></code> header.</p></li>
 <li><p><a class="reference internal" href="crud_update.html"><span class="std std-doc">Update</span></a>: the steps of <code class="docutils literal notranslate"><span class="pre">PATCH</span> <span class="pre">/{id}</span></code>, what you can change,
 the <code class="docutils literal notranslate"><span class="pre">update</span></code> method, a <code class="docutils literal notranslate"><span class="pre">PUT</span></code> route, and an update from a custom route.</p></li>
 <li><p><a class="reference internal" href="crud_delete.html"><span class="std std-doc">Delete</span></a>: the steps of <code class="docutils literal notranslate"><span class="pre">DELETE</span> <span class="pre">/{id}</span></code>, the <code class="docutils literal notranslate"><span class="pre">delete</span></code>
@@ -672,7 +672,8 @@ decides what clients send and what they get back. The list route adds
 filter, sort and page parameters to the URL.</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="schemas.html"><span class="std std-doc">Schemas &amp; Validation</span></a>: generate the schema or write it, keep
-a field out of the requests or the responses, validate input, keep times
+a field out of the requests or the responses, write a field with your own
+code, validate input, keep times
 in UTC, keep NaN and infinity, store a Pydantic model in a JSON column, use
 other field names in JSON, such as camelCase, and build a class for each view
 with <code class="docutils literal notranslate"><span class="pre">SchemaType</span></code>.</p></li>
@@ -686,7 +687,7 @@ the shape of one route or of all routes.</p></li>
 order and the pages that a client can use on a list, the keys that a view
 chooses, filters of your own, and list params that you write yourself.</p></li>
 <li><p><a class="reference internal" href="errors.html"><span class="std std-doc">Errors</span></a>: raise a 404 or a 403, see why a duplicate value gives
-a 409, and change the error body.</p></li>
+a 409, refuse a change to an old version of a row, and change the error body.</p></li>
 <li><p><a class="reference internal" href="openapi.html"><span class="std std-doc">OpenAPI</span></a>: the tags, names and operation IDs of the routes, and
 how to document a custom route.</p></li>
 </ul>
@@ -703,7 +704,7 @@ rows exist, so a hidden row gives 404.</p>
 <li><p><a class="reference internal" href="context.html"><span class="std std-doc">Request Context</span></a>: bind the current user in a
 dependency, a script or a test.</p></li>
 <li><p><a class="reference internal" href="authorization.html"><span class="std std-doc">Authorization</span></a>: allow or refuse each action, for each
-caller.</p></li>
+caller, and decide who may set a field.</p></li>
 <li><p><a class="reference internal" href="clauses.html"><span class="std std-doc">Query Clauses</span></a>: name a query rule once, then reuse and
 combine it.</p></li>
 <li><p><a class="reference internal" href="scopes.html"><span class="std std-doc">Scopes</span></a>: hide rows from every read, keep a create or an update

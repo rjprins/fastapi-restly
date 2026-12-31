@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Objects API &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Objects API &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ef97403f"></script>
+    <script src="../_static/documentation_options.js?v=7de89ed4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -552,8 +552,14 @@ constructor requires it. So the model’s default applies to it. It does not
 flush, so the object has no id yet. The default <code class="docutils literal notranslate"><span class="pre">create</span></code> of a view
 calls this with the view’s model.</p>
 <p>The schema of <code class="docutils literal notranslate"><span class="pre">data</span></code> decides what is written: every field it
-declares, except those it marks <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. A time gets the form of its
-column; see <a class="reference internal" href="../schemas.html#utc-times"><span class="std std-ref">Keep times in UTC</span></a>.</p>
+declares, except those it marks <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> or <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code>. A time
+gets the form of its column; see <a class="reference internal" href="../schemas.html#utc-times"><span class="std std-ref">Keep times in UTC</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><strong>RestlyConfigurationError</strong></a> – <code class="docutils literal notranslate"><span class="pre">model</span></code> has no attribute for a field,
+or one that cannot be set; see <a class="reference internal" href="../schemas.html#custom-write"><span class="std std-ref">Write a field with your own code</span></a>.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -589,9 +595,15 @@ or unloaded column is left out, where a load would raise
 <dd><p>Apply writable fields from <code class="docutils literal notranslate"><span class="pre">data</span></code> to <code class="docutils literal notranslate"><span class="pre">obj</span></code>.</p>
 <p>This is the schema-to-ORM update primitive. It resolves Restly reference
 fields and applies only writable inputs: the fields the client sent that
-the schema of <code class="docutils literal notranslate"><span class="pre">data</span></code> does not mark <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. A time gets the form of
-its column, as in <a class="reference internal" href="#fastapi_restly.objects.make_new_object" title="fastapi_restly.objects.make_new_object"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_new_object()</span></code></a>. It does not flush. The default
-<code class="docutils literal notranslate"><span class="pre">update</span></code> of a view calls this.</p>
+the schema of <code class="docutils literal notranslate"><span class="pre">data</span></code> does not mark <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> or <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code>. A
+time gets the form of its column, as in <a class="reference internal" href="#fastapi_restly.objects.make_new_object" title="fastapi_restly.objects.make_new_object"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_new_object()</span></code></a>. It does
+not flush. The default <code class="docutils literal notranslate"><span class="pre">update</span></code> of a view calls this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><strong>RestlyConfigurationError</strong></a> – the model has no attribute for a field,
+or one that cannot be set; see <a class="reference internal" href="../schemas.html#custom-write"><span class="std std-ref">Write a field with your own code</span></a>.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <div class="admonition seealso">

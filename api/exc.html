@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Exceptions API &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Exceptions API &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ef97403f"></script>
+    <script src="../_static/documentation_options.js?v=7de89ed4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -555,8 +555,9 @@ detail. Each error class sets its own.</p>
 <dd><p>Bases: <a class="reference internal" href="#fastapi_restly.exc.RestlyHTTPError" title="fastapi_restly.exc.RestlyHTTPError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestlyHTTPError</span></code></a></p>
 <p>HTTP 409 – the request conflicts with the current resource state.</p>
 <p>Restly raises it for a database conflict, such as a duplicate unique
-value, in a CRUD write or a <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block. The SQLAlchemy
-<code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> is its <code class="docutils literal notranslate"><span class="pre">__cause__</span></code>.</p>
+value, in a CRUD write or a <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block. It also raises it when
+another request changed or deleted the row in the meantime. The SQLAlchemy
+error, an <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> or a <code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>, is its <code class="docutils literal notranslate"><span class="pre">__cause__</span></code>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="fastapi_restly.exc.Conflict.status_code">
 <span class="sig-name descname"><span class="pre">status_code</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">409</span></span><a class="headerlink" href="#fastapi_restly.exc.Conflict.status_code" title="Link to this definition">#</a></dt>

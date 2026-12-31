@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Changelog &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Changelog &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -513,10 +513,231 @@ minor version, for example <code class="docutils literal notranslate"><span clas
 <p>The format is based on <a class="reference external" href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a class="reference external" href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <section id="unreleased">
-<h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.15.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Link to this heading">#</a></h2>
+<h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.16.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Link to this heading">#</a></h2>
 </section>
 <section id="id1">
-<span id="0150---2026-12-24"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.14.0...v0.15.0">0.15.0</a> - 2026-12-24<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<span id="0160---2026-12-31"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.15.0...v0.16.0">0.16.0</a> - 2026-12-31<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<p>This release is stricter about what a client can write. It closes a security
+problem in schemas with <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code>; see Security below. A view refuses a
+field that the model cannot store. A write answers <code class="docutils literal notranslate"><span class="pre">409</span></code>, not <code class="docutils literal notranslate"><span class="pre">500</span></code>, when
+another request deleted the row first. <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> takes the session
+dependency that your application already has. To upgrade, work through these
+steps. A step marked “Silent” gives no error when you miss it.</p>
+<ol class="arabic">
+<li><p>Silent: an async session of Restly now has <code class="docutils literal notranslate"><span class="pre">autoflush</span></code> on, as a sync
+session has. This is SQLAlchemy’s default. In a route of your own and in
+<code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>, a query now first writes the changes that are
+still pending in the session, and it finds the rows that you added before
+it. An error of the database, such as a duplicate name, can then come
+from that query. A query can also write an object that is not complete
+yet, and fail. Put <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">self.session.no_autoflush:</span></code> around such a query.
+Nothing changes in <code class="docutils literal notranslate"><span class="pre">create</span></code>, <code class="docutils literal notranslate"><span class="pre">update</span></code>, <code class="docutils literal notranslate"><span class="pre">delete</span></code> and a <code class="docutils literal notranslate"><span class="pre">write_action</span></code>
+block: Restly turns autoflush off there. Nothing changes either when you
+pass your own session factory or session generator to <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code>.</p></li>
+<li><p>Silent: when a view overrides <code class="docutils literal notranslate"><span class="pre">authorize</span></code>, OpenAPI now lists <code class="docutils literal notranslate"><span class="pre">403</span></code> on each
+of its routes with a write method. The override can also be on a base class
+or on a mixin. The routes answer as before; only the spec changes. A client
+that you generate from the spec gets the new response, and a test that
+compares the spec changes. If you documented the <code class="docutils literal notranslate"><span class="pre">403</span></code> of these routes
+yourself, you can remove that, unless it has an error model. Keep the <code class="docutils literal notranslate"><span class="pre">403</span></code>
+that you documented on a read route: Restly does not add it there. To leave
+the <code class="docutils literal notranslate"><span class="pre">403</span></code> out on a route that refuses no caller, set its status code to
+<code class="docutils literal notranslate"><span class="pre">None</span></code>, as in <code class="docutils literal notranslate"><span class="pre">responses={403:</span> <span class="pre">None}</span></code>. An error model that you document for
+<code class="docutils literal notranslate"><span class="pre">403</span></code> on the app, the router, the view or the route stays. With
+<code class="docutils literal notranslate"><span class="pre">app.include_router(router,</span> <span class="pre">responses=...)</span></code>, set <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{403:</span> <span class="pre">None}</span></code>
+on your base view to keep that model.</p></li>
+<li><p>A route that uses Restly’s session now fails with
+<code class="docutils literal notranslate"><span class="pre">RestlyConfigurationError</span></code> when a request gets two sessions from the
+generator that you pass to <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code>. This happens when your own
+dependencies use <code class="docutils literal notranslate"><span class="pre">Depends(get_db,</span> <span class="pre">scope=&quot;function&quot;)</span></code> and you pass <code class="docutils literal notranslate"><span class="pre">get_db</span></code>.
+Pass the alias of your session instead:
+<code class="docutils literal notranslate"><span class="pre">fr.configure(async_session_generator=SessionDep)</span></code>. If you have no alias,
+pass the same <code class="docutils literal notranslate"><span class="pre">Depends(...)</span></code>. It can also happen with
+<code class="docutils literal notranslate"><span class="pre">Security(...,</span> <span class="pre">scopes=[...])</span></code>; the error says what to do. Before, there was
+no error: the view did not commit what your dependencies changed in their
+session. If a dependency needs a session of its own, open one there with
+<code class="docutils literal notranslate"><span class="pre">fr.open_async_session()</span></code> or <code class="docutils literal notranslate"><span class="pre">fr.open_session()</span></code>.</p></li>
+<li><p>A view does not register when a client can send a field that Restly cannot
+write onto the model. Restly writes a column, a relationship, and any
+attribute with a setter, such as a property. The error names the field.
+Before, the value was often lost without an error. For each field, choose
+one:</p>
+<ul class="simple">
+<li><p>The client may not send it, such as a computed total: mark it
+<code class="docutils literal notranslate"><span class="pre">fr.ReadOnly</span></code>.</p></li>
+<li><p>Your <code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">update</span></code> handles it: mark it <code class="docutils literal notranslate"><span class="pre">fr.CustomWrite</span></code>. Do this
+too when your method builds the object itself.</p></li>
+<li><p>It goes into other columns: give the model a property with a setter.</p></li>
+<li><p>It is a mistake, such as a typing error in the name: correct it. On a
+dataclass model, <code class="docutils literal notranslate"><span class="pre">note:</span> <span class="pre">Mapped[str]</span> <span class="pre">=</span> <span class="pre">&quot;&quot;</span></code> is not a column. Write
+<code class="docutils literal notranslate"><span class="pre">note:</span> <span class="pre">Mapped[str]</span> <span class="pre">=</span> <span class="pre">mapped_column(default=&quot;&quot;)</span></code>.</p></li>
+</ul>
+<p>The same error comes on a request when a custom route passes a body of its
+own to <code class="docutils literal notranslate"><span class="pre">handle_create</span></code> or <code class="docutils literal notranslate"><span class="pre">handle_update</span></code>, and from the functions in
+<code class="docutils literal notranslate"><span class="pre">fr.objects</span></code>. It comes on each request, so call each of these routes once.</p>
+</li>
+<li><p>A view on a model with subclasses, as with single table inheritance,
+answers 422 when a client sets a field that the class of the row does not
+have. Before, an update lost the value, and a create failed with a
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. <code class="docutils literal notranslate"><span class="pre">null</span></code> and the default of the field are still accepted.</p></li>
+<li><p>Silent: when the schema of a request body has <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code>, Restly no
+longer writes the keys that the schema does not declare. If your
+application needs one of them on the model, declare it as a field, or read
+it from <code class="docutils literal notranslate"><span class="pre">data.model_extra</span></code> in your own <code class="docutils literal notranslate"><span class="pre">create</span></code> and <code class="docutils literal notranslate"><span class="pre">update</span></code>. The same
+holds for a value that your code adds to such a body, with
+<code class="docutils literal notranslate"><span class="pre">data.tenant_id</span> <span class="pre">=</span> <span class="pre">...</span></code> or with <code class="docutils literal notranslate"><span class="pre">data.model_copy(update=...)</span></code>. Set it with a
+<a class="reference external" href="https://www.fastapi-restly.org/models.html#server-stamped-fields">column default</a>,
+or on the object after <code class="docutils literal notranslate"><span class="pre">super().create(data)</span></code> or <code class="docutils literal notranslate"><span class="pre">super().update(...)</span></code>. In a
+create, that works only when the constructor of the model does not require
+the value. A document in a JSON column keeps its extra keys.</p></li>
+<li><p>When a schema has <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code> and a field has an alias, such as
+<code class="docutils literal notranslate"><span class="pre">userRole</span></code> for <code class="docutils literal notranslate"><span class="pre">user_role</span></code>, a client that sends both names gets a 422.
+Without <code class="docutils literal notranslate"><span class="pre">populate_by_name</span></code>, <code class="docutils literal notranslate"><span class="pre">user_role</span></code> alone gives it too. This also holds
+in a document of a JSON column.</p></li>
+<li><p>Restly finds more schemas that let a client write a SQLModel table row, and
+refuses to register the view, as it did for the others. The new case is a
+nested schema with a field whose type is a table class that comes later in
+the file. The error names the field and says what to use instead.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> raises when you pass more than one of the URL, the engine
+and the sessionmaker of one kind, such as <code class="docutils literal notranslate"><span class="pre">database_url</span></code> with <code class="docutils literal notranslate"><span class="pre">engine</span></code>.
+Pass only one. Restly already used the sessionmaker before the engine, and
+the engine before the URL, so keep that one.</p></li>
+<li><p>Silent: a create, an update, a delete and a <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block raise
+<code class="docutils literal notranslate"><span class="pre">fr.exc.Conflict</span></code> in place of SQLAlchemy’s <code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>, as they do for
+an <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code>. So an <code class="docutils literal notranslate"><span class="pre">&#64;app.exception_handler(StaleDataError)</span></code> no longer
+runs for them, and the client gets a <code class="docutils literal notranslate"><span class="pre">409</span></code>. Handle <code class="docutils literal notranslate"><span class="pre">fr.exc.Conflict</span></code> there,
+and look at its <code class="docutils literal notranslate"><span class="pre">__cause__</span></code> for the <code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>. Change an
+<code class="docutils literal notranslate"><span class="pre">except</span> <span class="pre">StaleDataError</span></code> around a block in the same way. Inside a
+<code class="docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code> block, the error stays a <code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>.</p></li>
+<li><p>Silent: <code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> marks the <code class="docutils literal notranslate"><span class="pre">version_id_col</span></code> of a model
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, unless your application sets the version itself. The create and
+update bodies no longer have the field, and a value that a client sends is
+ignored. To compare the version of the client with the row, see
+<a class="reference external" href="https://www.fastapi-restly.org/errors.html#version-conflict">Refuse a change to an old version</a>.
+When the constructor of the model requires the column, each create now fails
+with a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. Declare the column as <code class="docutils literal notranslate"><span class="pre">mapped_column(init=False)</span></code>.</p></li>
+<li><p>Silent: a class that you give to <code class="docutils literal notranslate"><span class="pre">fr.schemas.derive_create_schema()</span></code> keeps
+its name when the name already ends with <code class="docutils literal notranslate"><span class="pre">Create</span></code>. So <code class="docutils literal notranslate"><span class="pre">UserCreateCreate</span></code> in
+OpenAPI is now <code class="docutils literal notranslate"><span class="pre">UserCreate</span></code>. The same holds for <code class="docutils literal notranslate"><span class="pre">Update</span></code> and
+<code class="docutils literal notranslate"><span class="pre">derive_update_schema()</span></code>. A client that you generate from the spec gets
+the new name. When a custom route takes the class that you wrote, OpenAPI now
+has two classes with one name, and Restly warns. Name the schema of the view
+there with <code class="docutils literal notranslate"><span class="pre">ViewCreate</span></code>.</p></li>
+<li><p>Silent: on a list with list params that you wrote, a sort key goes through
+each nested schema class only once, as on the lists that Restly generates. So
+<code class="docutils literal notranslate"><span class="pre">sort=parent.parent.name</span></code> gives a <code class="docutils literal notranslate"><span class="pre">400</span></code> when both steps have the same schema
+class. The same holds for a filter key in raw query params that you pass to
+<code class="docutils literal notranslate"><span class="pre">fr.query.apply_list_params()</span></code>. A filter that you declare as a field still
+works. To keep such a sort key, use another class for the second step; see
+<a class="reference external" href="https://www.fastapi-restly.org/filtering.html#relation-filtering">the list keys of related rows</a>.</p></li>
+<li><p>Silent: OpenAPI shows a <code class="docutils literal notranslate"><span class="pre">404</span></code> on each route of a view when the prefix of its
+<code class="docutils literal notranslate"><span class="pre">APIRouter</span></code> has a path parameter, such as <code class="docutils literal notranslate"><span class="pre">/projects/{project_id}</span></code>, as it
+already did for a parameter in the prefix of the view. When your app
+documents an error model for <code class="docutils literal notranslate"><span class="pre">404</span></code>, set <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{404:</span> <span class="pre">None}</span></code> on the view
+to keep that model.</p></li>
+</ol>
+<section id="security">
+<h3>Security<a class="headerlink" href="#security" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>With <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code> on a schema, a client could write every column of the
+model: a <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> field, a column that the schema does not declare, a
+foreign key without its check, and the primary key. The view wrote each key
+that the client sent. When a field had an alias, such as <code class="docutils literal notranslate"><span class="pre">userRole</span></code>, a
+client could also send <code class="docutils literal notranslate"><span class="pre">user_role</span></code>. That value was written without the
+checks of the field, and your <code class="docutils literal notranslate"><span class="pre">authorize</span></code> did not see it. This also worked
+in a document of a JSON column. Versions 0.5.0 to 0.15.0 have this problem.
+If you stay on one of them, remove <code class="docutils literal notranslate"><span class="pre">extra=&quot;allow&quot;</span></code> from the schemas of your
+views and of their JSON documents.</p></li>
+</ul>
+</section>
+<section id="added">
+<h3>Added<a class="headerlink" href="#added" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">async_session_generator</span></code> and <code class="docutils literal notranslate"><span class="pre">session_generator</span></code> of <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> also
+take the <code class="docutils literal notranslate"><span class="pre">Annotated</span></code> alias of your session, such as FastAPI’s <code class="docutils literal notranslate"><span class="pre">SessionDep</span></code>,
+or a <code class="docutils literal notranslate"><span class="pre">Depends(...)</span></code>. So a view can share the session of an application that
+uses <code class="docutils literal notranslate"><span class="pre">Depends(get_db,</span> <span class="pre">scope=&quot;function&quot;)</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fr.CustomWrite[T]</span></code> marks a field that your own <code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">update</span></code>
+writes, such as tags that a client sends by name. Restly checks the value
+and does not copy it onto the model.</p></li>
+<li><p>A view without a <code class="docutils literal notranslate"><span class="pre">prefix</span></code> can put its list at the path of its router, as in
+<code class="docutils literal notranslate"><span class="pre">APIRouter(prefix=&quot;/contacts&quot;)</span></code>. Before, <code class="docutils literal notranslate"><span class="pre">fr.include_view</span></code> failed with
+“Prefix and path cannot be both empty”.</p></li>
+<li><p>The docs show a shorter way to declare a field that only a create sets, such
+as a password: a subclass of the main schema, given to
+<code class="docutils literal notranslate"><span class="pre">fr.schemas.derive_create_schema()</span></code>. The update schema keeps the checks of
+the main schema. See
+<a class="reference external" href="https://www.fastapi-restly.org/schemas.html#explicit-write-schemas">Write the create and update schemas yourself</a>.</p></li>
+</ul>
+</section>
+<section id="fixed">
+<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>An update that changes a value answers <code class="docutils literal notranslate"><span class="pre">409</span></code>, not <code class="docutils literal notranslate"><span class="pre">500</span></code>, when another request
+deleted the row after this one loaded it. On a model with a
+<code class="docutils literal notranslate"><span class="pre">version_id_col</span></code>, an update or a delete also does so when another request
+changed the row. Without that column, the last change wins.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">repr</span></code> of a model on <code class="docutils literal notranslate"><span class="pre">fr.ModelDefaults</span></code> leaves out a field with
+<code class="docutils literal notranslate"><span class="pre">repr=False</span></code>, as a dataclass does. Before, it showed the value, such as a
+password hash in a log.</p></li>
+<li><p>A client could sort through any number of relationships, as in
+<code class="docutils literal notranslate"><span class="pre">sort=parent.parent.parent.name</span></code>, on a view with hand-written list params and
+a schema that nests itself. Each step is a join, and a long key gave a <code class="docutils literal notranslate"><span class="pre">500</span></code>
+on SQLite. <code class="docutils literal notranslate"><span class="pre">fr.query.apply_list_params()</span></code> had the same problem with a filter
+key when it got the raw query params. See step 13. The list params that Restly
+generates did not have this problem.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> took a URL and an engine together. The app used the engine,
+and <code class="docutils literal notranslate"><span class="pre">fr.testing.configure_tests(alembic_upgrade=...)</span></code> migrated the database
+of the URL. See step 9.</p></li>
+<li><p>With FastAPI 0.129 or later, OpenAPI shows the <code class="docutils literal notranslate"><span class="pre">Content-Range</span></code> header, with the
+total, on the list of a react-admin view.</p></li>
+<li><p>A response with a nested schema failed with a <code class="docutils literal notranslate"><span class="pre">500</span></code> when that schema had a
+<code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field and the related row could not give a valid value for it. An
+example is the author of an article, when a user has a <code class="docutils literal notranslate"><span class="pre">password_hash</span></code> and no
+<code class="docutils literal notranslate"><span class="pre">password</span></code>. A <code class="docutils literal notranslate"><span class="pre">POST</span></code> had then already saved the row. The view now reads such
+a related row without its <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> fields. An error at any other field, or
+from a validator that refuses the row, still fails.</p></li>
+<li><p>An async view answered <code class="docutils literal notranslate"><span class="pre">500</span></code> for a relationship three levels deep, when the
+schemas in the file came before the schemas that they name. Restly did not
+see the deepest relationship, so it did not load it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fr.schemas.derive_response_schema()</span></code> raised a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> for a class that it
+had built itself, and for a subclass of such a class.</p></li>
+<li><p>A write of one of your dependencies was lost without an error when your
+application used the session generator with <code class="docutils literal notranslate"><span class="pre">scope=&quot;function&quot;</span></code>, or in some
+cases with <code class="docutils literal notranslate"><span class="pre">Security(...,</span> <span class="pre">scopes=[...])</span></code>. The view had a session of its own,
+and committed only that one. Restly now raises at the first request, and the
+error names the dependency and says what to change.</p></li>
+<li><p>A second <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> with the same session generator no longer raises
+after you registered a view, when the generator is a method, such as
+<code class="docutils literal notranslate"><span class="pre">db.session</span></code>.</p></li>
+<li><p>A value from a client was lost without an error when the model had no
+attribute for the field: in an update, and on a SQLModel table in a create.
+A value for a <code class="docutils literal notranslate"><span class="pre">column_property</span></code> with a SQL expression was lost too. Now the
+view does not register.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code> marks a <code class="docutils literal notranslate"><span class="pre">Computed</span></code> column <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>. Before, a
+client could send it, and the database refused the write.</p></li>
+<li><p>A create sets a property with a setter on every kind of model. Before, it
+failed with a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> on a dataclass model, such as each model on
+<code class="docutils literal notranslate"><span class="pre">fr.ModelDefaults</span></code>, and lost the value on a SQLModel table.</p></li>
+<li><p>An <code class="docutils literal notranslate"><span class="pre">fr.IDRef</span></code> or <code class="docutils literal notranslate"><span class="pre">fr.IDSchema</span></code> field with the name of a property with a
+setter gives the row to the setter. Before, Restly dropped it.</p></li>
+</ul>
+</section>
+<section id="changed">
+<h3>Changed<a class="headerlink" href="#changed" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>The async session factory that <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> builds keeps SQLAlchemy’s
+default <code class="docutils literal notranslate"><span class="pre">autoflush=True</span></code>. Before, it set <code class="docutils literal notranslate"><span class="pre">False</span></code>, so a query in the same
+code found other rows on an async view than on a sync view.</p></li>
+<li><p>A route of a CRUD view documents <code class="docutils literal notranslate"><span class="pre">403</span></code> when its method is <code class="docutils literal notranslate"><span class="pre">POST</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code>,
+<code class="docutils literal notranslate"><span class="pre">PATCH</span></code> or <code class="docutils literal notranslate"><span class="pre">DELETE</span></code> and the view overrides <code class="docutils literal notranslate"><span class="pre">authorize</span></code>. Before, it
+documented only the <code class="docutils literal notranslate"><span class="pre">403</span></code> of a scope, and you added the one of <code class="docutils literal notranslate"><span class="pre">authorize</span></code>
+with <code class="docutils literal notranslate"><span class="pre">responses</span></code>.</p></li>
+</ul>
+</section>
+</section>
+<section id="id2">
+<span id="0150---2026-12-24"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.14.0...v0.15.0">0.15.0</a> - 2026-12-24<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>This release closes gaps in the access rules of a view. A view must set
 <code class="docutils literal notranslate"><span class="pre">schema</span></code>, and a create or an update cannot put a row outside the scope. On an
 async view, the methods that build the response are now <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>. A new
@@ -629,8 +850,8 @@ status on the app, the router or the view stays. With
 <code class="docutils literal notranslate"><span class="pre">responses</span> <span class="pre">=</span> <span class="pre">{403:</span> <span class="pre">None,</span> <span class="pre">404:</span> <span class="pre">None,</span> <span class="pre">409:</span> <span class="pre">None}</span></code> on your base view to keep
 that model.</p></li>
 </ol>
-<section id="added">
-<h3>Added<a class="headerlink" href="#added" title="Link to this heading">#</a></h3>
+<section id="id3">
+<span id="added-1"></span><h3>Added<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.schemas.ALL_COLUMNS</span></code>: the value of <code class="docutils literal notranslate"><span class="pre">schema</span></code> for a view whose schema
 Restly generates from the model.</p></li>
@@ -643,8 +864,8 @@ methods keep their parameter <code class="docutils literal notranslate"><span cl
 <a class="reference external" href="https://github.com/rjprins/fastapi-restly/pull/10">#10</a>.</p></li>
 </ul>
 </section>
-<section id="changed">
-<h3>Changed<a class="headerlink" href="#changed" title="Link to this heading">#</a></h3>
+<section id="id4">
+<span id="changed-1"></span><h3>Changed<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>On an async view, <code class="docutils literal notranslate"><span class="pre">to_single_response</span></code> and <code class="docutils literal notranslate"><span class="pre">to_list_response</span></code> are
 <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code>, so an override can await, for example to read a value from
@@ -667,8 +888,8 @@ view documents that status, or all errors with <code class="docutils literal not
 Before, it replaced the <code class="docutils literal notranslate"><span class="pre">404</span></code> of the app or the router.</p></li>
 </ul>
 </section>
-<section id="fixed">
-<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading">#</a></h3>
+<section id="id5">
+<span id="fixed-1"></span><h3>Fixed<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>On Python 3.11, a <code class="docutils literal notranslate"><span class="pre">functools.partialmethod</span></code> of an <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> function got
 the error for a plain <code class="docutils literal notranslate"><span class="pre">def</span></code> on an async view.</p></li>
@@ -680,8 +901,8 @@ when the view registers. Before, the view registered, OpenAPI showed a path
 parameter <code class="docutils literal notranslate"><span class="pre">id</span></code> that the path does not have, and each request answered <code class="docutils literal notranslate"><span class="pre">422</span></code>.</p></li>
 </ul>
 </section>
-<section id="security">
-<h3>Security<a class="headerlink" href="#security" title="Link to this heading">#</a></h3>
+<section id="id6">
+<span id="security-1"></span><h3>Security<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>A view must set <code class="docutils literal notranslate"><span class="pre">schema</span></code>. Before, a view without one gave every column of
 its model to a client: to read, to write, to filter and to sort. This also
@@ -700,8 +921,8 @@ away.</p></li>
 </ul>
 </section>
 </section>
-<section id="id2">
-<span id="0140---2026-11-09"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.13.0...v0.14.0">0.14.0</a> - 2026-11-09<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<section id="id7">
+<span id="0140---2026-11-09"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.13.0...v0.14.0">0.14.0</a> - 2026-11-09<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p>This release adds <code class="docutils literal notranslate"><span class="pre">SchemaType</span></code>, a type that depends on the view,
 <code class="docutils literal notranslate"><span class="pre">fr.modify_route</span></code>, pages with <code class="docutils literal notranslate"><span class="pre">limit</span></code> and <code class="docutils literal notranslate"><span class="pre">offset</span></code>, and a setting for the list
 response. The settings for a view’s schemas now have names that end with what
@@ -886,8 +1107,8 @@ that a response shows. A filter does not find a row that an earlier
 version stored with other text, such as <code class="docutils literal notranslate"><span class="pre">1</span></code> for <code class="docutils literal notranslate"><span class="pre">true</span></code> on SQLite. Write
 the new text into these rows.</p></li>
 </ol>
-<section id="id3">
-<span id="added-1"></span><h3>Added<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<section id="id8">
+<span id="added-2"></span><h3>Added<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.modify_route</span></code>: change the options of a route that a view inherits, as
 in <code class="docutils literal notranslate"><span class="pre">create_endpoint</span> <span class="pre">=</span> <span class="pre">fr.modify_route(status_code=200)</span></code>.</p></li>
@@ -909,8 +1130,8 @@ as <code class="docutils literal notranslate"><span class="pre">list[UserSummary
 and has no route decorator.</p></li>
 </ul>
 </section>
-<section id="id4">
-<span id="changed-1"></span><h3>Changed<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<section id="id9">
+<span id="changed-2"></span><h3>Changed<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Each filter key in OpenAPI has the type of its field, such as <code class="docutils literal notranslate"><span class="pre">integer</span></code>.</p></li>
 <li><p>A view on a router with tags gets no tag from its prefix.</p></li>
@@ -946,8 +1167,8 @@ steps.</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">x-resource-ref</span></code> extension in OpenAPI.</p></li>
 </ul>
 </section>
-<section id="id5">
-<span id="fixed-1"></span><h3>Fixed<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<section id="id10">
+<span id="fixed-2"></span><h3>Fixed<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
 <p>These gave a 500, an error or wrong data before:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code> after a <code class="docutils literal notranslate"><span class="pre">session.rollback()</span></code> or a <code class="docutils literal notranslate"><span class="pre">session.close()</span></code>
@@ -979,8 +1200,8 @@ create it. The error for list params without page fields names
 <code class="docutils literal notranslate"><span class="pre">fr.OffsetPagination</span></code>. <code class="docutils literal notranslate"><span class="pre">warn_on_misuse=True</span></code> no longer warns about
 <code class="docutils literal notranslate"><span class="pre">session.commit()</span></code> on a plain <code class="docutils literal notranslate"><span class="pre">fr.View</span></code>.</p>
 </section>
-<section id="id6">
-<span id="security-1"></span><h3>Security<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<section id="id11">
+<span id="security-2"></span><h3>Security<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>A field with a secret type in a union, such as <code class="docutils literal notranslate"><span class="pre">SecretStr</span> <span class="pre">|</span> <span class="pre">int</span></code>, has no
 filter or sort keys. Before, <code class="docutils literal notranslate"><span class="pre">?code__icontains=12</span></code> let a client find the
@@ -991,8 +1212,8 @@ view registers. Before, <code class="docutils literal notranslate"><span class="
 </ul>
 </section>
 </section>
-<section id="id7">
-<span id="0130---2026-11-01"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.12.0...v0.13.0">0.13.0</a> - 2026-11-01<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id12">
+<span id="0130---2026-11-01"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.12.0...v0.13.0">0.13.0</a> - 2026-11-01<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <p>This release adds <code class="docutils literal notranslate"><span class="pre">fr.models.PydanticJSON</span></code>, a JSON column that holds a
 Pydantic type, and runs each write action in a savepoint. To upgrade, work
 through these steps. A missed step fails with an error. A step marked
@@ -1013,8 +1234,8 @@ writes stores the same text. Check that your clients, and your own code
 that reads such a column, accept the text. To keep <code class="docutils literal notranslate"><span class="pre">null</span></code> in a response,
 set <code class="docutils literal notranslate"><span class="pre">ser_json_inf_nan=&quot;null&quot;</span></code> in your schema.</p></li>
 </ol>
-<section id="id8">
-<span id="added-2"></span><h3>Added<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<section id="id13">
+<span id="added-3"></span><h3>Added<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.models.PydanticJSON(T)</span></code> and <code class="docutils literal notranslate"><span class="pre">fr.models.PydanticJSONB(T)</span></code>, JSON columns
 that hold a Pydantic type, such as <code class="docutils literal notranslate"><span class="pre">Address</span></code> or <code class="docutils literal notranslate"><span class="pre">dict[str,</span> <span class="pre">Address]</span></code>. On
@@ -1026,8 +1247,8 @@ that hold a Pydantic type, such as <code class="docutils literal notranslate"><s
 <code class="docutils literal notranslate"><span class="pre">render_item</span></code> from the guide.</p></li>
 </ul>
 </section>
-<section id="id9">
-<span id="changed-2"></span><h3>Changed<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
+<section id="id14">
+<span id="changed-3"></span><h3>Changed<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> takes <code class="docutils literal notranslate"><span class="pre">async_session_generator</span></code> and <code class="docutils literal notranslate"><span class="pre">session_generator</span></code>,
 as it takes <code class="docutils literal notranslate"><span class="pre">async_engine</span></code> and <code class="docutils literal notranslate"><span class="pre">engine</span></code>. A generator of the wrong kind
@@ -1048,8 +1269,8 @@ class.</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">testing</span></code> extra needs <code class="docutils literal notranslate"><span class="pre">httpx2</span></code> 2.12.0 or later.</p></li>
 </ul>
 </section>
-<section id="id10">
-<span id="fixed-2"></span><h3>Fixed<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
+<section id="id15">
+<span id="fixed-3"></span><h3>Fixed<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>A write that raised is no longer committed by the next write, and a caught
 <code class="docutils literal notranslate"><span class="pre">Conflict</span></code> no longer breaks the session.</p></li>
@@ -1076,8 +1297,8 @@ JSON.</p></li>
 </ul>
 </section>
 </section>
-<section id="id11">
-<span id="0120---2026-10-27"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.11.0...v0.12.0">0.12.0</a> - 2026-10-27<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
+<section id="id16">
+<span id="0120---2026-10-27"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.11.0...v0.12.0">0.12.0</a> - 2026-10-27<a class="headerlink" href="#id16" title="Link to this heading">#</a></h2>
 <p>This release reworks how a view reads and writes. To upgrade, work through
 these steps. A missed step fails with a message that names the replacement.
 A step marked “Silent” gives no error when you miss it.</p>
@@ -1121,8 +1342,8 @@ column a type that fits, such as <code class="docutils literal notranslate"><spa
 <li><p>In a react-admin view, a field validator gets only its own field for a
 filter value, so <code class="docutils literal notranslate"><span class="pre">info.data</span></code> is <code class="docutils literal notranslate"><span class="pre">{}</span></code>. Use <code class="docutils literal notranslate"><span class="pre">info.data.get(...)</span></code>.</p></li>
 </ol>
-<section id="id12">
-<span id="added-3"></span><h3>Added<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
+<section id="id17">
+<span id="added-4"></span><h3>Added<a class="headerlink" href="#id17" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.ModelDefaults</span></code> and <code class="docutils literal notranslate"><span class="pre">fr.IDMixin</span></code>, for a base of your own.</p></li>
 <li><p>Hooks for the loads: <code class="docutils literal notranslate"><span class="pre">self.select()</span></code>, <code class="docutils literal notranslate"><span class="pre">where_id(id)</span></code> and <code class="docutils literal notranslate"><span class="pre">not_found(id)</span></code>.</p></li>
@@ -1147,8 +1368,8 @@ and <code class="docutils literal notranslate"><span class="pre">fr.views.ReactA
 the model sets itself.</p></li>
 </ul>
 </section>
-<section id="id13">
-<span id="changed-3"></span><h3>Changed<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
+<section id="id18">
+<span id="changed-4"></span><h3>Changed<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
 <p>Reads:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">get_one</span></code>, <code class="docutils literal notranslate"><span class="pre">get_many</span></code> and <code class="docutils literal notranslate"><span class="pre">select</span></code> are final. <code class="docutils literal notranslate"><span class="pre">get_many</span></code> takes <code class="docutils literal notranslate"><span class="pre">where=</span></code>.</p></li>
@@ -1216,8 +1437,8 @@ out.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">exclude_routes</span></code> is a <code class="docutils literal notranslate"><span class="pre">Collection</span></code>, not an <code class="docutils literal notranslate"><span class="pre">Iterable</span></code>.</p></li>
 </ul>
 </section>
-<section id="id14">
-<span id="removed-1"></span><h3>Removed<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
+<section id="id19">
+<span id="removed-1"></span><h3>Removed<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Python 3.10.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.DataclassBase</span></code>, <code class="docutils literal notranslate"><span class="pre">fr.IDBase</span></code>, <code class="docutils literal notranslate"><span class="pre">fr.utils</span></code>, <code class="docutils literal notranslate"><span class="pre">fr.RefExists</span></code> and
@@ -1231,8 +1452,8 @@ out.</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">warn_on_misuse</span></code> warning for CRUD routes on a plain <code class="docutils literal notranslate"><span class="pre">View</span></code>.</p></li>
 </ul>
 </section>
-<section id="id15">
-<span id="fixed-3"></span><h3>Fixed<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<section id="id20">
+<span id="fixed-4"></span><h3>Fixed<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
 <p>These gave a 500 or wrong data before:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">?id=1</span></code> on PostgreSQL, and an id filter on a UUID key.</p></li>
@@ -1255,8 +1476,8 @@ their number.</p></li>
 <p>Other fixes give clearer errors, and fix type checking, FastAPI 0.115 and
 Python 3.14.</p>
 </section>
-<section id="id16">
-<span id="security-2"></span><h3>Security<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
+<section id="id21">
+<span id="security-3"></span><h3>Security<a class="headerlink" href="#id21" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>A generated schema marks each column with <code class="docutils literal notranslate"><span class="pre">init=False</span></code> as <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>,
 foreign keys too. Before, a client could write such a column, such as a
@@ -1275,16 +1496,16 @@ together” in the guide.</p></li>
 </ul>
 </section>
 </section>
-<section id="id17">
-<span id="0110---2026-10-09"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.10.0...v0.11.0">0.11.0</a> - 2026-10-09<a class="headerlink" href="#id17" title="Link to this heading">#</a></h2>
+<section id="id22">
+<span id="0110---2026-10-09"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.10.0...v0.11.0">0.11.0</a> - 2026-10-09<a class="headerlink" href="#id22" title="Link to this heading">#</a></h2>
 <p>This release has many breaking changes. Before, we said to expect small
 breaking changes in deeper extension points, and this release changes more
 than that. If this affects your project: First of all, thank you for being one
 of the very first users. Secondly, we are working towards the best API we can
 make before freezing it in 1.0. That’s when the promise of stability comes.
 There will be more breaking changes every minor release until that time.</p>
-<section id="id18">
-<span id="added-4"></span><h3>Added<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
+<section id="id23">
+<span id="added-5"></span><h3>Added<a class="headerlink" href="#id23" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.NumberedPagination</span></code> and <code class="docutils literal notranslate"><span class="pre">fr.NoPagination</span></code> hold a view’s pagination
 settings, including the model of the list response.</p></li>
@@ -1295,8 +1516,8 @@ route can use <code class="docutils literal notranslate"><span class="pre">fr.sc
 OpenAPI spec have the same name.</p></li>
 </ul>
 </section>
-<section id="id19">
-<span id="changed-4"></span><h3>Changed<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
+<section id="id24">
+<span id="changed-5"></span><h3>Changed<a class="headerlink" href="#id24" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Names around lists and schemas follow the rules in CONTRIBUTING.md. A view
 that still uses an old name fails with an error that names the new one.</p>
@@ -1366,8 +1587,8 @@ raises <code class="docutils literal notranslate"><span class="pre">RestlyConfig
 method instead.</p></li>
 </ul>
 </section>
-<section id="id20">
-<span id="fixed-4"></span><h3>Fixed<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
+<section id="id25">
+<span id="fixed-5"></span><h3>Fixed<a class="headerlink" href="#id25" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Restly works with FastAPI 0.137 and later.</p></li>
 <li><p>A field with a <code class="docutils literal notranslate"><span class="pre">default_factory</span></code> no longer makes <code class="docutils literal notranslate"><span class="pre">/openapi.json</span></code> answer
@@ -1396,8 +1617,8 @@ that are not dataclasses.</p></li>
 <li><p>Fixes for SQLAlchemy 2.1, Python 3.10, Python 3.14, mypy and pyright.</p></li>
 </ul>
 </section>
-<section id="id21">
-<span id="security-3"></span><h3>Security<a class="headerlink" href="#id21" title="Link to this heading">#</a></h3>
+<section id="id26">
+<span id="security-4"></span><h3>Security<a class="headerlink" href="#id26" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>List endpoints no longer filter or sort on <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> fields or on fields
 with <code class="docutils literal notranslate"><span class="pre">Field(exclude=True)</span></code>, which let a client read a hidden value back. A
@@ -1406,10 +1627,10 @@ response with <code class="docutils literal notranslate"><span class="pre">extra
 </ul>
 </section>
 </section>
-<section id="id22">
-<span id="0100---2026-09-23"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.9.0...v0.10.0">0.10.0</a> - 2026-09-23<a class="headerlink" href="#id22" title="Link to this heading">#</a></h2>
-<section id="id23">
-<span id="added-5"></span><h3>Added<a class="headerlink" href="#id23" title="Link to this heading">#</a></h3>
+<section id="id27">
+<span id="0100---2026-09-23"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.9.0...v0.10.0">0.10.0</a> - 2026-09-23<a class="headerlink" href="#id27" title="Link to this heading">#</a></h2>
+<section id="id28">
+<span id="added-6"></span><h3>Added<a class="headerlink" href="#id28" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.ContextNamespace</span></code> and <code class="docutils literal notranslate"><span class="pre">fr.ContextParam</span></code> support an application-defined
 <code class="docutils literal notranslate"><span class="pre">Current</span></code> context, with manual and FastAPI dependency binding.</p></li>
@@ -1428,8 +1649,8 @@ identify rows by natural or composite keys.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.utils.CurrentSettingsMixin</span></code> provides a shared <code class="docutils literal notranslate"><span class="pre">Settings.current</span></code> instance.</p></li>
 </ul>
 </section>
-<section id="id24">
-<span id="changed-5"></span><h3>Changed<a class="headerlink" href="#id24" title="Link to this heading">#</a></h3>
+<section id="id29">
+<span id="changed-6"></span><h3>Changed<a class="headerlink" href="#id29" title="Link to this heading">#</a></h3>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">Mapped[datetime]</span></code> and <code class="docutils literal notranslate"><span class="pre">TimestampsMixin</span></code> now use <code class="docutils literal notranslate"><span class="pre">DateTime(timezone=True)</span></code>.
 Datetime filters without an offset use UTC for these columns.</p>
@@ -1458,8 +1679,8 @@ Allow custom keys with <code class="docutils literal notranslate"><span class="p
 <li><p>Pydantic 2.11.7 or newer is required.</p></li>
 </ul>
 </section>
-<section id="id25">
-<span id="removed-2"></span><h3>Removed<a class="headerlink" href="#id25" title="Link to this heading">#</a></h3>
+<section id="id30">
+<span id="removed-2"></span><h3>Removed<a class="headerlink" href="#id30" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">build_query</span></code>. Move visibility rules to <code class="docutils literal notranslate"><span class="pre">default_scope</span></code> or the view’s
 <code class="docutils literal notranslate"><span class="pre">scope</span></code>, listing joins and ordering to <code class="docutils literal notranslate"><span class="pre">apply_query_params</span></code>, and eager loading
@@ -1468,8 +1689,8 @@ to <code class="docutils literal notranslate"><span class="pre">get_relationship
 for soft deletion. The <code class="docutils literal notranslate"><span class="pre">fr.objects</span></code> deletion helpers remain available.</p></li>
 </ul>
 </section>
-<section id="id26">
-<span id="fixed-5"></span><h3>Fixed<a class="headerlink" href="#id26" title="Link to this heading">#</a></h3>
+<section id="id31">
+<span id="fixed-6"></span><h3>Fixed<a class="headerlink" href="#id31" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Query filters support recursive and frozen schemas without running
 cross-field validators. Field validators receive the correct field name.</p></li>
@@ -1482,10 +1703,10 @@ unsupported document shapes require an explicit <code class="docutils literal no
 </ul>
 </section>
 </section>
-<section id="id27">
-<span id="090---2026-08-13"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.8.0...v0.9.0">0.9.0</a> - 2026-08-13<a class="headerlink" href="#id27" title="Link to this heading">#</a></h2>
-<section id="id28">
-<span id="added-6"></span><h3>Added<a class="headerlink" href="#id28" title="Link to this heading">#</a></h3>
+<section id="id32">
+<span id="090---2026-08-13"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.8.0...v0.9.0">0.9.0</a> - 2026-08-13<a class="headerlink" href="#id32" title="Link to this heading">#</a></h2>
+<section id="id33">
+<span id="added-7"></span><h3>Added<a class="headerlink" href="#id33" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.testing.configure_tests()</span></code> for schema setup and per-test database isolation.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">db_cleanup=</span></code> modes (<code class="docutils literal notranslate"><span class="pre">rollback</span></code>, <code class="docutils literal notranslate"><span class="pre">delete</span></code>, and <code class="docutils literal notranslate"><span class="pre">none</span></code>) with per-run
@@ -1500,8 +1721,8 @@ engine is required.</p></li>
 <li><p>Public <code class="docutils literal notranslate"><span class="pre">Envelope</span></code> and <code class="docutils literal notranslate"><span class="pre">PaginatedEnvelope</span></code> response models.</p></li>
 </ul>
 </section>
-<section id="id29">
-<span id="changed-6"></span><h3>Changed<a class="headerlink" href="#id29" title="Link to this heading">#</a></h3>
+<section id="id34">
+<span id="changed-7"></span><h3>Changed<a class="headerlink" href="#id34" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>List endpoints now paginate by default. <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/things</span></code> changes from an
 unbounded bare array to
@@ -1536,8 +1757,8 @@ of skipping. Configure the corresponding database URL, engine, or
 sessionmaker as well so Restly can build the isolated session.</p></li>
 </ul>
 </section>
-<section id="id30">
-<span id="fixed-6"></span><h3>Fixed<a class="headerlink" href="#id30" title="Link to this heading">#</a></h3>
+<section id="id35">
+<span id="fixed-7"></span><h3>Fixed<a class="headerlink" href="#id35" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">restly_client</span></code> now runs application lifespan startup and shutdown once per
 test. A view registered through <code class="docutils literal notranslate"><span class="pre">restly_client.app</span></code> after the fixture has
@@ -1556,8 +1777,8 @@ test.</p></li>
 <li><p>Engine and schema helpers now work inside session fixtures.</p></li>
 </ul>
 </section>
-<section id="id31">
-<span id="removed-3"></span><h3>Removed<a class="headerlink" href="#id31" title="Link to this heading">#</a></h3>
+<section id="id36">
+<span id="removed-3"></span><h3>Removed<a class="headerlink" href="#id36" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">activate_savepoint_only_mode()</span></code> and <code class="docutils literal notranslate"><span class="pre">deactivate_savepoint_only_mode()</span></code> are
 removed. They isolated each session separately rather than the whole test, so
@@ -1568,10 +1789,10 @@ the whole test.</p></li>
 </ul>
 </section>
 </section>
-<section id="id32">
-<span id="080---2026-07-22"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.7.0...v0.8.0">0.8.0</a> - 2026-07-22<a class="headerlink" href="#id32" title="Link to this heading">#</a></h2>
-<section id="id33">
-<span id="added-7"></span><h3>Added<a class="headerlink" href="#id33" title="Link to this heading">#</a></h3>
+<section id="id37">
+<span id="080---2026-07-22"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.7.0...v0.8.0">0.8.0</a> - 2026-07-22<a class="headerlink" href="#id37" title="Link to this heading">#</a></h2>
+<section id="id38">
+<span id="added-8"></span><h3>Added<a class="headerlink" href="#id38" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.MustExist[int,</span> <span class="pre">Post]</span></code> — an existence-checked scalar foreign key.
 <code class="docutils literal notranslate"><span class="pre">post_id:</span> <span class="pre">fr.MustExist[int,</span> <span class="pre">Post]</span></code> validates that the referenced row exists (a
@@ -1590,8 +1811,8 @@ now documented as relationship-named types, with <code class="docutils literal n
 <code class="docutils literal notranslate"><span class="pre">MustExist</span></code>.</p></li>
 </ul>
 </section>
-<section id="id34">
-<span id="changed-7"></span><h3>Changed<a class="headerlink" href="#id34" title="Link to this heading">#</a></h3>
+<section id="id39">
+<span id="changed-8"></span><h3>Changed<a class="headerlink" href="#id39" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>The tier vocabulary in docstrings and error messages now matches the docs:
 <em>endpoint method</em> (was “route shell”), <em>handler</em> (was “request handler”), and
@@ -1614,8 +1835,8 @@ Starlette, which signals the absence as <code class="docutils literal notranslat
 rather than a missing <code class="docutils literal notranslate"><span class="pre">httpx</span></code>.</p></li>
 </ul>
 </section>
-<section id="id35">
-<span id="removed-4"></span><h3>Removed<a class="headerlink" href="#id35" title="Link to this heading">#</a></h3>
+<section id="id40">
+<span id="removed-4"></span><h3>Removed<a class="headerlink" href="#id40" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">orjson</span></code> dependency and the orjson serializer on URL-created engines.
 <code class="docutils literal notranslate"><span class="pre">JSON</span></code> columns now use SQLAlchemy’s default encoder (the standard library
@@ -1626,8 +1847,8 @@ own engine with <code class="docutils literal notranslate"><span class="pre">jso
 <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code>.</p></li>
 </ul>
 </section>
-<section id="id36">
-<span id="fixed-7"></span><h3>Fixed<a class="headerlink" href="#id36" title="Link to this heading">#</a></h3>
+<section id="id41">
+<span id="fixed-8"></span><h3>Fixed<a class="headerlink" href="#id41" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Filtering on a dotted path deeper than one relationship hop
 (<code class="docutils literal notranslate"><span class="pre">?city.country.code=NL</span></code>) no longer fails with a 500. Deep paths were
@@ -1699,10 +1920,10 @@ scalar id along a single path. Response output is unchanged.</p></li>
 </ul>
 </section>
 </section>
-<section id="id37">
-<span id="070---2026-06-11"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.6.1...v0.7.0">0.7.0</a> - 2026-06-11<a class="headerlink" href="#id37" title="Link to this heading">#</a></h2>
-<section id="id38">
-<span id="added-8"></span><h3>Added<a class="headerlink" href="#id38" title="Link to this heading">#</a></h3>
+<section id="id42">
+<span id="070---2026-06-11"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.6.1...v0.7.0">0.7.0</a> - 2026-06-11<a class="headerlink" href="#id42" title="Link to this heading">#</a></h2>
+<section id="id43">
+<span id="added-9"></span><h3>Added<a class="headerlink" href="#id43" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>The generated route shells (<code class="docutils literal notranslate"><span class="pre">get_many_endpoint</span></code>, <code class="docutils literal notranslate"><span class="pre">create_endpoint</span></code>, …)
 now carry one-line override-redirect docstrings, so <code class="docutils literal notranslate"><span class="pre">help(RestView)</span></code>, source
@@ -1738,8 +1959,8 @@ hand-rolling a CRUD route set on a bare <code class="docutils literal notranslat
 default; intended for development, project templates, and CI.</p></li>
 </ul>
 </section>
-<section id="id39">
-<span id="changed-8"></span><h3>Changed<a class="headerlink" href="#id39" title="Link to this heading">#</a></h3>
+<section id="id44">
+<span id="changed-9"></span><h3>Changed<a class="headerlink" href="#id44" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">RestlyUncommittedChangesWarning</span></code> message now leads with the fix
 (bracket the mutation with <code class="docutils literal notranslate"><span class="pre">write_action(...)</span></code> or reuse a <code class="docutils literal notranslate"><span class="pre">handle_&lt;verb&gt;</span></code>)
@@ -1765,8 +1986,8 @@ helpers/dependencies, and the view support types (<code class="docutils literal 
 <code class="docutils literal notranslate"><span class="pre">fr.get_async_engine</span></code> → <code class="docutils literal notranslate"><span class="pre">fr.db.get_async_engine</span></code>.</p></li>
 </ul>
 </section>
-<section id="id40">
-<span id="fixed-8"></span><h3>Fixed<a class="headerlink" href="#id40" title="Link to this heading">#</a></h3>
+<section id="id45">
+<span id="fixed-9"></span><h3>Fixed<a class="headerlink" href="#id45" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">fr.open_session()</span></code> / <code class="docutils literal notranslate"><span class="pre">fr.open_async_session()</span></code> now resolve the same session
 source as <code class="docutils literal notranslate"><span class="pre">SessionDep</span></code> / <code class="docutils literal notranslate"><span class="pre">AsyncSessionDep</span></code>: a custom session generator passed
@@ -1779,10 +2000,10 @@ session entry points are now consistent.</p></li>
 </ul>
 </section>
 </section>
-<section id="id41">
-<span id="061---2026-06-02"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.6.0...v0.6.1">0.6.1</a> - 2026-06-02<a class="headerlink" href="#id41" title="Link to this heading">#</a></h2>
-<section id="id42">
-<span id="changed-9"></span><h3>Changed<a class="headerlink" href="#id42" title="Link to this heading">#</a></h3>
+<section id="id46">
+<span id="061---2026-06-02"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.6.0...v0.6.1">0.6.1</a> - 2026-06-02<a class="headerlink" href="#id46" title="Link to this heading">#</a></h2>
+<section id="id47">
+<span id="changed-10"></span><h3>Changed<a class="headerlink" href="#id47" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Reference resolution (<code class="docutils literal notranslate"><span class="pre">IDRef</span></code>/<code class="docutils literal notranslate"><span class="pre">IDSchema</span></code>) no longer mutates the validated
 request model in place. The resolver now returns a <code class="docutils literal notranslate"><span class="pre">{field:</span> <span class="pre">resolved}</span></code> mapping
@@ -1809,8 +2030,8 @@ those dependencies remain in the <code class="docutils literal notranslate"><spa
 are now <code class="docutils literal notranslate"><span class="pre">standard</span></code> and <code class="docutils literal notranslate"><span class="pre">testing</span></code>.</p></li>
 </ul>
 </section>
-<section id="id43">
-<span id="fixed-9"></span><h3>Fixed<a class="headerlink" href="#id43" title="Link to this heading">#</a></h3>
+<section id="id48">
+<span id="fixed-10"></span><h3>Fixed<a class="headerlink" href="#id48" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">RestlyUncommittedChangesWarning</span></code> no longer false-positives on every write run
 under the savepoint test fixtures: the patched <code class="docutils literal notranslate"><span class="pre">commit</span></code> clears the
@@ -1841,8 +2062,8 @@ required argument.)</p></li>
 </ul>
 </section>
 </section>
-<section id="id44">
-<span id="060---2026-06-01"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.5.1...v0.6.0">0.6.0</a> - 2026-06-01<a class="headerlink" href="#id44" title="Link to this heading">#</a></h2>
+<section id="id49">
+<span id="060---2026-06-01"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.5.1...v0.6.0">0.6.0</a> - 2026-06-01<a class="headerlink" href="#id49" title="Link to this heading">#</a></h2>
 <p>Reworks the class-based view API around a three-tier “handle” design. This is a
 breaking change; views written for 0.5.x need updating.</p>
 <section id="changed-breaking">
@@ -1866,8 +2087,8 @@ and clean up sessions but do not own commits.</p></li>
 <code class="docutils literal notranslate"><span class="pre">ViewRoute.LIST</span></code>/<code class="docutils literal notranslate"><span class="pre">GET</span></code> → <code class="docutils literal notranslate"><span class="pre">ViewRoute.GET_MANY</span></code>/<code class="docutils literal notranslate"><span class="pre">GET_ONE</span></code>.</p></li>
 </ul>
 </section>
-<section id="id45">
-<span id="added-9"></span><h3>Added<a class="headerlink" href="#id45" title="Link to this heading">#</a></h3>
+<section id="id50">
+<span id="added-10"></span><h3>Added<a class="headerlink" href="#id50" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">authorize(action,</span> <span class="pre">obj,</span> <span class="pre">data)</span></code> override — an empty override by default; raise
 <code class="docutils literal notranslate"><span class="pre">fr.Forbidden</span></code> / <code class="docutils literal notranslate"><span class="pre">fr.NotFound</span></code> to gate a verb (row visibility goes in
@@ -1888,8 +2109,8 @@ disable) when a request finishes with uncommitted changes — the tell of a
 write route that forgot to commit.</p></li>
 </ul>
 </section>
-<section id="id46">
-<span id="fixed-10"></span><h3>Fixed<a class="headerlink" href="#id46" title="Link to this heading">#</a></h3>
+<section id="id51">
+<span id="fixed-11"></span><h3>Fixed<a class="headerlink" href="#id51" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>A <code class="docutils literal notranslate"><span class="pre">&#64;route</span></code> method named like a bare verb (<code class="docutils literal notranslate"><span class="pre">create</span></code>/<code class="docutils literal notranslate"><span class="pre">update</span></code>/<code class="docutils literal notranslate"><span class="pre">delete</span></code>/
 <code class="docutils literal notranslate"><span class="pre">get_one</span></code>/<code class="docutils literal notranslate"><span class="pre">get_many</span></code>) is now rejected at registration: it shadowed the verb
@@ -1915,20 +2136,20 @@ not excluded.</p></li>
 </ul>
 </section>
 </section>
-<section id="id47">
-<span id="051---2026-05-11"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.5.0...v0.5.1">0.5.1</a> - 2026-05-11<a class="headerlink" href="#id47" title="Link to this heading">#</a></h2>
-<section id="id48">
-<span id="fixed-11"></span><h3>Fixed<a class="headerlink" href="#id48" title="Link to this heading">#</a></h3>
+<section id="id52">
+<span id="051---2026-05-11"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/compare/v0.5.0...v0.5.1">0.5.1</a> - 2026-05-11<a class="headerlink" href="#id52" title="Link to this heading">#</a></h2>
+<section id="id53">
+<span id="fixed-12"></span><h3>Fixed<a class="headerlink" href="#id53" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Fixed <code class="docutils literal notranslate"><span class="pre">fr.include_view(...)</span></code> registration on <code class="docutils literal notranslate"><span class="pre">fastapi.APIRouter</span></code> parents.</p></li>
 </ul>
 </section>
 </section>
-<section id="id49">
-<span id="050---2026-05-06"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/releases/tag/v0.5.0">0.5.0</a> - 2026-05-06<a class="headerlink" href="#id49" title="Link to this heading">#</a></h2>
+<section id="id54">
+<span id="050---2026-05-06"></span><h2><a class="reference external" href="https://github.com/rjprins/fastapi-restly/releases/tag/v0.5.0">0.5.0</a> - 2026-05-06<a class="headerlink" href="#id54" title="Link to this heading">#</a></h2>
 <p>First public beta release.</p>
-<section id="id50">
-<span id="added-10"></span><h3>Added<a class="headerlink" href="#id50" title="Link to this heading">#</a></h3>
+<section id="id55">
+<span id="added-11"></span><h3>Added<a class="headerlink" href="#id55" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Class-based CRUD views for async and sync SQLAlchemy sessions with generated
 list, get, create, update, and delete routes.</p></li>
@@ -1943,8 +2164,8 @@ aliases, and pagination metadata.</p></li>
 and the <code class="docutils literal notranslate"><span class="pre">fastapi_restly.pytest_fixtures</span></code> pytest plugin.</p></li>
 </ul>
 </section>
-<section id="id51">
-<span id="changed-10"></span><h3>Changed<a class="headerlink" href="#id51" title="Link to this heading">#</a></h3>
+<section id="id56">
+<span id="changed-11"></span><h3>Changed<a class="headerlink" href="#id56" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Consolidated framework setup on <code class="docutils literal notranslate"><span class="pre">fr.configure(...)</span></code>, including async/sync
 engine configuration and response-session commit policy.</p></li>
@@ -1973,8 +2194,8 @@ with async equivalents. The view methods use the same names for the mapping
 hooks and keep persistence at the <code class="docutils literal notranslate"><span class="pre">save_object</span></code> / <code class="docutils literal notranslate"><span class="pre">delete_object</span></code> boundary.</p></li>
 </ul>
 </section>
-<section id="id52">
-<span id="removed-5"></span><h3>Removed<a class="headerlink" href="#id52" title="Link to this heading">#</a></h3>
+<section id="id57">
+<span id="removed-5"></span><h3>Removed<a class="headerlink" href="#id57" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Removed the pre-stable <code class="docutils literal notranslate"><span class="pre">query=</span></code> argument from <code class="docutils literal notranslate"><span class="pre">perform_listing</span></code>. Override
 <code class="docutils literal notranslate"><span class="pre">build_query()</span></code> for SQL-level base query changes so listing, pagination
@@ -2040,89 +2261,96 @@ the pytest plugin path is <code class="docutils literal notranslate"><span class
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#unreleased">Unreleased</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">0.15.0 - 2026-12-24</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#added">Added</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changed">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed">Fixed</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">0.16.0 - 2026-12-31</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#security">Security</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#added">Added</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changed">Changed</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">0.14.0 - 2026-11-09</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">0.15.0 - 2026-12-24</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Added</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#removed">Removed</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Fixed</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">Security</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">0.13.0 - 2026-11-01</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">0.14.0 - 2026-11-09</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">Added</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#removed">Removed</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">Security</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">0.12.0 - 2026-10-27</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">Added</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id13">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id14">Removed</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">0.13.0 - 2026-11-01</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id13">Added</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id14">Changed</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id15">Fixed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id16">Security</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id16">0.12.0 - 2026-10-27</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id17">Added</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id18">Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id19">Removed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id20">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id21">Security</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#known-issues">Known issues</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id17">0.11.0 - 2026-10-09</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id18">Added</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id19">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id20">Fixed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id21">Security</a></li>
-</ul>
-</li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id22">0.10.0 - 2026-09-23</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id22">0.11.0 - 2026-10-09</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id23">Added</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id24">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id25">Removed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id26">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id25">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id26">Security</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id27">0.9.0 - 2026-08-13</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id27">0.10.0 - 2026-09-23</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id28">Added</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id29">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id30">Fixed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id31">Removed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id30">Removed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id31">Fixed</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id32">0.8.0 - 2026-07-22</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id32">0.9.0 - 2026-08-13</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id33">Added</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id34">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id35">Removed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id36">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id35">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id36">Removed</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id37">0.7.0 - 2026-06-11</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id37">0.8.0 - 2026-07-22</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id38">Added</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id39">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id40">Fixed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id40">Removed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id41">Fixed</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id41">0.6.1 - 2026-06-02</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id42">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id43">Fixed</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id42">0.7.0 - 2026-06-11</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id43">Added</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id44">Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id45">Fixed</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id44">0.6.0 - 2026-06-01</a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-breaking">Changed (breaking)</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id45">Added</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id46">Fixed</a></li>
-</ul>
-</li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id47">0.5.1 - 2026-05-11</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id46">0.6.1 - 2026-06-02</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id47">Changed</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id48">Fixed</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id49">0.5.0 - 2026-05-06</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id49">0.6.0 - 2026-06-01</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-breaking">Changed (breaking)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id50">Added</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id51">Changed</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id52">Removed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id51">Fixed</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id52">0.5.1 - 2026-05-11</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id53">Fixed</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id54">0.5.0 - 2026-05-06</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id55">Added</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id56">Changed</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id57">Removed</a></li>
 </ul>
 </li>
 </ul>

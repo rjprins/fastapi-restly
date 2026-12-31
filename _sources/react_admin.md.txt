@@ -123,7 +123,12 @@ Content-Range: items 0-24/315
 :::{admonition} Details
 :class: details
 
-OpenAPI shows the array of the response schema, and
+With FastAPI 0.129 or later, OpenAPI shows the `Content-Range` header on the
+list. It does not when the view replaces `get_many_endpoint` or
+`to_list_response`, or on a list route of your own. Document the header there
+with `responses`, as on any FastAPI route.
+
+OpenAPI also shows the array of the response schema, and
 {attr}`list_response_schema <fastapi_restly.views.BaseRestView.list_response_schema>`
 holds this type. For smaller items, set it to another list, such as
 `list[ProductSummary]`. Restly fills the items from the response schema. A value

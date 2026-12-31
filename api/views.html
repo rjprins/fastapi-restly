@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Views API &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Views API &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ef97403f"></script>
+    <script src="../_static/documentation_options.js?v=7de89ed4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -564,7 +564,7 @@ load or the business method, and the commit bracket
 returns the domain object. Call it from a custom route to run the
 same steps. You cannot override it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">update</span></code> / <code class="docutils literal notranslate"><span class="pre">delete</span></code>: the business method. Auth-free,
-commit-free; the common override point (hash a password, …). It
+commit-free; the common override point (find rows by name, …). It
 changes objects in the session and does not flush: the commit bracket
 saves.</p></li>
 </ul>
@@ -740,9 +740,10 @@ So a handler or a <code class="docutils literal notranslate"><span class="pre">w
 inside <a class="reference internal" href="#fastapi_restly.views.RestView.shared_write_action_commit" title="fastapi_restly.views.RestView.shared_write_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code></a>, returns after its save and
 <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>. Its save also writes the changes of this
 block so far, so set the required values of the block’s objects
-before you call it. An <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> from <code class="docutils literal notranslate"><span class="pre">authorize</span></code> to
-the commit becomes <a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a> (409) when
-it leaves the outermost block, and stays raw inside it. A direct
+before you call it. A conflict in the database, an <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code>
+or a <code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>, from <code class="docutils literal notranslate"><span class="pre">authorize</span></code> to the commit becomes
+<a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a> (409) when it leaves the
+outermost block, and stays raw inside it. A direct
 <code class="docutils literal notranslate"><span class="pre">session.commit()</span></code> inside the block raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>. When
 the outermost block is a write action of a view with
 <code class="docutils literal notranslate"><span class="pre">atomic_write_actions</span> <span class="pre">=</span> <span class="pre">False</span></code>, code in the block may commit, and
@@ -781,10 +782,10 @@ change: run each write that a route may refuse in
 <code class="docutils literal notranslate"><span class="pre">session.begin_nested()</span></code>. The outermost block runs in a savepoint of
 its own. When an exception leaves it, Restly rolls back to that
 savepoint: the changes of the block are undone, and the session can
-write again. An <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> inside the block stays raw, so a route can
-catch the error of one row; one that escapes the outermost block, or
-that its commit raises, becomes <a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a>
-(409).</p>
+write again. A conflict in the database, an <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> or a
+<code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>, stays raw inside the block, so a route can catch the
+error of one row; one that escapes the outermost block, or that its
+commit raises, becomes <a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a> (409).</p>
 <p>After-hooks run in queue order and stop on the first exception. <code class="docutils literal notranslate"><span class="pre">new</span></code>
 is the live object after all writes, while <code class="docutils literal notranslate"><span class="pre">old</span></code> is each action’s
 snapshot. Direct <code class="docutils literal notranslate"><span class="pre">session.commit()</span></code> calls raise <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>,
@@ -950,8 +951,8 @@ references before this method, and saves and commits after it. The
 default is <code class="docutils literal notranslate"><span class="pre">fr.objects.make_new_object</span></code> with the view’s
 model: it adds the object to the session, without a flush, so the
 object has no id yet. Override to change the object before the save
-(hash a password from the request): call <code class="docutils literal notranslate"><span class="pre">super().create()</span></code>, change
-the object, and return it.</p>
+(set the tags that a client sends by name): call
+<code class="docutils literal notranslate"><span class="pre">super().create()</span></code>, change the object, and return it.</p>
 <p>Nothing is written until the save after this method: the handler runs
 it under <code class="docutils literal notranslate"><span class="pre">session.no_autoflush</span></code>, so a query here does not flush the
 new object, and it does not see your unflushed changes. Call
@@ -1092,6 +1093,8 @@ new object or for no single row. <code class="docutils literal notranslate"><spa
 <p>Override it to enforce a policy: raise <code class="docutils literal notranslate"><span class="pre">fr.exc.Forbidden</span></code> or
 <code class="docutils literal notranslate"><span class="pre">fr.exc.NotFound</span></code> to refuse. Row visibility, hiding a row from every
 caller, belongs in the scope, not here.</p>
+<p>A view that overrides it documents a 403 in OpenAPI on each route with
+the method <code class="docutils literal notranslate"><span class="pre">POST</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code>, <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> or <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1142,7 +1145,7 @@ load or the business method, and the commit bracket
 returns the domain object. Call it from a custom route to run the
 same steps. You cannot override it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">update</span></code> / <code class="docutils literal notranslate"><span class="pre">delete</span></code>: the business method. Auth-free,
-commit-free; the common override point (hash a password, …). It
+commit-free; the common override point (find rows by name, …). It
 changes objects in the session and does not flush: the commit bracket
 saves.</p></li>
 </ul>
@@ -1318,9 +1321,10 @@ So a handler or a <code class="docutils literal notranslate"><span class="pre">w
 inside <a class="reference internal" href="#fastapi_restly.views.AsyncRestView.shared_write_action_commit" title="fastapi_restly.views.AsyncRestView.shared_write_action_commit"><code class="xref py py-meth docutils literal notranslate"><span class="pre">shared_write_action_commit()</span></code></a>, returns after its save and
 <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>. Its save also writes the changes of this
 block so far, so set the required values of the block’s objects
-before you call it. An <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> from <code class="docutils literal notranslate"><span class="pre">authorize</span></code> to
-the commit becomes <a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a> (409) when
-it leaves the outermost block, and stays raw inside it. A direct
+before you call it. A conflict in the database, an <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code>
+or a <code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>, from <code class="docutils literal notranslate"><span class="pre">authorize</span></code> to the commit becomes
+<a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a> (409) when it leaves the
+outermost block, and stays raw inside it. A direct
 <code class="docutils literal notranslate"><span class="pre">session.commit()</span></code> inside the block raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>. When
 the outermost block is a write action of a view with
 <code class="docutils literal notranslate"><span class="pre">atomic_write_actions</span> <span class="pre">=</span> <span class="pre">False</span></code>, code in the block may commit, and
@@ -1359,10 +1363,10 @@ change: run each write that a route may refuse in
 <code class="docutils literal notranslate"><span class="pre">session.begin_nested()</span></code>. The outermost block runs in a savepoint of
 its own. When an exception leaves it, Restly rolls back to that
 savepoint: the changes of the block are undone, and the session can
-write again. An <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> inside the block stays raw, so a route can
-catch the error of one row; one that escapes the outermost block, or
-that its commit raises, becomes <a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a>
-(409).</p>
+write again. A conflict in the database, an <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> or a
+<code class="docutils literal notranslate"><span class="pre">StaleDataError</span></code>, stays raw inside the block, so a route can catch the
+error of one row; one that escapes the outermost block, or that its
+commit raises, becomes <a class="reference internal" href="exc.html#fastapi_restly.exc.Conflict" title="fastapi_restly.exc.Conflict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Conflict</span></code></a> (409).</p>
 <p>After-hooks run in queue order and stop on the first exception. <code class="docutils literal notranslate"><span class="pre">new</span></code>
 is the live object after all writes, while <code class="docutils literal notranslate"><span class="pre">old</span></code> is each action’s
 snapshot. Direct <code class="docutils literal notranslate"><span class="pre">session.commit()</span></code> calls raise <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>,
@@ -1528,8 +1532,8 @@ references before this method, and saves and commits after it. The
 default is <code class="docutils literal notranslate"><span class="pre">fr.objects.async_make_new_object</span></code> with the view’s
 model: it adds the object to the session, without a flush, so the
 object has no id yet. Override to change the object before the save
-(hash a password from the request): call <code class="docutils literal notranslate"><span class="pre">super().create()</span></code>, change
-the object, and return it.</p>
+(set the tags that a client sends by name): call
+<code class="docutils literal notranslate"><span class="pre">super().create()</span></code>, change the object, and return it.</p>
 <p>Nothing is written until the save after this method: the handler runs
 it under <code class="docutils literal notranslate"><span class="pre">session.no_autoflush</span></code>, so a query here does not flush the
 new object, and it does not see your unflushed changes. Call
@@ -1673,6 +1677,8 @@ new object or for no single row. <code class="docutils literal notranslate"><spa
 <p>Override it to enforce a policy: raise <code class="docutils literal notranslate"><span class="pre">fr.exc.Forbidden</span></code> or
 <code class="docutils literal notranslate"><span class="pre">fr.exc.NotFound</span></code> to refuse. Row visibility, hiding a row from every
 caller, belongs in the scope, not here.</p>
+<p>A view that overrides it documents a 403 in OpenAPI on each route with
+the method <code class="docutils literal notranslate"><span class="pre">POST</span></code>, <code class="docutils literal notranslate"><span class="pre">PUT</span></code>, <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> or <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">

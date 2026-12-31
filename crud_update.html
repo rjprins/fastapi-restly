@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Update &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Update &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -576,6 +576,12 @@ code than an override, and they also hold for the other routes.</p>
 <tr class="row-even"><td><p>Who may update</p></td>
 <td><p><a class="reference internal" href="authorization.html#authorize-gate"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a></p></td>
 </tr>
+<tr class="row-odd"><td><p>Refuse a change to an old version</p></td>
+<td><p><a class="reference internal" href="errors.html#version-conflict"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">version_id_col</span></code> on the model</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Who may set one field</p></td>
+<td><p><a class="reference internal" href="authorization.html#authorize-field"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">authorize</span></code></span></a></p></td>
+</tr>
 <tr class="row-odd"><td><p>How the route finds the row</p></td>
 <td><p><a class="reference internal" href="crud_get_one.html#natural-key-route"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">where_id</span></code></span></a></p></td>
 </tr>
@@ -651,7 +657,7 @@ the client sent.</p></li>
 in every method of the view.</p></li>
 </ul>
 <p>The default <code class="docutils literal notranslate"><span class="pre">update</span></code> writes each field that the client sent onto the row,
-except the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> fields. It does not flush and does not commit. After
+except the <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">CustomWrite</span></code> fields. It does not flush and does not commit. After
 <code class="docutils literal notranslate"><span class="pre">update</span></code> returns the row, the handler saves it, runs <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>,
 commits and runs <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code>. When <code class="docutils literal notranslate"><span class="pre">update</span></code> raises, nothing is saved, and the client gets the
 error. <a class="reference internal" href="errors.html"><span class="std std-doc">Errors</span></a> lists the exceptions that you can raise.</p>
@@ -675,9 +681,9 @@ and after the change; see
 <p>When a client sends <code class="docutils literal notranslate"><span class="pre">null</span></code> for a field whose type allows <code class="docutils literal notranslate"><span class="pre">None</span></code>, the column
 becomes <code class="docutils literal notranslate"><span class="pre">NULL</span></code>. A field that the client leaves out keeps its value.</p>
 <p>The generated update schema takes every field that the main schema does not
-mark <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, also a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field such as a password. To hash a new
-password in <code class="docutils literal notranslate"><span class="pre">update</span></code>, see the Details of
-<a class="reference internal" href="crud_create.html#password-hash-example"><span class="std std-ref">Change what the create does</span></a>.</p>
+mark <code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>, also a <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code> field such as a password.
+<a class="reference internal" href="models.html#password-hash-example"><span class="std std-ref">Store a hash of a password</span></a> shows a model that
+hashes a new password in a create and in an update.</p>
 <p><code class="docutils literal notranslate"><span class="pre">update</span></code> must return the row. When it returns <code class="docutils literal notranslate"><span class="pre">None</span></code>, Restly raises
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
 </div>

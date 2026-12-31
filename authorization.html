@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Authorization &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Authorization &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -647,36 +647,85 @@ on <a class="reference internal" href="api/views.html#fastapi_restly.views.RestV
 exceptions that Restly provides.</p>
 <div class="details admonition">
 <p class="admonition-title">Details</p>
-<p>A rule can also read the request body in <code class="docutils literal notranslate"><span class="pre">data</span></code>. On an update,
-<code class="docutils literal notranslate"><span class="pre">data.model_fields_set</span></code> names the fields that the client sent. This view gets
-the caller from a class attribute dependency, which works as well as
-<code class="docutils literal notranslate"><span class="pre">Current</span></code>:</p>
+<p>A rule that needs the database can query <code class="docutils literal notranslate"><span class="pre">self.session</span></code>. In the SaaS example,
+a member may change the labels of a task only when the task is assigned to
+them
+(<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/labels/views.py"><code class="docutils literal notranslate"><span class="pre">app/labels/views.py</span></code></a>).</p>
+</div>
+</section>
+<section id="authorize-field">
+<span id="decide-who-may-set-a-field"></span><h2>Decide who may set a field<a class="headerlink" href="#authorize-field" title="Link to this heading">#</a></h2>
+<p>A rule can be about one field of the request body. <code class="docutils literal notranslate"><span class="pre">authorize</span></code> gets the
+validated body as <code class="docutils literal notranslate"><span class="pre">data</span></code>, and <code class="docutils literal notranslate"><span class="pre">data.model_fields_set</span></code> names the fields that
+the client sent. In this view, HR and admins may change users. But only HR
+sets a salary, and only HR gives or takes away the HR role:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">Depends</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">UserSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">role</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">salary</span><span class="p">:</span> <span class="n">fr</span><span class="o">.</span><span class="n">WriteOnly</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+
 <span class="nd">@fr</span><span class="o">.</span><span class="n">include_view</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">InvoiceView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
-    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/invoices"</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">Invoice</span>
-    <span class="n">schema</span> <span class="o">=</span> <span class="n">InvoiceSchema</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">UserView</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">AsyncRestView</span><span class="p">):</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="s2">"/users"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">User</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">UserSchema</span>
     <span class="n">current_user</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">User</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">get_current_user</span><span class="p">)]</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">authorize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="n">obj</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">Action</span><span class="o">.</span><span class="n">GET_MANY</span><span class="p">,</span> <span class="n">fr</span><span class="o">.</span><span class="n">Action</span><span class="o">.</span><span class="n">GET_ONE</span><span class="p">):</span>
             <span class="k">return</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_user</span><span class="o">.</span><span class="n">is_staff</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Forbidden</span><span class="p">(</span><span class="s2">"Only staff can change invoices"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="n">fr</span><span class="o">.</span><span class="n">Action</span><span class="o">.</span><span class="n">UPDATE</span> <span class="ow">and</span> <span class="s2">"amount"</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">model_fields_set</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_user</span><span class="o">.</span><span class="n">is_manager</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Forbidden</span><span class="p">(</span><span class="s2">"Only a manager can change the amount"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_user</span><span class="o">.</span><span class="n">role</span> <span class="o">==</span> <span class="s2">"hr"</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_user</span><span class="o">.</span><span class="n">role</span> <span class="o">!=</span> <span class="s2">"admin"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Forbidden</span><span class="p">(</span><span class="s2">"Only HR and admins can change a user"</span><span class="p">)</span>
+
+        <span class="c1"># From here on, the caller is an admin.</span>
+        <span class="n">sent</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">model_fields_set</span> <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s2">"salary"</span> <span class="ow">in</span> <span class="n">sent</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Forbidden</span><span class="p">(</span><span class="s2">"Only HR can set a salary"</span><span class="p">)</span>
+        <span class="n">old_role</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">role</span> <span class="k">if</span> <span class="n">obj</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">new_role</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">role</span> <span class="k">if</span> <span class="s2">"role"</span> <span class="ow">in</span> <span class="n">sent</span> <span class="k">else</span> <span class="n">old_role</span>
+        <span class="k">if</span> <span class="n">new_role</span> <span class="o">!=</span> <span class="n">old_role</span> <span class="ow">and</span> <span class="s2">"hr"</span> <span class="ow">in</span> <span class="p">(</span><span class="n">old_role</span><span class="p">,</span> <span class="n">new_role</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">fr</span><span class="o">.</span><span class="n">exc</span><span class="o">.</span><span class="n">Forbidden</span><span class="p">(</span><span class="s2">"Only HR can give or take away the HR role"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><a class="reference internal" href="views.html#dependency-injection-on-class-attributes"><span class="std std-ref">Declare dependencies as class attributes</span></a>
-explains <code class="docutils literal notranslate"><span class="pre">current_user</span></code>. A rule that needs the database can query
-<code class="docutils literal notranslate"><span class="pre">self.session</span></code>. In the SaaS example, a member may change the labels of a task
-only when the task is assigned to them
-(<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/labels/views.py"><code class="docutils literal notranslate"><span class="pre">app/labels/views.py</span></code></a>).</p>
+<p>The two fields need different rules, because an admin can read the role but
+not the salary:</p>
+<ul class="simple">
+<li><p><strong>A field that the caller can read:</strong> let an unchanged value pass. A form
+often sends all its fields back, also the ones that nobody changed. So
+compare the new value with the one in <code class="docutils literal notranslate"><span class="pre">obj</span></code>, as the rule about <code class="docutils literal notranslate"><span class="pre">role</span></code> does.
+Without this, an admin who corrects the name of an HR user in such a form
+gets a 403.</p></li>
+<li><p><strong>A field that the caller cannot read:</strong> refuse it whenever the client
+sends it, also when the value is the same. <code class="docutils literal notranslate"><span class="pre">salary</span></code> is <code class="docutils literal notranslate"><span class="pre">WriteOnly</span></code>, so no
+response shows it. If the same value passed, an admin could find a salary
+by guessing: a wrong value gets a 403, and the right one a 200. This rule
+does not break a form, because a form cannot send back a salary that it
+never got.</p></li>
+</ul>
+<p>A rule about a role often needs both the old and the new value. If this rule
+read only the new role, an admin could take the HR role away from a user. If
+it read only the old role, an admin could give the HR role to anyone.</p>
+<p>The SaaS example has rules like these for the role and the salary of a user,
+in <code class="docutils literal notranslate"><span class="pre">UserView.authorize</span></code>
+(<a class="reference external" href="https://github.com/rjprins/fastapi-restly/blob/main/example-projects/saas/app/users/views.py"><code class="docutils literal notranslate"><span class="pre">app/users/views.py</span></code></a>).</p>
+<div class="details admonition">
+<p class="admonition-title">Details</p>
+<p><code class="docutils literal notranslate"><span class="pre">data</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> on a delete, and <code class="docutils literal notranslate"><span class="pre">obj</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> on a create. That is why the
+example checks both before it reads them.</p>
+<p><code class="docutils literal notranslate"><span class="pre">current_user</span></code> is a dependency that the view declares as a class attribute;
+see
+<a class="reference internal" href="views.html#dependency-injection-on-class-attributes"><span class="std std-ref">Declare dependencies as class attributes</span></a>.
+<code class="docutils literal notranslate"><span class="pre">Current</span></code> works as well here.</p>
+<p>A field that no client may set needs no rule in <code class="docutils literal notranslate"><span class="pre">authorize</span></code>. Mark it
+<code class="docutils literal notranslate"><span class="pre">ReadOnly</span></code>; see
+<a class="reference internal" href="schemas.html#readonly-and-writeonly"><span class="std std-ref">Hide a field from requests or from responses</span></a>.</p>
 </div>
 </section>
 <section id="action-names">
@@ -773,7 +822,9 @@ calls it with the block’s name: <code class="docutils literal notranslate"><sp
 calls <code class="docutils literal notranslate"><span class="pre">authorize(&quot;publish&quot;,</span> <span class="pre">obj=post,</span> <span class="pre">data=None)</span></code>. For a new object, such as the
 copy that a clone route creates, <code class="docutils literal notranslate"><span class="pre">authorize</span></code> gets <code class="docutils literal notranslate"><span class="pre">obj=None</span></code>, as on
 <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/</span></code>; pass the request as <code class="docutils literal notranslate"><span class="pre">data=</span></code>, so a create rule sees what is
-created. If <code class="docutils literal notranslate"><span class="pre">authorize</span></code> raises, the block does not run.</p></li>
+created. If <code class="docutils literal notranslate"><span class="pre">authorize</span></code> raises, the block does not run. But a check before
+the block has then already run, so
+<a class="reference internal" href="custom_routes.html#check-inside-the-block"><span class="std std-ref">put a check that reads the row inside the block</span></a>.</p></li>
 <li><p>A handler that the route calls authorizes its CRUD action, also under
 another path. <code class="docutils literal notranslate"><span class="pre">handle_update(...)</span></code> calls <code class="docutils literal notranslate"><span class="pre">authorize(&quot;update&quot;,</span> <span class="pre">...)</span></code>, and
 <a class="reference internal" href="api/views.html#fastapi_restly.views.RestView.handle_get_one" title="fastapi_restly.views.RestView.handle_get_one"><code class="xref py py-meth docutils literal notranslate"><span class="pre">handle_get_one</span></code></a> calls
@@ -855,6 +906,7 @@ look.</p></li>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#authorize-gate">Allow or refuse an action</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#authorize-field">Decide who may set a field</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#action-names">Action names and <code class="docutils literal notranslate"><span class="pre">fr.Action</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#authorize-custom-actions">Authorize a custom action</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#see-also">See also</a></li>

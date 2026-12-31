@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Existing Projects &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Existing Projects &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -564,11 +564,11 @@ also share your login check and your database session:</p>
 <span class="kn">import</span><span class="w"> </span><span class="nn">fastapi_restly</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">fr</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">require_login</span>       <span class="c1"># the login check your routes already use</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_db</span>                <span class="c1"># the session generator your routes already use</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionDep</span>            <span class="c1"># the database session your routes already use</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.orders</span><span class="w"> </span><span class="kn">import</span> <span class="n">router</span> <span class="k">as</span> <span class="n">orders_router</span>
 
 <span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">()</span>
-<span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">async_session_generator</span><span class="o">=</span><span class="n">get_db</span><span class="p">)</span>
+<span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">async_session_generator</span><span class="o">=</span><span class="n">SessionDep</span><span class="p">)</span>
 
 <span class="n">api</span> <span class="o">=</span> <span class="n">APIRouter</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"/api"</span><span class="p">)</span>
 
@@ -591,16 +591,20 @@ also share your login check and your database session:</p>
 stay hand-written, and the users routes come from <code class="docutils literal notranslate"><span class="pre">UserView</span></code>. If you add a
 <code class="docutils literal notranslate"><span class="pre">ProductView</span></code> later, the orders router does not change.</p>
 <p><code class="docutils literal notranslate"><span class="pre">require_login</span></code> runs before every route of the view; see
-<a class="reference internal" href="views.html#run-a-dependency-on-every-route"><span class="std std-ref">Run a dependency on every route</span></a>.
-FastAPI calls <code class="docutils literal notranslate"><span class="pre">get_db</span></code> once for each request, so the view and your
-dependencies that use <code class="docutils literal notranslate"><span class="pre">Depends(get_db)</span></code>, such as <code class="docutils literal notranslate"><span class="pre">require_login</span></code>, get the
-same session. An override of <code class="docutils literal notranslate"><span class="pre">get_db</span></code> in <code class="docutils literal notranslate"><span class="pre">app.dependency_overrides</span></code> gives the
+<a class="reference internal" href="views.html#run-a-dependency-on-every-route"><span class="std std-ref">Run a dependency on every route</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SessionDep</span></code> is the alias from FastAPI’s own docs:
+<code class="docutils literal notranslate"><span class="pre">SessionDep</span> <span class="pre">=</span> <span class="pre">Annotated[AsyncSession,</span> <span class="pre">Depends(get_db)]</span></code>. Here <code class="docutils literal notranslate"><span class="pre">get_db</span></code> is the
+function that yields your database session. If your code uses
+<code class="docutils literal notranslate"><span class="pre">Depends(get_db)</span></code> without an alias, pass <code class="docutils literal notranslate"><span class="pre">get_db</span></code> itself:
+<code class="docutils literal notranslate"><span class="pre">async_session_generator=get_db</span></code>. A sync app passes its alias or its <code class="docutils literal notranslate"><span class="pre">get_db</span></code>
+as <code class="docutils literal notranslate"><span class="pre">session_generator</span></code>, and its views are <code class="docutils literal notranslate"><span class="pre">fr.RestView</span></code>. Before you pass one
+of them, check the two rules for <code class="docutils literal notranslate"><span class="pre">get_db</span></code> in the next section.</p>
+<p>FastAPI calls <code class="docutils literal notranslate"><span class="pre">get_db</span></code> once for each request, so the view and your
+dependencies that use the same alias, such as <code class="docutils literal notranslate"><span class="pre">require_login</span></code>, get the same
+session. An override of <code class="docutils literal notranslate"><span class="pre">get_db</span></code> in <code class="docutils literal notranslate"><span class="pre">app.dependency_overrides</span></code> gives the
 views their session too, so a test setup that overrides <code class="docutils literal notranslate"><span class="pre">get_db</span></code> keeps
 working; see
-<a class="reference internal" href="database.html#share-request-session"><span class="std std-ref">Use the view’s session in your own dependencies</span></a>.
-A sync app passes its generator as <code class="docutils literal notranslate"><span class="pre">session_generator</span></code>, and its views
-are <code class="docutils literal notranslate"><span class="pre">fr.RestView</span></code>. Before you pass <code class="docutils literal notranslate"><span class="pre">get_db</span></code>, check the two rules in the next
-section.</p>
+<a class="reference internal" href="database.html#share-request-session"><span class="std std-ref">Use the view’s session in your own dependencies</span></a>.</p>
 <div class="details admonition">
 <p class="admonition-title">Details</p>
 <p><code class="docutils literal notranslate"><span class="pre">fr.include_view()</span></code> also works as a class decorator;
@@ -624,9 +628,8 @@ part of the CRUD routes:</p>
 <section id="existing-get-db">
 <span id="two-rules-for-your-get-db"></span><span id="two-rules-for-your-get_db"></span><h2>Two rules for your <code class="docutils literal notranslate"><span class="pre">get_db</span></code><a class="headerlink" href="#existing-get-db" title="Link to this heading">#</a></h2>
 <p>A <code class="docutils literal notranslate"><span class="pre">get_db</span></code> that works for your own routes can still break the views.</p>
-<p>Create its sessionmaker with <code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>, and for async views
-also with <code class="docutils literal notranslate"><span class="pre">autoflush=False</span></code>, as Restly does:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">SessionLocal</span> <span class="o">=</span> <span class="n">async_sessionmaker</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">autoflush</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<p>Create its sessionmaker with <code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>, as Restly does:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">SessionLocal</span> <span class="o">=</span> <span class="n">async_sessionmaker</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Restly reads the response from the object after the commit. With

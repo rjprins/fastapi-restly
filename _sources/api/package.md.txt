@@ -22,6 +22,7 @@ through `fr`.
 | {func}`fr.configure <fastapi_restly.db.configure>` | Configure database access and application integration. |
 | {class}`fr.ContextNamespace <fastapi_restly.clauses.ContextNamespace>` | Declare and bind application context values. |
 | {class}`fr.ContextParam <fastapi_restly.clauses.ContextParam>` | Declare one typed context value. |
+| {data}`fr.CustomWrite <fastapi_restly.schemas.CustomWrite>` | Mark a field that the code of your app writes, not Restly. |
 | {func}`fr.delete <fastapi_restly.views.delete>` | Decorate a DELETE endpoint method. |
 | {func}`fr.get <fastapi_restly.views.get>` | Decorate a GET endpoint method. |
 | {class}`fr.IDMixin <fastapi_restly.models.IDMixin>` | Model field for an integer primary key named `id`. |

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Database &amp; Configuration &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>Database &amp; Configuration &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -585,8 +585,15 @@ argument:</p>
 <p>Pass a URL when Restly may own the engine. Pass your engine or your
 sessionmaker when your application already builds one. Pass a generator when
 your routes already get their session from one, such as <code class="docutils literal notranslate"><span class="pre">get_db</span></code>, or when
-sessions must be built in a special way. An application that has both
+sessions must be built in a special way. If your routes use an alias of that
+generator, such as <code class="docutils literal notranslate"><span class="pre">SessionDep</span></code>, pass the alias. An application that has both
 async and sync views passes one async and one sync source.</p>
+<p>Pass only one of the URL, the engine and the sessionmaker for each kind. Each
+of them names the database. With two of them, <code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code> raises
+<a class="reference internal" href="api/exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestlyConfigurationError</span></code></a>. You can pass a generator
+together with one of them. The views then use the generator, and the tests can
+build their sessions from the other one; see
+<a class="reference internal" href="testing.html#restly-session-fixture"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">restly_session</span></code></span></a>.</p>
 <p>For each request, a view gets a session from that source. An
 <a class="reference internal" href="api/views.html#fastapi_restly.views.AsyncRestView" title="fastapi_restly.views.AsyncRestView"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncRestView</span></code></a> receives it
 through <a class="reference internal" href="api/db.html#fastapi_restly.db.AsyncSessionDep" title="fastapi_restly.db.AsyncSessionDep"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.AsyncSessionDep</span></code></a>, and
@@ -645,9 +652,13 @@ to <code class="docutils literal notranslate"><span class="pre">fr.configure()</
 setup, such as scoped sessions, routing to a database per tenant, or
 instrumentation. The generator builds a session, yields it, and cleans it up.
 It must not commit: the view commits its write actions.</p>
-<p>For async views, pass an async generator:</p>
+<p>For async views, write an async generator. Give it an <code class="docutils literal notranslate"><span class="pre">Annotated</span></code> alias, as
+FastAPI’s own docs do. Use that alias in your routes, and pass it to
+<code class="docutils literal notranslate"><span class="pre">fr.configure()</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncIterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">Depends</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.ext.asyncio</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncSession</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">fastapi_restly</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">fr</span>
@@ -658,13 +669,17 @@ It must not commit: the view commits its write actions.</p>
         <span class="k">yield</span> <span class="n">session</span>
 
 
+<span class="n">SessionDep</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">AsyncSession</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">my_get_db</span><span class="p">)]</span>
+
 <span class="c1"># Before you register views or routes.</span>
-<span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">async_session_generator</span><span class="o">=</span><span class="n">my_get_db</span><span class="p">)</span>
+<span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">async_session_generator</span><span class="o">=</span><span class="n">SessionDep</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>For sync views, pass a sync generator:</p>
+<p>For sync views, write a sync generator:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">Depends</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.orm</span><span class="w"> </span><span class="kn">import</span> <span class="n">Session</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">fastapi_restly</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">fr</span>
@@ -675,10 +690,15 @@ It must not commit: the view commits its write actions.</p>
         <span class="k">yield</span> <span class="n">session</span>
 
 
+<span class="n">SessionDep</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Session</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">my_get_db</span><span class="p">)]</span>
+
 <span class="c1"># Before you register views or routes.</span>
-<span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">session_generator</span><span class="o">=</span><span class="n">my_get_db</span><span class="p">)</span>
+<span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">session_generator</span><span class="o">=</span><span class="n">SessionDep</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>If your code has no alias, pass the generator itself, as in
+<code class="docutils literal notranslate"><span class="pre">session_generator=my_get_db</span></code>. That is the same as an alias with
+<code class="docutils literal notranslate"><span class="pre">Depends(my_get_db)</span></code>.</p>
 <p>Many <code class="docutils literal notranslate"><span class="pre">get_db</span></code> generators commit after the <code class="docutils literal notranslate"><span class="pre">yield</span></code>. Such a commit saves
 changes that should be rolled back: changes that no write action committed,
 such as those of a route that forgot to commit. Restly’s warning says that
@@ -692,11 +712,10 @@ but its writes are lost, and nothing warns you. Restly’s warning about
 changes that were not committed comes only from views, and from routes that
 get their session through <code class="docutils literal notranslate"><span class="pre">fr.AsyncSessionDep</span></code> or <code class="docutils literal notranslate"><span class="pre">fr.SessionDep</span></code>.</p>
 </div>
-<p>Give your sessions the same options as Restly’s own factories:
-<code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>, and for async sessions also <code class="docutils literal notranslate"><span class="pre">autoflush=False</span></code>. An
-async view needs <code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>. Without it, its <code class="docutils literal notranslate"><span class="pre">POST</span></code> and <code class="docutils literal notranslate"><span class="pre">PATCH</span></code>
-routes fail with <code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>. Restly warns once for each view that
-writes through such a session;
+<p>Give your sessions the same option as Restly’s own factories:
+<code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>. An async view needs it. Without it, its <code class="docutils literal notranslate"><span class="pre">POST</span></code> and
+<code class="docutils literal notranslate"><span class="pre">PATCH</span></code> routes fail with <code class="docutils literal notranslate"><span class="pre">MissingGreenlet</span></code>. Restly warns once for each view
+that writes through such a session;
 <a class="reference internal" href="#session-factory-defaults">Session factory defaults</a> explains why.</p>
 <p>To use the generator outside a request, with
 <a class="reference internal" href="#session-off-request"><code class="docutils literal notranslate"><span class="pre">fr.open_session()</span></code></a>, it must take no arguments. In
@@ -709,6 +728,28 @@ tests, Restly’s fixtures can replace the generator;
 FastAPI fixes the dependencies of a route when you register it. For this
 reason, a call that sets or replaces the generator after that raises
 <a class="reference internal" href="api/exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestlyConfigurationError</span></code></a>.</p>
+<p id="session-generator-scope">FastAPI has a <code class="docutils literal notranslate"><span class="pre">scope</span></code> argument for a dependency, which decides when its
+cleanup runs. (It has nothing to do with <a class="reference internal" href="scopes.html#view-scope"><span class="std std-ref">the scope of a view</span></a>.)
+FastAPI shares a session only between dependencies with the same <code class="docutils literal notranslate"><span class="pre">scope</span></code>. An
+alias with <code class="docutils literal notranslate"><span class="pre">Depends(my_get_db,</span> <span class="pre">scope=&quot;function&quot;)</span></code> tells Restly which one you
+use. If you have no alias, pass the <code class="docutils literal notranslate"><span class="pre">Depends(...)</span></code> itself:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fr</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">async_session_generator</span><span class="o">=</span><span class="n">Depends</span><span class="p">(</span><span class="n">my_get_db</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"function"</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>When one of your dependencies uses another <code class="docutils literal notranslate"><span class="pre">scope</span></code> than Restly, the request
+gets two sessions. A commit on one does not save what the other changed. So a
+route that uses Restly’s session then raises
+<a class="reference internal" href="api/exc.html#fastapi_restly.exc.RestlyConfigurationError" title="fastapi_restly.exc.RestlyConfigurationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestlyConfigurationError</span></code></a>
+at its first request. The error names the dependency and says what to change.
+Use one <code class="docutils literal notranslate"><span class="pre">scope</span></code> everywhere in your application.</p>
+<p>Routes with <code class="docutils literal notranslate"><span class="pre">Security(...,</span> <span class="pre">scopes=[...])</span></code> can get two sessions too, and then
+Restly raises the same error. FastAPI opens a session for each set of scopes
+when the generator depends on a security scheme, such as
+<code class="docutils literal notranslate"><span class="pre">OAuth2PasswordBearer</span></code>. This is also so when another dependency is in between,
+such as a <code class="docutils literal notranslate"><span class="pre">current_user</span></code>. So when your generator needs the token, for example to
+find the tenant, let it read the token from the
+<a class="reference external" href="https://fastapi.tiangolo.com/reference/request/#fastapi.Request" title="(in FastAPI v0.0.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Request</span></code></a> and check it there. FastAPI before 0.123
+opens those sessions for every generator, so upgrade it.</p>
 </div>
 </section>
 <section id="share-request-session">
@@ -734,11 +775,17 @@ session within a request. Use <code class="docutils literal notranslate"><span c
 that were not committed, as they do on a view.</p>
 <p>When you configure your own generator, your existing <code class="docutils literal notranslate"><span class="pre">Depends(my_get_db)</span></code>
 gives the same session as the view’s <code class="docutils literal notranslate"><span class="pre">self.session</span></code>. FastAPI runs the
-generator once per request, and cleans it up once. FastAPI’s own caching rules
-still apply: a dependency with <code class="docutils literal notranslate"><span class="pre">use_cache=False</span></code> gets its own session. For the
+generator once per request, and cleans it up once.
+<a class="reference internal" href="#session-generator-scope">The FastAPI scope</a> must be the same. For the
 same reason, an override of <code class="docutils literal notranslate"><span class="pre">my_get_db</span></code> in <code class="docutils literal notranslate"><span class="pre">app.dependency_overrides</span></code> also
 gives the views their session, so a test setup that overrides it keeps
 working.</p>
+<p>When a dependency needs a session of its own, for example to save a log entry
+also when the request fails, open one in the dependency with
+<a class="reference internal" href="#session-off-request"><code class="docutils literal notranslate"><span class="pre">fr.open_async_session()</span></code> or <code class="docutils literal notranslate"><span class="pre">fr.open_session()</span></code></a>, and
+commit it there. If your generator takes arguments, these helpers cannot call
+it. Then open the session from your own sessionmaker. Do not use <code class="docutils literal notranslate"><span class="pre">use_cache=False</span></code> for this. FastAPI can then still
+give the session of that dependency to the view, and the view commits it.</p>
 </div>
 </section>
 <section id="session-dependency-one-view">
@@ -758,7 +805,6 @@ override the view’s <code class="docutils literal notranslate"><span class="pr
 <span class="n">reporting_engine</span> <span class="o">=</span> <span class="n">create_async_engine</span><span class="p">(</span><span class="s2">"postgresql+asyncpg://user:pass@reports/db"</span><span class="p">)</span>
 <span class="n">ReportingSession</span> <span class="o">=</span> <span class="n">async_sessionmaker</span><span class="p">(</span>
     <span class="n">bind</span><span class="o">=</span><span class="n">reporting_engine</span><span class="p">,</span>
-    <span class="n">autoflush</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">expire_on_commit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -988,28 +1034,11 @@ keeps the time zone of its PostgreSQL sessions. To put them in UTC, pass
 <section id="session-factory-defaults">
 <span id="id2"></span><h3>Session factory defaults<a class="headerlink" href="#session-factory-defaults" title="Link to this heading">#</a></h3>
 <p>When <a class="reference internal" href="api/db.html#fastapi_restly.db.configure" title="fastapi_restly.db.configure"><code class="xref py py-func docutils literal notranslate"><span class="pre">fr.configure()</span></code></a> builds the session
-factory from a URL or an engine, it sets these SQLAlchemy session options:</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Factory</p></th>
-<th class="head"><p>Autoflush</p></th>
-<th class="head"><p>Expire on commit</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Async <code class="docutils literal notranslate"><span class="pre">async_sessionmaker</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p>Sync <code class="docutils literal notranslate"><span class="pre">sessionmaker</span></code></p></td>
-<td><p>SQLAlchemy default (<code class="docutils literal notranslate"><span class="pre">True</span></code>)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Both factories use <code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>, so ORM objects can still be read
-after a route commits. Restly’s write handlers commit inside the request.
+factory from a URL or an engine, it sets one SQLAlchemy session option,
+<code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>. The other options keep SQLAlchemy’s defaults. This
+is the same for the async and the sync factory.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">expire_on_commit=False</span></code>, ORM objects can still be read after a route
+commits. Restly’s write handlers commit inside the request.
 After the commit, Restly builds the response from the committed object, and an
 <code class="docutils literal notranslate"><span class="pre">after_action_commit</span></code> hook may read it too. With <code class="docutils literal notranslate"><span class="pre">expire_on_commit=True</span></code>, the
 commit expires those attributes, so each read loads them from the database
@@ -1020,12 +1049,15 @@ now needs the database. And in both, <code class="docutils literal notranslate">
 is empty, because it reads only the loaded attributes. So Restly warns with
 <a class="reference internal" href="api/exc.html#fastapi_restly.exc.RestlyExpireOnCommitWarning" title="fastapi_restly.exc.RestlyExpireOnCommitWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">RestlyExpireOnCommitWarning</span></code></a>
 once for each view that writes through a session that expires on commit.</p>
-<p>The autoflush option is different for async and sync sessions. Async sessions
-turn autoflush off, because autoflush can make a read send a write to the
-database, and async code must do database work only at an explicit <code class="docutils literal notranslate"><span class="pre">await</span></code>.
-Restly’s async CRUD helpers flush when the writes must reach the database.
-Sync sessions keep SQLAlchemy’s default, so queries see changes that are still
-pending in the session.</p>
+<p>SQLAlchemy’s default for <code class="docutils literal notranslate"><span class="pre">autoflush</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code>: a query first writes the
+changes that are still pending in the session. So a query in a route of your
+own, or in <code class="docutils literal notranslate"><span class="pre">before_action_commit</span></code>, sees the rows that you added before it.
+Restly turns this off while a business method or a <code class="docutils literal notranslate"><span class="pre">write_action</span></code> block runs;
+see <a class="reference internal" href="crud_create.html#no-id-in-create"><span class="std std-ref">The new object has no id in <code class="docutils literal notranslate"><span class="pre">create</span></code></span></a>.</p>
+<p>A query in your own code can write an object that is not complete yet, and
+then fail. Put
+<a class="reference external" href="https://docs.sqlalchemy.org/en/20/orm/session_api.html#sqlalchemy.orm.Session.no_autoflush" title="(in SQLAlchemy v2.0)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">session.no_autoflush</span></code></a> around it,
+or add the object after the query.</p>
 </section>
 <section id="the-session-dependency">
 <h3>The session dependency<a class="headerlink" href="#the-session-dependency" title="Link to this heading">#</a></h3>

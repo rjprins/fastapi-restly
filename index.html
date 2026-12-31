@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>FastAPI-Restly &#8212; FastAPI-Restly 0.15.0 documentation</title>
+    <title>FastAPI-Restly &#8212; FastAPI-Restly 0.16.0 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ef97403f"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -66,7 +66,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15" />
+  <meta name="docsearch:version" content="0.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -462,7 +462,7 @@ method; the rest stays the same.</p>
 FastAPI app that you already have, and you add it one resource at a time;
 see <a class="reference internal" href="existing_projects.html#add-to-existing-app"><span class="std std-ref">Use Restly in an existing project</span></a>.</p>
 <blockquote>
-<div><p><strong>Status:</strong> <code class="docutils literal notranslate"><span class="pre">0.15.0</span></code>, a beta. Restly ran in production at
+<div><p><strong>Status:</strong> <code class="docutils literal notranslate"><span class="pre">0.16.0</span></code>, a beta. Restly ran in production at
 <a class="reference internal" href="about.html"><span class="std std-doc">two companies</span></a> before it became public. Until 1.0, a minor release
 can have breaking changes, and the <a class="reference internal" href="changelog.html"><span class="std std-doc">changelog</span></a> says what to
 change in your code. Subscribe to the <a class="reference internal" href="#newsletter-signup">newsletter</a> to
@@ -638,8 +638,8 @@ caller may do with a row that they can see, and a refusal is a 403. See
 goes out, and <a class="reference internal" href="api/schemas.html#fastapi_restly.schemas.WriteOnly" title="fastapi_restly.schemas.WriteOnly"><code class="xref py py-data docutils literal notranslate"><span class="pre">fr.WriteOnly</span></code></a> marks a
 field that only comes in. Restly builds the response, create and update
 schemas from it, with names that OpenAPI and generated clients show.
-Here the <code class="docutils literal notranslate"><span class="pre">User</span></code> model also has <code class="docutils literal notranslate"><span class="pre">password</span></code>, <code class="docutils literal notranslate"><span class="pre">team_id</span></code> and <code class="docutils literal notranslate"><span class="pre">created_at</span></code>
-columns:</p>
+Here the <code class="docutils literal notranslate"><span class="pre">User</span></code> model also has the columns <code class="docutils literal notranslate"><span class="pre">team_id</span></code> and <code class="docutils literal notranslate"><span class="pre">created_at</span></code>, and a
+property <code class="docutils literal notranslate"><span class="pre">password</span></code> that <a class="reference internal" href="models.html#password-hash-example"><span class="std std-ref">stores a hash</span></a>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">UserSchema</span><span class="p">(</span><span class="n">fr</span><span class="o">.</span><span class="n">IDSchema</span><span class="p">):</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">email</span><span class="p">:</span> <span class="nb">str</span>
