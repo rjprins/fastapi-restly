@@ -775,6 +775,22 @@ class ReportView(V2Base):
     schema = fr.schemas.ALL_COLUMNS
 ```
 
+The prefix can also be on the `APIRouter`. The view then needs no `prefix`, and
+its list is at the path of the router:
+
+```python
+router = APIRouter(prefix="/contacts")
+
+
+@fr.include_view(router)
+class ContactView(fr.AsyncRestView):  # GET /contacts, GET /contacts/{id}, ...
+    model = Contact
+    schema = ContactSchema
+```
+
+A router can have one such view. A CRUD view directly on the app needs a prefix,
+because a list needs a path.
+
 A prefix can also contain a path parameter, such as `/projects/{project_id}`.
 [Nest a resource under its parent](#nested-resources) builds child resources
 in this way.

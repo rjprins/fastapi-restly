@@ -114,6 +114,11 @@ when you miss it.
     `fr.query.apply_list_params()`. A filter that you declare as a field still
     works. To keep such a sort key, use another class for the second step; see
     [the list keys of related rows](https://www.fastapi-restly.org/filtering.html#relation-filtering).
+14. Silent: OpenAPI shows a `404` on each route of a view when the prefix of its
+    `APIRouter` has a path parameter, such as `/projects/{project_id}`, as it
+    already did for a parameter in the prefix of the view. When your app
+    documents an error model for `404`, set `responses = {404: None}` on the view
+    to keep that model.
 
 ### Security
 
@@ -136,6 +141,9 @@ when you miss it.
 - `fr.CustomWrite[T]` marks a field that your own `create` or `update`
   writes, such as tags that a client sends by name. Restly checks the value
   and does not copy it onto the model.
+- A view without a `prefix` can put its list at the path of its router, as in
+  `APIRouter(prefix="/contacts")`. Before, `fr.include_view` failed with
+  "Prefix and path cannot be both empty".
 - The docs show a shorter way to declare a field that only a create sets, such
   as a password: a subclass of the main schema, given to
   `fr.schemas.derive_create_schema()`. The update schema keeps the checks of

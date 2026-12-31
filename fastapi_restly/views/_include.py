@@ -32,6 +32,7 @@ import pydantic
 from fastapi import Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.datastructures import Default
+from fastapi.routing import APIRoute
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm.state import InstanceState
 from typing_extensions import TypeVar, is_typeddict
@@ -189,18 +190,71 @@ def _init_view_cls_and_add_to_router(
             )
         return
     _prepare_view_class(view_cls)
-    api_router = _init_api_router(
-        view_cls, tagged=bool(holder.tags), parent_responses=holder.responses
-    )
+    api_router, calls = _init_api_router(view_cls, holder)
     # Only an app builds a spec. fr.configure(app) covers views on an APIRouter.
     if isinstance(parent_router, fastapi.FastAPI):
         _ensure_patched(parent_router)
-    parent_router.include_router(api_router)
+    has_own_path = not api_router.prefix and any(not path for path, *_ in calls)
+    if has_own_path and not isinstance(parent_router, fastapi.FastAPI):
+        _add_routes_at_own_path(parent_router, view_cls, api_router, calls)
+    else:
+        parent_router.include_router(api_router)
     # Record only after the mount succeeded: a failed registration must not be
     # marked as mounted, or the next call would silently no-op a view whose
     # routes never made it onto the parent.
     mounted.add(view_cls)
     setattr(holder, "_fr_mounted_views", mounted)
+
+
+def _add_routes_at_own_path(
+    parent_router: fastapi.APIRouter,
+    view_cls: type[View],
+    api_router: fastapi.APIRouter,
+    calls: "list[_RouteCall]",
+) -> None:
+    """Add the routes of a view without a prefix to ``parent_router`` itself.
+
+    The list of such a view is at the path of the router, as with
+    ``@router.get("")``. ``include_router`` refuses a route without a path,
+    also when ``parent_router`` has a prefix, or gets one later. Everything else
+    is as ``include_router`` does it: the tags and dependencies of the view come
+    after the ones of the router, and the route class is the one of the view. The
+    tag that Restly makes comes from the prefix of the router.
+
+    :raises RestlyConfigurationError: ``parent_router`` has a list or a create at
+        its own path already. Then this view probably misses its prefix.
+    """
+    tags = _get_router_tags(view_cls, parent_router.prefix, bool(parent_router.tags))
+    taken = {
+        method
+        for route in parent_router.routes
+        if isinstance(route, APIRoute) and route.path == parent_router.prefix
+        for method in route.methods
+    }
+    own_methods = {
+        method.upper()
+        for path, _, route_kwargs in calls
+        if not path
+        for method in route_kwargs.get("methods") or ("GET",)
+    }
+    if clash := sorted(taken & own_methods):
+        raise RestlyConfigurationError(
+            f"{view_cls.__name__} has no prefix, so its {clash[0]} route is at the "
+            f"path of the router itself, and the router already has a {clash[0]} "
+            f"route there. Set a prefix on {view_cls.__name__}."
+        )
+    for path, endpoint, route_kwargs in calls:
+        own = {
+            "tags": [*tags, *(route_kwargs.get("tags") or ())],
+            "dependencies": [
+                *api_router.dependencies,
+                *(route_kwargs.get("dependencies") or ()),
+            ],
+            "route_class_override": (
+                route_kwargs.get("route_class_override") or api_router.route_class
+            ),
+        }
+        _add_api_route(parent_router, (path, endpoint, {**route_kwargs, **own}))
 
 
 def _reject_buried_markers_in_view_schemas(view_cls: type[View]) -> None:
@@ -953,14 +1007,15 @@ def _reject_markers_in_fields(where: str, annotations: Iterable[Any]) -> None:
             )
 
 
+#: The arguments of ``APIRouter.add_api_route()`` for one route.
+_RouteCall = tuple[str, Callable, dict[str, Any]]
+
+
 def _init_api_router(
-    view_cls: type[View],
-    tagged: bool = False,
-    parent_responses: Mapping[Any, Any] | None = None,
-) -> fastapi.APIRouter:
-    """The router of the view. ``tagged`` is true when the router that the
-    view goes on has tags of its own, and ``parent_responses`` are the
-    responses that it documents."""
+    view_cls: type[View], parent_router: fastapi.APIRouter
+) -> tuple[fastapi.APIRouter, list[_RouteCall]]:
+    """The router of the view, and the calls that added its routes.
+    ``parent_router`` is the router that the view goes on."""
     # Also for a plain View, which _check_renamed_names does not see.
     _check_removed_settings(view_cls)
     # Each level of the class hierarchy adds to these, base first: a subclass
@@ -986,10 +1041,11 @@ def _init_api_router(
     _reject_markers_in_fields(
         f"The responses of {view_cls.__name__}", _models_in(responses)
     )
-    tags = _get_router_tags(view_cls, prefix, tagged)
+    tags = _get_router_tags(view_cls, prefix, bool(parent_router.tags))
     # The responses go on each route: a router would add a response back that
     # a route removes.
     api_router = fastapi.APIRouter(prefix=prefix, tags=tags, dependencies=dependencies)
+    calls: list[_RouteCall] = []
 
     # Find all endpoint functions in this class and add them to the router
     list_parameters: Callable[[], list[dict[str, Any]]] | None = None
@@ -1033,8 +1089,15 @@ def _init_api_router(
         own: dict[int | str, dict[str, Any]] = {}
         if is_rest_view:
             own = _without_documented(
-                _own_responses(view_cls, name, prefix, path, endpoint, route_kwargs),
-                (*(parent_responses or ()), *responses, *route_responses),
+                _own_responses(
+                    view_cls,
+                    name,
+                    parent_router.prefix + prefix,
+                    path,
+                    endpoint,
+                    route_kwargs,
+                ),
+                (*parent_router.responses, *responses, *route_responses),
             )
         route_kwargs["responses"] = _merged_responses(own, responses, route_responses)
         if is_rest_view:
@@ -1053,7 +1116,9 @@ def _init_api_router(
             route_kwargs["openapi_extra"] = _ListRouteExtra(
                 route_kwargs.get("openapi_extra") or {}, list_parameters
             )
-        _add_api_route(api_router, view_cls, path, endpoint, route_kwargs)
+        for call in _route_calls(view_cls, path, endpoint, route_kwargs):
+            _add_api_route(api_router, call)
+            calls.append(call)
         if is_rest_view:
             _reject_unread_path_parameter(
                 view_cls, name, path, endpoint, api_router.routes[-1]
@@ -1071,7 +1136,7 @@ def _init_api_router(
     if is_rest_view:
         _reject_routes_that_clash(view_cls, api_router)
 
-    return api_router
+    return api_router, calls
 
 
 #: The methods of a route that writes.
@@ -1193,19 +1258,19 @@ def _derive_tag_from_prefix(prefix: str) -> str | None:
     return segments[-1].replace("-", " ").replace("_", " ").title()
 
 
-def _add_api_route(
-    api_router: fastapi.APIRouter,
-    view_cls: type[View],
-    path: str,
-    endpoint: Callable,
-    route_kwargs: dict[str, Any],
-) -> None:
+def _route_calls(
+    view_cls: type[View], path: str, endpoint: Callable, route_kwargs: dict[str, Any]
+) -> list[_RouteCall]:
+    """The routes of one endpoint: two for the list and the create of a CRUD
+    view, with and without a slash at the end."""
     if _should_add_collection_route_alias(view_cls, path):
-        api_router.add_api_route("", endpoint, **route_kwargs)
         hidden_alias_kwargs = {**route_kwargs, "include_in_schema": False}
-        api_router.add_api_route("/", endpoint, **hidden_alias_kwargs)
-        return
+        return [("", endpoint, route_kwargs), ("/", endpoint, hidden_alias_kwargs)]
+    return [(path, endpoint, route_kwargs)]
 
+
+def _add_api_route(api_router: fastapi.APIRouter, call: _RouteCall) -> None:
+    path, endpoint, route_kwargs = call
     api_router.add_api_route(path, endpoint, **route_kwargs)
 
 
