@@ -420,9 +420,9 @@ name. So `POST` and `PATCH` both call the setter, and the view needs no code.
 of every response. A script that sets `user.password` stores a hash too.
 
 With this schema, a caller who may update a user can set a new password
-without the old one. To ask for the old password, leave `password` out of an
-[update schema of your own](#explicit-write-schemas), and change it in a
-separate route. That route compares the old password with
+without the old one. To ask for the old password, leave `password` out of
+`UserSchema`, declare it in a [create schema of your own](#explicit-write-schemas),
+and change it in a separate route. That route compares the old password with
 `user.password_hash`, and then sets `user.password` to the new one, not to
 its hash.
 

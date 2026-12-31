@@ -42,7 +42,7 @@ Find the section for your goal:
 | A public API that differs from the table | [Write the schema](#write-or-generate) |
 | An input field that responses never show | [`WriteOnly`](#readonly-and-writeonly) |
 | A field that the server owns and clients cannot set | [`ReadOnly`](#readonly-and-writeonly) |
-| A field set on create and frozen afterwards | [Your own create and update schemas](#explicit-write-schemas) |
+| A field that only a create sets | [Your own create schema](#explicit-write-schemas) |
 | An input field that is not a column | [A property, or `CustomWrite`](#custom-write) |
 | A rule that a value must follow | [Validation](#validation) |
 | Times from clients in other time zones | [`UTCDatetime`](#utc-times) |
@@ -383,15 +383,10 @@ value is `null` or its default. Any other value is a 422. So give such a field
 (explicit-write-schemas)=
 ## Write the create and update schemas yourself
 
-A {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` or
-{attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` that
-you set on the view is the whole contract for its request. Restly writes every
-field that it declares, except the fields that the class itself marks
-`ReadOnly` or `CustomWrite`. The markers on the main schema only shape the
-bodies that Restly generates.
-
-So you can set a field on create and freeze it afterwards. Mark it `ReadOnly`
-on the main schema, and declare it in your own create schema:
+Some fields belong to a create only. A comment, for example, stays on the story
+that it was written for. Mark such a field `ReadOnly` on the main schema. Then
+declare it again in a subclass, and build the create schema from that subclass
+with {func}`derive_create_schema() <fastapi_restly.schemas.derive_create_schema>`:
 
 ```python
 class CommentSchema(fr.IDSchema):
@@ -399,8 +394,46 @@ class CommentSchema(fr.IDSchema):
     story_id: fr.ReadOnly[int]
 
 
+class CommentCreate(CommentSchema):
+    story_id: fr.MustExist[int, Story]
+
+
+class CommentView(fr.AsyncRestView):
+    prefix = "/comments"
+    model = Comment
+    schema = CommentSchema
+    create_schema = fr.schemas.derive_create_schema(CommentCreate, Comment)
+```
+
+`POST /comments` takes `body` and `story_id`. Restly builds the update schema
+from `CommentSchema`, so `PATCH` ignores `story_id`.
+
+A password is a field that only a create sets too, and no response may show it.
+Leave such a field out of the main schema, and declare it only in the subclass.
+Store a hash, never the password itself; see
+[Store a hash of a password](#password-hash-example).
+
+Do not use the subclass itself as `create_schema` or in a route. It still has
+the `ReadOnly` fields of the main schema, such as `id`. A client does not send
+them, so each `POST` would get a `422`. `derive_create_schema()` removes them. In
+a custom route, name the derived class with
+[`ViewCreate`](#name-the-view-schemas).
+
+Keep a field that the server stamps, such as a tenant id, out of every
+create or update schema that you write. Otherwise a client can set it.
+
+:::{admonition} Details
+:class: details
+
+The derived class keeps the name `CommentCreate`, so OpenAPI shows that name. A
+class with another name, such as `NewComment`, gives `NewCommentCreate`.
+
+You can also write the whole body yourself, as a class that is not a subclass
+of the main schema. Do this when a request has a very different shape:
+
+```python
 class CommentCreate(fr.BaseSchema):
-    body: str
+    text: fr.CustomWrite[str]
     story_id: fr.MustExist[int, Story]
 
 
@@ -409,13 +442,24 @@ class CommentView(fr.AsyncRestView):
     model = Comment
     schema = CommentSchema
     create_schema = CommentCreate
+
+    async def create(self, data: CommentCreate) -> Comment:
+        return Comment(body=data.text.strip(), story_id=data.story_id)
 ```
 
-`POST /comments` sets `story_id`. The generated update schema leaves it out, so
-`PATCH` ignores it.
+A {attr}`create_schema <fastapi_restly.views.BaseRestView.create_schema>` or
+{attr}`update_schema <fastapi_restly.views.BaseRestView.update_schema>` that
+you set on the view is the whole contract for its request. Restly writes every
+field that it declares, except the fields that the class itself marks
+`ReadOnly` or `CustomWrite`. The markers on the main schema only shape the
+bodies that Restly generates.
 
-Keep a field that the server stamps, such as a tenant id, out of every
-create or update schema that you write. Otherwise a client can set it.
+In an update schema of this kind, each field needs a default, or a client must
+send it in each `PATCH`. A field such as `name: str | None = None` accepts
+`null`, and the database can refuse that with a `409`. An update schema from
+{func}`derive_update_schema() <fastapi_restly.schemas.derive_update_schema>`
+answers `422` there.
+:::
 
 (validation)=
 ## Validate input
@@ -924,7 +968,10 @@ list response schema: its list route returns a plain JSON list.
 A view with `fr.schemas.ALL_COLUMNS` gets a generated schema. For a model
 named `User` it is `UserSchema`, so the names above stay the same. A schema
 with another name keeps its full name as the resource: `UserRead` gives
-`UserReadCreate`.
+`UserReadCreate`. One exception: a class with a name such as `UserCreate` that you
+give to `derive_create_schema()` keeps that name. The same holds for `Update` and
+`derive_update_schema()`. So do not give a main schema a name that ends with
+`Create` or `Update`: write `PriceUpdateSchema`, not `PriceUpdate`.
 :::
 
 (name-your-schemas)=
@@ -943,7 +990,8 @@ rules for the schemas that you write:
   `UserSchema`, or `AdminUserSchema` for an admin view of users. Two schemas
   named `UserSchema` in different modules clash.
 - Use the names `UserResponse`, `UserCreate` and `UserUpdate` only for a
-  view's response, create and update schemas, and set the class on the view:
+  view's response, create and update schemas. Set the class on the view, or
+  [build the view's schema from it](#explicit-write-schemas):
 
   ```python
   class TaskCreate(fr.BaseSchema):

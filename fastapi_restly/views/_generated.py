@@ -17,14 +17,12 @@ import pydantic
 from ..exc import RestlyConfigurationError
 from ..query._impl import _KEY_SETTINGS, _RECORDS, _derive_list_params, _record_of
 from ..query._paged import _completed_list_params, _takes_page_fields
-from ..schemas import (
-    derive_create_schema,
-    derive_list_response_schema,
-    derive_response_schema,
-    derive_schema,
-    derive_update_schema,
+from ..schemas import derive_list_response_schema, derive_response_schema, derive_schema
+from ..schemas._base import (
+    _derive_view_create_schema,
+    _derive_view_update_schema,
+    is_readonly_field,
 )
-from ..schemas._base import is_readonly_field
 from ._guards import _owner
 from ._list_params import _LIST_SETTING_DEFAULTS, _list_setting, _own_filters
 from ._schema_types import SchemaType
@@ -300,9 +298,9 @@ _DEFAULT_SETTINGS = {
         )
     ),
     "create_schema": SchemaType(
-        lambda view: derive_create_schema(view.schema, view.model)
+        lambda view: _derive_view_create_schema(view.schema, view.model)
     ),
     "update_schema": SchemaType(
-        lambda view: derive_update_schema(view.schema, view.model)
+        lambda view: _derive_view_update_schema(view.schema, view.model)
     ),
 }

@@ -113,6 +113,75 @@ def test_a_final_response_is_dropped_from_the_resource_name():
     }
 
 
+def test_a_class_with_the_role_in_its_name_keeps_the_name(client):
+    """A create schema from ``UserCreate`` was ``UserCreateCreate``. The way to
+    declare a field that only a create sets needs such a class."""
+
+    class User(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+        password: Mapped[str]
+
+    class UserSchema(fr.IDSchema):
+        name: str
+
+    class UserCreate(UserSchema):
+        password: str
+
+    @fr.include_view(client.app)
+    class UserView(fr.AsyncRestView):
+        prefix = "/users"
+        model = User
+        schema = UserSchema
+        create_schema = fr.schemas.derive_create_schema(UserCreate, User)
+
+    assert _body_ref(client.app, "/users", "post") == "UserCreate"
+    schemas = client.app.openapi()["components"]["schemas"]
+    assert set(schemas["UserCreate"]["properties"]) == {"name", "password"}
+    assert set(schemas["UserUpdate"]["properties"]) == {"name"}
+    assert set(schemas["UserResponse"]["properties"]) == {"id", "name"}
+
+    create_tables()
+    user = client.post("/users", json={"name": "Anna", "password": "x"}).json()
+    client.patch(f"/users/{user['id']}", json={"name": "Eva", "password": "y"})
+    assert client.get(f"/users/{user['id']}").json() == {"id": 1, "name": "Eva"}
+
+
+@pytest.mark.parametrize("name", ["TodoListSchema", "PriceUpdate", "PriceCreate"])
+def test_a_main_schema_with_a_role_in_its_name_gives_each_class_a_name(name):
+    """A resource can be a list or an update. With the rule above on the classes
+    that a view generates, two of them had one name."""
+    model = type(f"{name}Row", (fr.IDMixin, SharedBase), {"__annotations__": {}})
+    schema = type(name, (fr.IDSchema,), {})
+    view = type(
+        "PriceView",
+        (fr.AsyncRestView,),
+        {"prefix": "/prices", "model": model, "schema": schema},
+    )
+    resource = name.removesuffix("Schema")
+    assert view.create_schema.__name__ == f"{resource}Create"
+    assert view.update_schema.__name__ == f"{resource}Update"
+    assert view.response_schema.__name__ == f"{resource}Response"
+    assert view.list_response_schema.__name__ == f"{resource}ListResponse"
+
+
+def test_derive_create_schema_gives_the_class_that_the_view_uses():
+    class Price(fr.IDMixin, SharedBase):
+        amount: Mapped[int]
+
+    class PriceSchema(fr.IDSchema):
+        amount: int
+
+    class PriceView(fr.AsyncRestView):
+        prefix = "/prices"
+        model = Price
+        schema = PriceSchema
+
+    create = fr.schemas.derive_create_schema(PriceSchema, Price)
+    update = fr.schemas.derive_update_schema(PriceSchema, Price)
+    assert create is PriceView.create_schema
+    assert update is PriceView.update_schema
+
+
 def test_the_response_class_is_built_without_write_only_fields_too():
     """The response schema is a subclass of the main schema, so a response
     is also an instance of the schema."""

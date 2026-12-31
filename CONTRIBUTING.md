@@ -221,6 +221,11 @@ them.
    - The list response schema and the list params schema take `<Resource>`
      from the response schema. If the response schema follows these rules,
      the result is the same `<Resource>`.
+   - A class that a user gives to `derive_create_schema()` or
+     `derive_update_schema()` keeps its name when the name already ends with
+     the role: `derive_create_schema(UserCreate, User)` gives `UserCreate`. A
+     view that generates its own schemas does not follow this rule. With a
+     main schema named `PriceUpdate`, two classes would have one name.
    - A view with `schema = fr.schemas.ALL_COLUMNS` gets a generated main
      schema, named like `UserSchema`.
 
@@ -272,8 +277,9 @@ and `update_schema`.
   from the resource name, so the response schema keeps the name
   `UserResponse`. The docs and examples teach these names.
 - Give a role name, such as `UserCreate`, only to a class that you set on
-  the view, as in `create_schema = UserCreate`. Then only one class has that
-  name. A class for another purpose gets a name that says what it is, such
+  the view, as in `create_schema = UserCreate`, or that you build that schema
+  from, with `derive_create_schema(UserCreate, User)`. Then only one class with
+  that name shows in OpenAPI. A class for another purpose gets a name that says what it is, such
   as `UserSummary`. OpenAPI has no modules, so each class name must be unique
   in the app.
 

@@ -13,7 +13,7 @@ from ..current import Current
 from ..views import AuthenticatedView, SoftDeleteMixin
 from .models import User
 from .roles import UserRole
-from .schemas import UserFullResponse, UserPublicResponse, UserSchema, UserUpdate
+from .schemas import UserCreate, UserFullResponse, UserPublicResponse, UserSchema
 
 
 class UpdateMeRequest(BaseModel):
@@ -46,9 +46,9 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
     user, password hashing, field-level permissions, /me routes, and
     change-password.
 
-    ``update_schema`` leaves ``password`` out of the PATCH body. Otherwise a
-    PATCH could set a password without the current-password check of
-    change-password, and without a hash.
+    Only ``create_schema`` has a ``password``. A PATCH that took one could set
+    it without the current-password check of change-password, and without a
+    hash.
 
     ``UserSchema`` marks ``salary`` write-only, so the CRUD routes never
     show it, and it is not a filter or a sort key. The one route that shows
@@ -58,7 +58,7 @@ class UserView(SoftDeleteMixin, AuthenticatedView[User]):
     prefix = "/users"
     model = User
     schema = UserSchema
-    update_schema = UserUpdate
+    create_schema = fr.schemas.derive_create_schema(UserCreate, User)
     # No scope declared: reads apply UserClauses.default_scope.
 
     class Action(fr.Action):

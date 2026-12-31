@@ -100,6 +100,13 @@ when you miss it.
     [Refuse a change to an old version](https://www.fastapi-restly.org/errors.html#version-conflict).
     When the constructor of the model requires the column, each create now fails
     with a `TypeError`. Declare the column as `mapped_column(init=False)`.
+12. Silent: a class that you give to `fr.schemas.derive_create_schema()` keeps
+    its name when the name already ends with `Create`. So `UserCreateCreate` in
+    OpenAPI is now `UserCreate`. The same holds for `Update` and
+    `derive_update_schema()`. A client that you generate from the spec gets
+    the new name. When a custom route takes the class that you wrote, OpenAPI now
+    has two classes with one name, and Restly warns. Name the schema of the view
+    there with `ViewCreate`.
 
 ### Security
 
@@ -122,6 +129,11 @@ when you miss it.
 - `fr.CustomWrite[T]` marks a field that your own `create` or `update`
   writes, such as tags that a client sends by name. Restly checks the value
   and does not copy it onto the model.
+- The docs show a shorter way to declare a field that only a create sets, such
+  as a password: a subclass of the main schema, given to
+  `fr.schemas.derive_create_schema()`. The update schema keeps the checks of
+  the main schema. See
+  [Write the create and update schemas yourself](https://www.fastapi-restly.org/schemas.html#explicit-write-schemas).
 
 ### Fixed
 

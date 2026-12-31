@@ -217,7 +217,9 @@ def _clash_message(
         lines.append(f"- {_describe(cls, roles.get(cls, {}))}")
     lines.append(
         "Give each class its own name. On a CRUD view, a class that you wrote "
-        "for a role goes on the view, for example as create_schema. Restly names "
+        "for a role goes on the view, for example as create_schema. When you "
+        "built that schema with derive_create_schema(), a custom route names it "
+        "as ViewCreate, not as the class that you built it from. Restly names "
         "the schemas it generates after the main schema (the view's schema "
         "setting), and the list response after the response schema. To change "
         "those names, rename that class, or give a view with "

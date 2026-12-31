@@ -23,9 +23,9 @@ class User(
 
     The ``password`` column stores the *hashed* digest, never plaintext.
     ``UserView.create`` (the bare business verb) hashes the incoming plaintext
-    from the ``password`` schema field before the row is persisted. The schema
-    marks ``password`` as ``WriteOnly``, so it never appears in responses.
-    After that, only the change-password action sets it; PATCH does not.
+    from the ``password`` schema field before the row is persisted. Only
+    ``UserCreate`` has that field, so it never appears in responses. After
+    that, only the change-password action sets it; PATCH does not.
     """
 
     email: orm.Mapped[str] = orm.mapped_column(unique=True)

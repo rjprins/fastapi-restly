@@ -10,11 +10,10 @@ from .roles import UserRole
 class UserSchema(fr.TimestampsSchemaMixin, fr.IDSchema):
     """Schema for User model.
 
-    ``password`` is plaintext in the request (write-only) and is never echoed
-    back. The view's ``create`` (the bare business verb) hashes it into the
-    ``User.password`` column before the row is persisted. The PATCH body,
-    ``UserUpdate``, leaves it out: a password changes only through the
-    change-password action.
+    It has no ``password``, so no response shows it and a PATCH that sends it
+    has it ignored. Only a create takes one, see ``UserCreate``. After that, a
+    password changes only through ``POST /users/{id}/change-password``, which
+    checks the current password first.
 
     ``salary`` is write-only too. The create and update bodies take it from
     HR and owners (``UserView.authorize``), but the CRUD routes and
@@ -29,7 +28,6 @@ class UserSchema(fr.TimestampsSchemaMixin, fr.IDSchema):
 
     email: str
     name: str
-    password: fr.WriteOnly[str] = ""
     role: UserRole = UserRole.MEMBER
     organization_id: fr.ReadOnly[int]
     # Sensitive: only HR and owners see it (UserView.get_user_with_field_permissions)
@@ -41,18 +39,15 @@ class UserSchema(fr.TimestampsSchemaMixin, fr.IDSchema):
     updated_by_id: fr.ReadOnly[int | None] = None
 
 
-class UserUpdate(BaseModel):
-    """The PATCH body for a user: every writable field except ``password``.
+class UserCreate(UserSchema):
+    """The fields of the main schema, and the password.
 
-    A password changes only through ``POST /users/{id}/change-password``,
-    which checks the current password first. A PATCH that sends
-    ``password`` has it ignored, like any field this class does not declare.
+    The password is plain text in the request. The view's ``create`` (the bare
+    business verb) hashes it into the ``User.password`` column before the row
+    is persisted.
     """
 
-    email: str | None = None
-    name: str | None = None
-    role: UserRole | None = None
-    salary: fr.WriteOnly[int | None] = None
+    password: str = ""
 
 
 class UserPublicResponse(BaseModel):

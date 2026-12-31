@@ -386,6 +386,20 @@ def _schema_role_name(model_cls: type[pydantic.BaseModel], role: str) -> str:
     return f"{_schema_resource_name(model_cls)}{role}"
 
 
+def _own_role_name(model_cls: type[pydantic.BaseModel], role: str) -> str:
+    """The name of a class that the user builds with ``derive_create_schema()`` or
+    ``derive_update_schema()``. A class that has the role in its name already keeps
+    its name: the create schema of ``UserCreate`` is ``UserCreate``.
+
+    Not for the classes that a view generates by itself. The main schema of a
+    view can end with such a word too, as in ``PriceUpdate`` for the updates of
+    a price, and then two classes would have one name.
+    """
+    if model_cls.__name__.endswith(role):
+        return model_cls.__name__
+    return _schema_role_name(model_cls, role)
+
+
 def _own_annotations(cls: type) -> dict[str, Any]:
     """Return the annotations ``cls`` itself declares, without failing on them.
 
@@ -1896,13 +1910,16 @@ def values_to_write(schema_obj: pydantic.BaseModel) -> dict[str, Any]:
 
 
 def create_model_without_read_only_fields(
-    model_cls: type[pydantic.BaseModel], *, omit: Iterable[str] = ()
+    model_cls: type[pydantic.BaseModel],
+    *,
+    omit: Iterable[str] = (),
+    name: str | None = None,
 ) -> type[pydantic.BaseModel]:
     """
     Create a subclass of the given pydantic model class with a new name.
     Read-only fields are removed, and so are the fields named in ``omit``.
     """
-    new_model_name = _schema_role_name(model_cls, "Create")
+    new_model_name = name or _schema_role_name(model_cls, "Create")
     new_doc = (model_cls.__doc__ or "") + "\nRead-only fields have been removed."
 
     # Create a subclass that mixes in OmitReadOnlyMixin
@@ -2360,22 +2377,43 @@ def derive_create_schema(schema: type[_SchemaT], model: type[Any]) -> type[_Sche
 
         UserCreate = fr.schemas.derive_create_schema(UserSchema, User)
 
-    :param schema: The main schema.
+    ``schema`` can be a subclass of the main schema with the fields that only a
+    create sets. When its name ends with ``Create``, the new class gets the same
+    name::
+
+        class UserCreate(UserSchema):
+            password: str
+
+
+        class UserView(fr.AsyncRestView):
+            schema = UserSchema
+            create_schema = fr.schemas.derive_create_schema(UserCreate, User)
+
+    :param schema: The main schema, or a subclass of it to start from.
     :param model: The view's model. The class also leaves out a primary key that
         the server generates, as a view does.
     :returns: The create schema.
     :raises RestlyConfigurationError: ``schema`` is a SQLModel table class.
     """
     _reject_table_class(schema, "The schema of derive_create_schema")
-    return cast(type[_SchemaT], _derive_create_schema(schema, model))
+    name = _own_role_name(schema, "Create")
+    return cast(type[_SchemaT], _derive_create_schema(schema, model, name))
+
+
+def _derive_view_create_schema(
+    schema: type[pydantic.BaseModel], model: type[Any]
+) -> type[pydantic.BaseModel]:
+    """The create schema of a view that sets none."""
+    _reject_table_class(schema, "The schema of derive_create_schema")
+    return _derive_create_schema(schema, model, _schema_role_name(schema, "Create"))
 
 
 @functools.cache
 def _derive_create_schema(
-    schema: type[pydantic.BaseModel], model: type[Any]
+    schema: type[pydantic.BaseModel], model: type[Any], name: str
 ) -> type[pydantic.BaseModel]:
     return create_model_without_read_only_fields(
-        schema, omit=_generated_primary_key_fields(model)
+        schema, omit=_generated_primary_key_fields(model), name=name
     )
 
 
@@ -2408,15 +2446,24 @@ def derive_update_schema(schema: type[_SchemaT], model: type[Any]) -> type[_Sche
     :raises RestlyConfigurationError: ``schema`` is a SQLModel table class.
     """
     _reject_table_class(schema, "The schema of derive_update_schema")
-    return cast(type[_SchemaT], _derive_update_schema(schema, model))
+    name = _own_role_name(schema, "Update")
+    return cast(type[_SchemaT], _derive_update_schema(schema, model, name))
+
+
+def _derive_view_update_schema(
+    schema: type[pydantic.BaseModel], model: type[Any]
+) -> type[pydantic.BaseModel]:
+    """The update schema of a view that sets none."""
+    _reject_table_class(schema, "The schema of derive_update_schema")
+    return _derive_update_schema(schema, model, _schema_role_name(schema, "Update"))
 
 
 @functools.cache
 def _derive_update_schema(
-    schema: type[pydantic.BaseModel], model: type[Any]
+    schema: type[pydantic.BaseModel], model: type[Any], name: str
 ) -> type[pydantic.BaseModel]:
     return create_model_with_optional_fields(
-        schema, omit=_generated_primary_key_fields(model)
+        schema, omit=_generated_primary_key_fields(model), name=name
     )
 
 
@@ -2521,7 +2568,10 @@ def rebase_with_model_config(
 
 
 def create_model_with_optional_fields(
-    model_cls: type[pydantic.BaseModel], *, omit: Iterable[str] = ()
+    model_cls: type[pydantic.BaseModel],
+    *,
+    omit: Iterable[str] = (),
+    name: str | None = None,
 ) -> type[pydantic.BaseModel]:
     """
     Create a subclass of the given pydantic model class with a new name.
@@ -2530,7 +2580,7 @@ def create_model_with_optional_fields(
     Each field keeps its type, so ``null`` is valid only where the type
     allows it; see :class:`PatchMixin`.
     """
-    new_model_name = _schema_role_name(model_cls, "Update")
+    new_model_name = name or _schema_role_name(model_cls, "Update")
     new_doc = (
         model_cls.__doc__ or ""
     ) + "\nRead-only fields have been removed and all fields are optional."
