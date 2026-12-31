@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-To upgrade, work through these steps. A step marked "Silent" gives no error
-when you miss it.
+## [0.16.0] - 2026-12-31
+
+This release is stricter about what a client can write. It closes a security
+problem in schemas with `extra="allow"`; see Security below. A view refuses a
+field that the model cannot store. A write answers `409`, not `500`, when
+another request deleted the row first. `fr.configure()` takes the session
+dependency that your application already has. To upgrade, work through these
+steps. A step marked "Silent" gives no error when you miss it.
 
 1. Silent: an async session of Restly now has `autoflush` on, as a sync
    session has. This is SQLAlchemy's default. In a route of your own and in
@@ -128,9 +134,9 @@ when you miss it.
   that the client sent. When a field had an alias, such as `userRole`, a
   client could also send `user_role`. That value was written without the
   checks of the field, and your `authorize` did not see it. This also worked
-  in a document of a JSON column. Version 0.15.0 and older versions have this
-  problem. If you stay on one of them, remove `extra="allow"` from the schemas
-  of your views and of their JSON documents.
+  in a document of a JSON column. Versions 0.5.0 to 0.15.0 have this problem.
+  If you stay on one of them, remove `extra="allow"` from the schemas of your
+  views and of their JSON documents.
 
 ### Added
 
@@ -1599,7 +1605,8 @@ First public beta release.
 - Removed duplicate pytest fixture exports from `fastapi_restly.testing`;
   the pytest plugin path is `fastapi_restly.pytest_fixtures`.
 
-[Unreleased]: https://github.com/rjprins/fastapi-restly/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/rjprins/fastapi-restly/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/rjprins/fastapi-restly/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/rjprins/fastapi-restly/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/rjprins/fastapi-restly/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rjprins/fastapi-restly/compare/v0.12.0...v0.13.0
