@@ -31,13 +31,20 @@ class TaskSchema(fr.TimestampsSchemaMixin, fr.IDSchema):
     story_points: int | None = None
     acceptance_criteria: str | None = None
 
-    # Optimistic locking
-    version: int = 1
+    # Optimistic locking: SQLAlchemy counts it (app.tasks.models)
+    version: fr.ReadOnly[int]
 
     # Stamped server-side by the model mixins (app.models).
     deleted_at: fr.ReadOnly[fr.UTCDatetime | None] = None
     created_by_id: fr.ReadOnly[int | None] = None
     updated_by_id: fr.ReadOnly[int | None] = None
+
+
+class TaskUpdate(TaskSchema):
+    """The body of ``PATCH /tasks/{id}``. A client can send the version that it
+    has, and ``TaskView.update`` compares it."""
+
+    version: fr.CustomWrite[int]
 
 
 # The response schema that TaskView builds from TaskSchema. A route of

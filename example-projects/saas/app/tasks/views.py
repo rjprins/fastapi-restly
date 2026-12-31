@@ -13,7 +13,7 @@ from ..projects.models import Project
 from ..users.models import User
 from ..views import TrashView
 from .models import Task, TaskClauses, TaskPriority, TaskStatus, TaskType
-from .schemas import TaskSchema
+from .schemas import TaskSchema, TaskUpdate
 
 
 class TaskCreate(BaseModel):
@@ -35,7 +35,6 @@ class TaskCreate(BaseModel):
     steps_to_reproduce: str | None = None
     story_points: int | None = None
     acceptance_criteria: str | None = None
-    version: int = 1
 
 
 class BulkCreateRequest(BaseModel):
@@ -86,6 +85,7 @@ class TaskView(TrashView[Task]):
     model = Task
     schema = TaskSchema
     create_schema = TaskCreate
+    update_schema = fr.schemas.derive_update_schema(TaskUpdate, Task)
     scope = TaskClauses.visible
     trash_scope = TaskClauses.trashed
 
@@ -154,7 +154,7 @@ class TaskView(TrashView[Task]):
         return await super().create(data)
 
     async def update(self, obj: Task, data: BaseModel) -> Task:
-        """Optimistic locking, then apply the update.
+        """Compare the version of the client, then apply the update.
 
         A change of the story points or the project updates the projects'
         totals through the session event in ``app.tasks.models``.
@@ -182,12 +182,7 @@ class TaskView(TrashView[Task]):
                 }
             )
 
-        # Apply writable fields, then bump version server-side.
-        task = await super().update(task, data)
-        task.version = (
-            client_version if client_version is not None else task.version
-        ) + 1
-        return task
+        return await super().update(task, data)
 
     async def _transition_task(
         self, id: int, source_status: TaskStatus, target_status: TaskStatus, action: str
@@ -214,7 +209,6 @@ class TaskView(TrashView[Task]):
                     ),
                 )
             task.status = target_status
-            task.version += 1
         return task
 
     @fr.post("/import-csv", response_model=BulkResult)

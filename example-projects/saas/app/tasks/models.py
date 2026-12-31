@@ -101,8 +101,10 @@ class Task(AuditStamped, SoftDeletable, fr.TimestampsMixin, fr.IDMixin, Base):
     story_points: orm.Mapped[int | None] = orm.mapped_column(default=None)
     acceptance_criteria: orm.Mapped[str | None] = orm.mapped_column(default=None)
 
-    # Optimistic locking
-    version: orm.Mapped[int] = orm.mapped_column(default=1)
+    # Optimistic locking: SQLAlchemy counts the version, and refuses a write
+    # when another request changed the row first.
+    version: orm.Mapped[int] = orm.mapped_column(init=False)
+    __mapper_args__ = {"version_id_col": version}
 
     # Foreign keys
     project_id: orm.Mapped[int] = orm.mapped_column(ForeignKey("project.id"))
