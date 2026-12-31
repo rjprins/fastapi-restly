@@ -168,6 +168,8 @@ when you miss it.
 - `fr.configure()` took a URL and an engine together. The app used the engine,
   and `fr.testing.configure_tests(alembic_upgrade=...)` migrated the database
   of the URL. See step 9.
+- With FastAPI 0.129 or later, OpenAPI shows the `Content-Range` header, with the
+  total, on the list of a react-admin view.
 - A response with a nested schema failed with a `500` when that schema had a
   `WriteOnly` field and the related row could not give a valid value for it. An
   example is the author of an article, when a user has a `password_hash` and no

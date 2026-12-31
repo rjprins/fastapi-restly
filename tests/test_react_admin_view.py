@@ -18,10 +18,11 @@ import uuid
 from collections.abc import Iterator
 from typing import Annotated, Any
 
+import fastapi
 import pydantic
 import pytest
 import sqlalchemy
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
@@ -1296,6 +1297,160 @@ def test_react_admin_view_cannot_disable_pagination(client, unpaginated):
             model = Gadget
             schema = GadgetSchema
             pagination = unpaginated
+
+
+def _thing_model():
+    class Thing(fr.IDMixin, SharedBase):
+        name: Mapped[str]
+
+    return Thing
+
+
+def _thing_view(base=fr.AsyncReactAdminView, thing_model=None, **attrs):
+    class ThingSchema(fr.IDSchema):
+        name: str
+
+    model = thing_model or _thing_model()
+    attrs = {"prefix": "/things", "model": model, "schema": ThingSchema, **attrs}
+    if hasattr(base, "model"):
+        del attrs["prefix"]  # the base has it, and prefixes add up
+    return type("ThingView", (base,), attrs)
+
+
+def _list_headers(base=fr.AsyncReactAdminView, status="200", **attrs):
+    """The headers of the list response in OpenAPI."""
+    app = FastAPI()
+    fr.include_view(app, _thing_view(base, **attrs))
+    responses = app.openapi()["paths"]["/things"]["get"]["responses"]
+    assert [code for code in responses if code.startswith("2")] == [status]
+    assert responses[status]["content"]["application/json"]["schema"]["type"] == "array"
+    return responses[status].get("headers")
+
+
+#: Restly shows the header from this version on. An older one merges it into the
+#: documentation of the app, which its other routes share.
+needs_copied_responses = pytest.mark.skipif(
+    tuple(map(int, fastapi.__version__.split(".")[:2])) < (0, 129),
+    reason="FastAPI before 0.129 does not copy the documented responses",
+)
+
+_CONTENT_RANGE = {
+    "description": "The rows in this response and the total, as in 'items 0-24/315'.",
+    "schema": {"type": "string"},
+}
+
+
+@needs_copied_responses
+@pytest.mark.parametrize("base", [fr.AsyncReactAdminView, fr.ReactAdminView])
+def test_openapi_shows_the_headers_of_the_list(base):
+    """A generated client did not know about the header with the total."""
+    assert _list_headers(base) == {"Content-Range": _CONTENT_RANGE}
+
+
+@needs_copied_responses
+def test_openapi_shows_the_headers_at_the_status_of_the_route():
+    headers = _list_headers(
+        status="206", get_many_endpoint=fr.modify_route(status_code=206)
+    )
+    assert headers is not None
+    assert "Content-Range" in headers
+
+
+@pytest.mark.parametrize("on", ["view", "route"])
+@pytest.mark.parametrize("key", [200, "200"])
+def test_the_headers_go_next_to_the_documentation_of_the_user(on, key):
+    documented = {
+        key: {
+            "description": "The things",
+            "headers": {
+                "Content-Range": {"schema": {"type": "string", "example": "a"}},
+                "X-Trace": {"schema": {"type": "string"}},
+            },
+        }
+    }
+    if on == "view":
+        headers = _list_headers(responses=documented)
+    else:
+        headers = _list_headers(get_many_endpoint=fr.modify_route(responses=documented))
+    assert headers == documented[key]["headers"]
+
+
+@needs_copied_responses
+@pytest.mark.parametrize("on", ["router", "include", "app"])
+def test_the_headers_go_next_to_the_documentation_of_the_app(on):
+    """A 200 on the route would replace what the app documents for its 200."""
+    documented = {"responses": {200: {"description": "The things"}}}
+    router = APIRouter(**(documented if on == "router" else {}))
+    fr.include_view(router, _thing_view())
+    app = FastAPI(**(documented if on == "app" else {}))
+    app.include_router(router, **(documented if on == "include" else {}))
+    paths = app.openapi()["paths"]
+    response = paths["/things"]["get"]["responses"]["200"]
+    assert response["description"] == "The things"
+    assert response["headers"] == {"Content-Range": _CONTENT_RANGE}
+    assert "headers" not in paths["/things/{id}"]["get"]["responses"]["200"]
+
+
+def test_the_header_of_the_list_shows_only_on_the_list():
+    """On every FastAPI version: an old one put it on each route of the app."""
+    header = {"X-Request-ID": {"schema": {"type": "string"}}}
+    app = FastAPI(responses={200: {"description": "Fine", "headers": header}})
+    router = APIRouter()
+    fr.include_view(router, _thing_view())
+    app.include_router(router)
+
+    @app.get("/plain")
+    def plain() -> int:
+        return 1
+
+    paths = app.openapi()["paths"]
+    for path in ("/plain", "/things/{id}"):
+        headers = paths[path]["get"]["responses"]["200"]["headers"]
+        assert list(headers) == ["X-Request-ID"]
+    assert "X-Request-ID" in paths["/things"]["get"]["responses"]["200"]["headers"]
+
+
+@needs_copied_responses
+def test_openapi_extra_of_the_route_stays():
+    extra = {"responses": {"200": {"headers": {"X-Trace": {"schema": {}}}}}}
+    headers = _list_headers(get_many_endpoint=fr.modify_route(openapi_extra=extra))
+    assert headers == {"Content-Range": _CONTENT_RANGE, "X-Trace": {"schema": {}}}
+    assert list(extra["responses"]["200"]["headers"]) == ["X-Trace"]
+
+
+@needs_copied_responses
+def test_a_subclass_of_a_registered_view_has_its_own_headers():
+    """The base view is in an app already when the subclass is defined."""
+    base = _thing_view()
+    fr.include_view(FastAPI(), base)
+
+    async def to_list_response(self, list_result):
+        return []
+
+    Thing = base.model
+    assert _list_headers(base, thing_model=Thing)
+    assert _list_headers(
+        base,
+        status="206",
+        thing_model=Thing,
+        get_many_endpoint=fr.modify_route(status_code=206),
+    )
+    replaced = _list_headers(base, thing_model=Thing, to_list_response=to_list_response)
+    assert replaced is None
+
+
+def test_openapi_has_no_headers_for_a_response_that_the_view_builds():
+    async def to_list_response(self, list_result):
+        return [await self.to_single_response(obj) for obj in list_result.objects]
+
+    @fr.get("/")
+    async def get_many_endpoint(self, list_params) -> fr.views.ViewListResponse:
+        return []
+
+    Thing = _thing_model()
+    for replaced in (to_list_response, get_many_endpoint):
+        attrs = {replaced.__name__: replaced}
+        assert _list_headers(thing_model=Thing, **attrs) is None
 
 
 @pytest.mark.parametrize("view_base", ["async", "sync"])

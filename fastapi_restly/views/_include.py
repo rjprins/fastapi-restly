@@ -453,6 +453,46 @@ def _merged_responses(*levels: Mapping[Any, Any]) -> dict[Any, Any]:
     }
 
 
+#: Before 0.129, FastAPI merges ``openapi_extra`` into the dict that the app
+#: documents, so a header would show on the other routes of the app too.
+_FASTAPI_COPIES_RESPONSES = tuple(map(int, fastapi.__version__.split(".")[:2])) >= (
+    0,
+    129,
+)
+
+
+def _with_response_headers(
+    openapi_extra: Mapping[str, Any],
+    status: int,
+    headers: Mapping[str, Any],
+    *documented: Mapping[Any, Mapping[str, Any] | None],
+) -> Mapping[str, Any]:
+    """``openapi_extra`` with ``headers`` on the response for ``status``, without
+    the ones that the user documents.
+
+    FastAPI merges ``openapi_extra`` into the finished operation. So what the app
+    or a router documents for this status stays, which the ``responses`` of the
+    route would replace.
+    """
+    if not _FASTAPI_COPIES_RESPONSES:
+        return openapi_extra
+    status_key = str(int(status))
+    shown = {
+        name.lower()
+        for responses in documented
+        for key, response in responses.items()
+        if str(key) == status_key and response
+        for name in response.get("headers", {})
+    }
+    headers = {name: h for name, h in headers.items() if name.lower() not in shown}
+    if not headers:
+        return openapi_extra
+    extra = copy.deepcopy(dict(openapi_extra))
+    response = extra.setdefault("responses", {}).setdefault(status_key, {})
+    response["headers"] = {**headers, **response.get("headers", {})}
+    return extra
+
+
 #: ``{id}`` in a path, also with a converter, as in ``{id:int}``.
 _ID_IN_PATH = re.compile(r"\{id(?=[:}])")
 
@@ -1101,6 +1141,13 @@ def _init_api_router(
             )
         route_kwargs["responses"] = _merged_responses(own, responses, route_responses)
         if is_rest_view:
+            route_kwargs["openapi_extra"] = _with_response_headers(
+                route_kwargs.get("openapi_extra") or {},
+                route_kwargs.get("status_code") or 200,
+                view_cls._response_headers(name),  # type: ignore[attr-defined]
+                parent_router.responses,
+                route_kwargs["responses"],
+            )
             endpoint, route_kwargs = _with_view_response(
                 view_cls, endpoint, route_kwargs
             )

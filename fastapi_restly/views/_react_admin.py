@@ -59,6 +59,16 @@ _UNUSED_PAGINATION_SETTINGS = (
     "envelope",
 )
 
+#: The header of a list response with the total, for OpenAPI.
+_LIST_HEADERS = {
+    "Content-Range": {
+        "description": (
+            "The rows in this response and the total, as in 'items 0-24/315'."
+        ),
+        "schema": {"type": "string"},
+    }
+}
+
 #: The view settings that choose the keys of generated list params.
 _LIST_SETTINGS = (
     "include_filters",
@@ -226,16 +236,22 @@ def _check_list_params(cls: type) -> None:
         )
 
 
-def _check_list_response(cls: Any) -> None:
-    """The view sends a JSON array. A view that replaces the endpoint or
-    :meth:`to_list_response` can send anything else."""
+def _builds_the_list(cls: Any) -> bool:
+    """Whether the list response is the one of :class:`_ReactAdminMixin`. A view
+    that replaces the endpoint or :meth:`to_list_response` can send anything
+    else, and a view can leave the route out."""
     if cls.to_list_response not in (
         ReactAdminView.to_list_response,
         AsyncReactAdminView.to_list_response,
     ):
-        return
+        return False
     endpoint = cls.get_many_endpoint
-    if endpoint is None or not endpoint.__module__.startswith("fastapi_restly."):
+    return endpoint is not None and endpoint.__module__.startswith("fastapi_restly.")
+
+
+def _check_list_response(cls: Any) -> None:
+    """The view sends a JSON array."""
+    if not _builds_the_list(cls):
         return
     list_response = cls.list_response_schema
     if get_origin(list_response) is not list:
@@ -456,6 +472,13 @@ class _ReactAdminMixin:
         # after Restly's own checks: it reads the list response schema, which
         # a view without a schema does not have
         _check_list_response(cls)
+
+    @classmethod
+    def _response_headers(cls, name: str) -> dict[str, Any]:
+        # For OpenAPI. No public form yet.
+        if name == "get_many_endpoint" and _builds_the_list(cls):
+            return _LIST_HEADERS
+        return cast(Any, super())._response_headers(name)
 
 
 # ---------------------------------------------------------------------------

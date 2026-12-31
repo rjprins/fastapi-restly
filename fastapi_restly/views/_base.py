@@ -1429,6 +1429,12 @@ class BaseRestView(
             declared.check_derived(record)
 
     @classmethod
+    def _response_headers(cls, name: str) -> dict[str, Any]:
+        """The headers that OpenAPI shows on the response of the route method
+        ``name``, for the status that the route answers."""
+        return {}
+
+    @classmethod
     def before_include_view(cls):
         """
         Apply type annotations needed for FastAPI, before creating an APIRouter from
